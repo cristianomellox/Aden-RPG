@@ -116,7 +116,7 @@ select{flex:1;min-width:0;background:#0c0c0c;color:var(--tx);border:1px solid va
 .btn.busy{pointer-events:none}.btn.busy::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;border:2px solid #000;border-top-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px}
 .spin{width:52px;height:52px;margin:6px auto 12px;border:4px solid #3a3200;border-top-color:var(--gold);border-radius:50%;animation:sp .9s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
-#md{position:fixed;inset:0;background:rgba(0,0,0,.82);display:grid;place-items:center;z-index:90;padding:16px}
+#md{position:fixed;inset:0;background:rgba(0,0,0,.82);display:grid;place-items:center;z-index:400;padding:16px}
 #mdi svg{display:block;margin:0 auto 10px;stroke-width:1.6}
 body{position:relative;min-height:100vh}
 .screen{position:relative;z-index:2}
@@ -440,6 +440,17 @@ body.hud-hidden .bell{opacity:0;visibility:hidden;pointer-events:none}
 .prph{position:absolute;top:0;bottom:0;width:2px;background:#ff5252;z-index:4;pointer-events:none;display:none}
 .stc.mc small{z-index:1}
 #stCol.on{background:var(--gold);color:#000}
+#auth{position:fixed;inset:0;z-index:300;background:radial-gradient(ellipse at 50% 0%,#241a10 0%,#0a0910 55%,#050508 100%);display:grid;place-items:center;padding:16px;overflow:auto}
+#auth .cbox{width:100%;max-width:370px}
+#auth .atx{color:#ccc;margin:10px 0 14px;font-size:.93rem;line-height:1.45}
+#auth input{width:100%}
+#auth .apw{position:relative;margin-top:8px}#auth .apw input{padding-right:78px}
+#auth .apw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--gold);font:700 .78rem system-ui;padding:8px;cursor:pointer}
+#auth .err{min-height:1.2em;margin-top:8px;color:#e57373;font-size:.86rem}
+#auth .row-btns{margin-top:10px}
+#auth a{display:block;margin-top:14px;text-align:center;color:var(--gold);font-size:.84rem}
+.kw.pl:not(.on){background:linear-gradient(#d6ffd0,#4cd964);box-shadow:inset 0 -6px 10px rgba(0,80,0,.25)}
+.kbk.pl:not(.on){background:linear-gradient(#3fb950,#14532d)}
 .prsel{position:absolute;border:1px solid #6ec6ff;background:rgba(110,198,255,.2);z-index:6;pointer-events:none}
 .prn.pre{outline:2px solid #6ec6ff}
 .prn.bad{background:#b3261e!important;border-color:#ff8a80!important}
@@ -1670,6 +1681,7 @@ const F=window.CifrasForge={
     <li>A tela fica ligada enquanto você está na música.</li></ul></div></details>
   <details><summary>Diagramas de acordes</summary><div class="tx">Toque numa cifra dourada para ver o desenho do braço do violão/guitarra: bolinhas nos dedos, <b>×</b> nas cordas que não tocam, <b>○</b> nas soltas e a pestana como barra. As setas ‹ › mostram outras posições do mesmo acorde. O botão <b>Editar diagrama</b> (pede o código) abre o editor: toque acima da corda para alternar × e ○, toque no traste para pôr ou tirar o dedo, use <b>Pestana</b> e arraste só pelas cordas que ela cobre, e ajuste a <b>Casa no traste</b> com − e +. O desenho editado vale para essa cifra naquela música, para toda a banda, e <b>acompanha a transposição</b>: ao mudar o tom, o desenho sobe pelo braço (cordas soltas viram pestana, como Am solto → Bm com pestana), e o botão <b>Padrão</b> volta ao automático. O diagrama acompanha o tom transposto. Para acordes com baixo (como D/F#), mostra o acorde base e avisa o baixo.</div></details>
   <details><summary>Desfazer e refazer</summary><div class="tx">Nas telas de adicionar/editar música (letra, cifras, posições e partitura) e na edição de setlist, os botões de <b>seta curva</b> no canto superior direito desfazem e refazem as ações, uma por uma, em sequência. O histórico vale enquanto você está editando; ao salvar ou sair, ele recomeça.</div></details>
+  <details><summary>Conta, nome e senha</summary><div class="tx">Ao abrir o app você entra com <b>nome e senha</b>. A <b>senha é a sua chave</b>: em outro aparelho (ou depois de limpar os dados), digite a mesma senha e você entra na sua conta, mesmo que o nome saia um pouco diferente. No primeiro acesso, escolha uma senha com pelo menos 6 caracteres e guarde-a: duas pessoas não podem ter a mesma senha. Quem já usava o app com um nome só precisa <b>criar a senha</b> na primeira abertura, mantendo o mesmo nome. Esqueceu a senha? Peça ao responsável para definir uma nova.</div></details>
   <details><summary>Quem criou e quem editou</summary><div class="tx">Na tela da música, no canto direito do título, aparece <b>Criado por</b> (quem cadastrou) e <b>Última edição</b> (quem alterou por último). Um <b>+</b> depois do nome indica que outras pessoas também já editaram. O nome é pedido <b>uma única vez</b>, ao abrir o app instalado, e <b>não pode ser alterado</b> depois. Ele aparece (só para leitura) quando você entra com o código da banda.</div></details>
   <details><summary>Adicionar música — passo 1</summary><div class="tx"><ul><li><b>Título</b> é obrigatório.</li><li><b>Letra</b> é opcional (até 10 mil caracteres).</li><li><b>Cifras:</b> escreva separadas por vírgula, por exemplo: <b>C, G, Am, F</b>.</li><li>Toque em <b>Próximo</b> para posicionar as cifras.</li></ul></div></details>
   <details><summary>Seções</summary><div class="tx">Escreva <b>[Refrão]</b> sozinho numa linha, ou use <b>Parte 1:</b>, <b>Verso:</b>, <b>Ponte:</b> etc., e a linha vira um título dourado de seção. Abaixo do campo da letra há botões de atalho (<b>Intro, Verso, Refrão, Ponte, Solo, Parte 1 a 4, Final</b>) que inserem a seção onde está o cursor. Na tela da música, o ícone de lista leva a cada seção.</div></details>
@@ -1748,7 +1760,7 @@ const F=window.CifrasForge={
         <button class="stb" id="kbBpm" type="button" aria-label="BPM e compasso">100 · 4/4</button>
         <button class="stb rec" id="kbRec" type="button" aria-label="Gravar o instrumento">●</button>
       </div>
-      <div id="kbRail"><i></i><em>arraste: rolar · dois dedos: zoom</em></div>
+      <div id="kbRail"><i></i><em>↔ rolar · ↕ altura · dois dedos: zoom</em></div>
       <div id="kbKeys"><div id="kbIn2"></div></div>
     </div>
     <button class="pnt h" id="stKbT" type="button"></button>
@@ -2972,7 +2984,13 @@ Object.defineProperty(window,'memCode',{configurable:true,get(){if(_mc&&Date.now
 function uid(){return crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:r&3|8).toString(16)})}
 function loadQ(){try{return JSON.parse(localStorage.getItem('cifras.q'))||[]}catch(e){return []}}
 function pqSave(){try{localStorage.setItem('cifras.q',JSON.stringify(pq))}catch(e){}}
-function cfg(){try{return {name:(JSON.parse(localStorage.getItem('cifras.cfg'))||{}).name||'',code:memCode}}catch(e){return {name:'',code:memCode}}}
+/* contas: o nome vem da SESSÃO (login com senha). 'cifras.cfg' é só o nome antigo, usado para convidar a criar a senha. */
+const SESS_K='cifras.sess';
+function sess(){try{const s=JSON.parse(localStorage.getItem(SESS_K));return s&&s.id&&s.token&&s.name?s:null}catch(e){return null}}
+function saveSess(s){try{localStorage.setItem(SESS_K,JSON.stringify({id:s.id,token:s.token,name:s.name}))}catch(e){}}
+function clearSess(){try{localStorage.removeItem(SESS_K)}catch(e){}}
+function legacyName(){try{return String((JSON.parse(localStorage.getItem('cifras.cfg'))||{}).name||'').trim()}catch(e){return ''}}
+function cfg(){const s=sess();return {name:s?s.name:'',code:memCode}}
 function enqueue(op,id){pq=pq.filter(x=>x.id!==id);pq.push({op,id});pqSave();setSt()}
 function migrate(){sets.forEach(x=>{if(!UU.test(x.id)){x.id=uid();pq.push({op:'sset',id:x.id})}});songs.forEach(s=>{if(UU.test(s.id))return;const o=s.id;s.id=uid();sets.forEach(x=>x.ids=x.ids.map(i=>i===o?s.id:i));pq.push({op:'save',id:s.id})})}
 function setSt(m){const n=pq.length;$('#sst').textContent=m||(!navigator.onLine?'Offline — usando a cópia salva neste aparelho.':n?n+' alteração(ões) aguardando envio para a banda.':'')}
@@ -3056,24 +3074,23 @@ async function needOnline(){
   if(navigator.onLine)return true;
   await modal('Sem conexão','Para adicionar, editar ou alterar algo é preciso estar conectado à internet. Conecte-se e tente novamente.',[['OK',1]],'err');return false;
 }
-function unlock(msg){
+async function unlock(msg){
   if(!navigator.onLine)return needOnline();
-  if(memCode&&(cfg().name||'').trim())return Promise.resolve(true);
+  if(memCode&&sess())return true;
+  if(!sess()){const s=await bootAuth(true);if(!s)return false}        /* sem login: pede nome e senha primeiro (pode cancelar) */
+  if(memCode)return true;
   return new Promise(res=>{
     modal('Acesso restrito',msg||'Para adicionar ou editar músicas, informe o código da banda.',[]);
-    $('#mdf').innerHTML='<input id="mc" type="password" placeholder="Código da banda" autocomplete="off"><input id="mn" placeholder="Seu nome" maxlength="60" style="margin-top:8px"'+(cfg().name?' readonly aria-label="Seu nome (não pode ser alterado)" style="margin-top:8px;color:var(--gold);opacity:.85"':'')+'>';
-    const nm0=cfg().name||'';$('#mn').value=nm0;if(nm0)$('#mn').style.cssText='margin-top:8px;color:var(--gold);opacity:.85';
+    $('#mdf').innerHTML='<input id="mc" type="password" placeholder="Código da banda" autocomplete="off">';
     const b=$('#mdbt'),no=el('button','btn sec'),ok=el('button','btn');b.innerHTML='';no.textContent='Cancelar';ok.textContent='Entrar';
     no.onclick=()=>{$('#md').hidden=true;res(false)};
     ok.onclick=async()=>{
-      const code=$('#mc').value.trim(),name=nm0||$('#mn').value.trim();if(!code){$('#mc').focus();return}if(!name){$('#mn').focus();return}
+      const code=$('#mc').value.trim();if(!code){$('#mc').focus();return}
       ok.classList.add('busy');let valid=true;
       try{valid=(await rpc('cifras_verify',{p_code:code}))===true}catch(e){valid=true}
       ok.classList.remove('busy');
       if(!valid){$('#mdx').textContent='Código incorreto. Tente novamente.';$('#mdx').style.color='#e57373';$('#mc').select();return}
-      if(!nm0){ok.classList.add('busy');let pr=null;try{pr=await rpc('cifras_device_ping',{p_device:cifrasDevId(),p_name:name,p_installed:false,p_platform:'web',p_open:false,p_endpoint:null})}catch(e){}ok.classList.remove('busy');if(pr&&pr.name_taken){const rr=await nameTakenModal(name,code);if(rr!=='mine'){$('#mn').focus();return}}}
-      memCode=code;if(!nm0)try{localStorage.setItem('cifras.cfg',JSON.stringify({name}))}catch(e){}
-      $('#md').hidden=true;res(true);sync(true)};
+      memCode=code;$('#md').hidden=true;res(true);sync(true)};
     b.append(no,ok);setTimeout(()=>$('#mc').focus(),60);
   });
 }
@@ -3370,31 +3387,58 @@ nBtn();
 function cifrasDevId(){
   try{let v=localStorage.getItem('cifras.dev');if(!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(v||'')){v=uid();localStorage.setItem('cifras.dev',v)}return v}
   catch(e){return uid()}}
-/* Nome já existe: escolher outro, ou recuperar o nome se ele é seu (limpou os dados/reinstalou o app).
-   Devolve 'other' (escolher outro nome) ou 'mine' (o nome foi passado para este aparelho). */
-function nameTakenModal(name,code){return new Promise(res=>{
-  const o=el('div');o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:500;display:grid;place-items:center;padding:16px';
-  const box=el('div','cbox');box.style.cssText='max-width:340px;width:100%;text-align:center';
-  const ct=el('div','ct');ct.style.fontSize='1.2rem';ct.textContent='Nome já existe';
-  const tx=el('div');tx.style.cssText='color:#ccc;margin:10px 0 14px;font-size:.95rem;line-height:1.4';
-  const ci=el('input');ci.type='password';ci.placeholder='Código da banda';ci.autocomplete='off';ci.hidden=true;ci.style.marginBottom='8px';
-  const er=el('div','err'),bt=el('div','row-btns');bt.style.justifyContent='center';
-  box.append(ct,tx,ci,er,bt);o.append(box);document.body.append(o);
-  const done=v=>{o.remove();res(v)},mk=(t,c,f)=>{const b=el('button','btn'+(c?' '+c:''));b.type='button';b.textContent=t;b.onclick=f;return b};
-  const step1=()=>{ci.hidden=true;er.textContent='';tx.textContent='';
-    if(!name){tx.textContent='Esse nome já existe. Acrescente algo a mais no nome.';bt.replaceChildren(mk('OK','',()=>done('other')));return}
-    const b=el('b');b.textContent=name;tx.append('O nome ',b,' já está em uso. Se ele é seu (você limpou os dados do navegador ou reinstalou o app), recupere-o neste aparelho. Se é de outra pessoa, escolha outro nome.');
-    bt.replaceChildren(mk('Escolher outro nome','sec',()=>done('other')),mk('Esse nome é meu','',step2))};
-  const step2=()=>{er.textContent='';tx.textContent='';const b=el('b');b.textContent=name;
-    tx.append('Para passar ',b,' para este aparelho, informe o código da banda. O aparelho antigo deixa de usar esse nome.');
-    ci.hidden=false;ci.value=code||(typeof memCode==='string'?memCode:'')||'';
-    const go=mk('Recuperar','',async()=>{const c=ci.value.trim();if(!c){ci.focus();return}
-      go.disabled=true;er.textContent='';
-      try{await rpc('cifras_name_reclaim',{p_code:c,p_device:cifrasDevId(),p_name:name});done('mine')}
-      catch(e){go.disabled=false;const m=String(e&&e.message||e);
-        er.textContent=/forbidden|42501/.test(m)?'Código incorreto.':/has_name/.test(m)?'Este aparelho já tem outro nome.':/PGRST202|Could not find the function/i.test(m)?'Recuperação indisponível: o administrador precisa rodar o arquivo cifras_recuperar_nome.sql no Supabase.':'Não foi possível agora. Verifique a conexão e tente de novo.'}});
-    bt.replaceChildren(mk('Voltar','sec',step1),go);setTimeout(()=>ci.value?go.focus():ci.focus(),50)};
-  step1()})}
+/* ===== entrada com nome + senha (como no Emaús) =====
+   A SENHA identifica a conta: em outro aparelho ela entra na conta certa mesmo que o nome saia diferente.
+   Senha que não existe + nome livre = primeiro acesso (cria a conta). Nome antigo sem senha = "crie sua senha". */
+let authP=null;
+const authMsg=e=>/PGRST202|Could not find the function/i.test(String(e&&e.message||e))?'O servidor ainda não foi atualizado: falta rodar o arquivo cifras_contas.sql no Supabase.':'Não foi possível agora. Verifique a conexão e tente de novo.';
+function askLogin(o){if(authP)return authP;o=o||{};
+  authP=new Promise(res=>{
+    const legacy=(o.legacy||'').trim();let mode=legacy?'claim':'login',busy=false;
+    const A=el('div');A.id='auth';A.setAttribute('role','dialog');A.setAttribute('aria-modal','true');
+    const box=el('div','cbox'),ct=el('div','ct'),tx=el('div','atx'),nm=el('input'),pw=el('div','apw'),pi=el('input'),eye=el('button'),er=el('div','err'),bt=el('div','row-btns'),alt=el('a');
+    nm.maxLength=60;nm.placeholder='Nome e sobrenome';nm.autocomplete='name';nm.setAttribute('aria-label','Nome');
+    pi.type='password';pi.maxLength=72;pi.placeholder='Senha (mínimo 6 caracteres)';pi.setAttribute('aria-label','Senha');
+    eye.type='button';eye.textContent='Ver';eye.setAttribute('aria-label','Mostrar ou ocultar a senha');eye.onclick=()=>{const s=pi.type==='password';pi.type=s?'text':'password';eye.textContent=s?'Ocultar':'Ver'};
+    er.setAttribute('role','alert');alt.href='#';bt.style.justifyContent='center';pw.append(pi,eye);box.append(ct,tx,nm,pw,er,bt,alt);A.append(box);document.body.append(A);
+    const bold=n=>{const b=el('b');b.textContent=n;return b};
+    const mk=(t,c,f)=>{const b=el('button','btn'+(c?' '+c:''));b.type='button';b.textContent=t;b.onclick=f;return b};
+    const setBusy=v=>{busy=v;bt.querySelectorAll('button').forEach(b=>{b.disabled=v})};
+    const finish=async(r,welcome)=>{saveSess({id:r.id,token:r.token,name:r.name});A.remove();authP=null;
+      if(welcome)await modal(r.claimed?'Senha criada!':'Conta criada!','Pronto, '+r.name+'. Para entrar em outro aparelho, use a mesma senha (o nome é preenchido sozinho).',[['Continuar',1]],'ok');res(sess())};
+    const view=(m,msg)=>{mode=m;er.textContent=msg||'';tx.textContent='';nm.readOnly=false;bt.innerHTML='';alt.hidden=true;
+      if(m==='claim'){ct.textContent='Crie sua senha';tx.append('Olá, ',bold(legacy),'! Agora o Cifras usa senha para identificar você em qualquer aparelho. Crie uma senha com pelo menos 6 caracteres e guarde-a: ela é a sua chave de acesso.');
+        nm.value=legacy;nm.readOnly=true;pi.value='';pi.autocomplete='new-password';alt.textContent='Não sou essa pessoa · entrar com outra conta';alt.hidden=false;bt.append(mk('Criar senha','',()=>call(false)))}
+      else if(m==='confirm'){ct.textContent='Primeiro acesso?';tx.append('Não encontramos essa senha. Se esta é a primeira vez que você entra, vamos criar a conta de ',bold(nm.value),' com essa senha. Se você já tem conta, volte e confira a senha.');
+        nm.readOnly=true;pi.readOnly=true;bt.append(mk('Voltar','sec',()=>{pi.readOnly=false;view('login')}),mk('Criar conta','',()=>call(true)))}
+      else{ct.textContent='Entrar no Cifras';tx.textContent='Digite seu nome e sua senha. Em outro aparelho, a mesma senha entra na sua conta, mesmo que o nome saia diferente. Se for o seu primeiro acesso, escolha uma senha (mínimo 6 caracteres) e guarde-a.';
+        pi.autocomplete='current-password';pi.readOnly=false;if(o.cancel)bt.append(mk('Cancelar','sec',()=>{A.remove();authP=null;res(null)}));bt.append(mk('Entrar','',()=>call(false)))}
+      setTimeout(()=>(m==='login'&&!nm.value?nm:pi).focus(),50)};
+    const call=async create=>{if(busy)return;const name=nm.value.replace(/\s+/g,' ').trim(),pass=pi.value;er.textContent='';
+      if(pass.trim().length<6){er.textContent='A senha precisa ter pelo menos 6 caracteres.';pi.focus();return}
+      if(!navigator.onLine){er.textContent='Sem internet. Conecte-se para entrar.';return}
+      setBusy(true);let r;
+      try{r=mode==='claim'?await rpc('cifras_claim',{p_device:cifrasDevId(),p_name:legacy,p_pass:pass}):await rpc('cifras_enter',{p_device:cifrasDevId(),p_name:name,p_pass:pass,p_create:!!create})}
+      catch(e){setBusy(false);er.textContent=authMsg(e);return}
+      setBusy(false);const s=r&&r.status;
+      if(s==='ok')return finish(r,!!r.created||!!r.claimed);
+      if(s==='not_found'&&mode==='login')return view('confirm');
+      if(s==='pass_in_use'){er.textContent='Essa senha já está em uso por outra pessoa. Escolha outra senha.';pi.value='';pi.focus();return}
+      if(s==='has_pass'||s==='device_mismatch'||s==='not_found'){const n=legacy;view('login',s==='has_pass'?'Seu nome já tem senha (talvez criada em outro aparelho). Digite-a para entrar.':'Não foi possível confirmar este aparelho. Entre com seu nome e sua senha, ou peça ao responsável para definir uma senha provisória.');nm.value=n;return}
+      er.textContent={weak:'A senha precisa ter pelo menos 6 caracteres.',throttled:'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
+        name_invalid:'Digite seu nome (com letras) para continuar.',name_taken:'Esse nome já tem conta com outra senha. Confira a senha; se esqueceu, peça ao responsável para redefini-la.',
+        name_pending:'Esse nome já existe e ainda não tem senha. Abra o Cifras no aparelho em que você já usava esse nome para criar a senha, ou peça ao responsável para definir uma senha provisória.'}[s]||'Não foi possível entrar agora. Tente de novo.'};
+    alt.onclick=e=>{e.preventDefault();view('login');nm.value='';nm.focus()};
+    A.addEventListener('keydown',e=>{if(e.key==='Enter'&&!busy){e.preventDefault();const b=bt.querySelector('button:last-child');b&&b.click()}});
+    view(mode)});
+  return authP}
+/* sessão válida? (a senha pode ter sido trocada pelo banco); senão abre a tela de entrada */
+async function bootAuth(cancel){
+  let s=sess();
+  if(s&&navigator.onLine){try{const r=await rpc('cifras_me',{p_id:s.id,p_token:s.token});if(r&&r.ok===false){clearSess();s=null}else if(r&&r.ok&&r.name&&r.name!==s.name){s.name=r.name;saveSess(s)}}catch(e){}}
+  if(s)return s;
+  if(!navigator.onLine)return null;
+  return askLogin({legacy:legacyName(),cancel:!!cancel})}
 
 /* ---- ícones: SVG de reserva (o three.js troca por 3D quando o WebGL está disponível) ---- */
 const ENSV=[['soprano','Soprano'],['contralto','Contralto'],['tenor','Tenor'],['baixo','Baixo']];
@@ -4204,32 +4248,20 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
   $('#bell').onclick=()=>show('notices');$('#ntBtn').onclick=askNotif;$('#nwNew').onclick=create;
   window.CifrasNt={open:()=>openN(true)};
 
-  /* ---- nome obrigatório (só no app instalado) e registro de pessoas/aparelhos ---- */
+  /* ---- login obrigatório (só no app instalado) e registro de pessoas/aparelhos ---- */
   const DK='cifras.dev';let dmem='',lastPing=0;
   const devId=()=>{try{let v=localStorage.getItem(DK);if(!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(v||'')){v=uid();localStorage.setItem(DK,v)}return v}catch(e){return dmem||(dmem=uid())}};
-  function askName(){return new Promise(res=>{
-    const o=el('div');o.id='nm';o.style.cssText='position:fixed;inset:0;background:#000;z-index:300;display:grid;place-items:center;padding:16px;overflow:auto';
-    o.innerHTML='<div class="cbox" style="max-width:340px;width:100%"><div class="ct" style="font-size:1.25rem">Qual é o seu nome?</div><div id="nmx" style="color:#ccc;margin:10px 0 14px;font-size:.95rem;line-height:1.4">Informe seu nome para continuar. Ele identifica você na banda (quem criou e editou) e <b>não poderá ser alterado depois</b>.</div><input id="nmi" maxlength="60" placeholder="Nome e sobrenome" autocomplete="name"><div class="err" id="nme"></div><div class="row-btns" id="nmbt" style="justify-content:center"><button class="btn" id="nmb" type="button">Continuar</button></div></div>';
-    document.body.append(o);const i=o.querySelector('#nmi'),e=o.querySelector('#nme'),bt=o.querySelector('#nmbt');
-    const ask=()=>{
-      const n=i.value.replace(/\s+/g,' ').trim();
-      if(n.length<2||!/[A-Za-zÀ-ÿ]/.test(n)){e.textContent='Digite seu nome para continuar.';i.focus();return}
-      e.textContent='';i.value=n;i.readOnly=true;
-      o.querySelector('#nmx').innerHTML='Confirma <b></b>? Depois de confirmar, o nome <b>não poderá ser alterado</b>.';o.querySelector('#nmx b').textContent=n;
-      bt.innerHTML='';const fix=el('button','btn sec'),ok=el('button','btn');fix.type=ok.type='button';fix.textContent='Corrigir';ok.textContent='Confirmar';
-      fix.onclick=()=>{i.readOnly=false;o.querySelector('#nmx').innerHTML='Informe seu nome para continuar. Ele identifica você na banda e <b>não poderá ser alterado depois</b>.';bt.innerHTML='';bt.append(go);i.focus()};
-      ok.onclick=async()=>{ok.disabled=true;let free=true;try{if(navigator.onLine)free=(await rpc('cifras_name_ok',{p_device:devId(),p_name:n}))!==false}catch(x){}ok.disabled=false;if(!free){const rr=await nameTakenModal(n);if(rr!=='mine'){fix.onclick();return}}try{localStorage.setItem('cifras.cfg',JSON.stringify({name:n}))}catch(x){}o.remove();res(n)};
-      bt.append(fix,ok)};
-    const go=o.querySelector('#nmb');go.onclick=ask;i.onkeydown=ev=>{if(ev.key==='Enter')ask()};setTimeout(()=>i.focus(),80)})}
   async function ping(open){
     if(!navigator.onLine)return;
     let ep=null;
     try{if(isApp&&'serviceWorker' in navigator&&'PushManager' in window){const reg=await navigator.serviceWorker.getRegistration();const s=reg&&await reg.pushManager.getSubscription();ep=s&&s.endpoint||null}}catch(e){}
-    try{const pr=await rpc('cifras_device_ping',{p_device:devId(),p_name:cfg().name||null,p_installed:isApp,p_platform:ios?'ios':/Android/i.test(UA)?'android':'outro',p_open:!!open,p_endpoint:ep});lastPing=Date.now();if(pr&&pr.name_taken){const nm=cfg().name;try{localStorage.setItem('cifras.cfg',JSON.stringify({name:''}))}catch(x){}const rr=await nameTakenModal(nm);if(rr==='mine'){try{localStorage.setItem('cifras.cfg',JSON.stringify({name:nm}))}catch(x){}return ping(open)}if(isApp){await askName();return ping(open)}}}catch(e){}
+    const s=sess();
+    try{const pr=await rpc('cifras_device_ping',{p_device:devId(),p_member:s?s.id:null,p_token:s?s.token:null,p_installed:isApp,p_platform:ios?'ios':/Android/i.test(UA)?'android':'outro',p_open:!!open,p_endpoint:ep});lastPing=Date.now();
+      if(pr&&pr.session===false){clearSess();if(isApp&&await bootAuth())return ping(open)}}catch(e){}
   }
-  (async()=>{if(isApp&&!cfg().name)await askName();ping(true)})();
+  (async()=>{if(isApp)await bootAuth();ping(true)})();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastPing>30*60*1000&&(!isApp||cfg().name))ping(true)});
-  addEventListener('online',()=>{if(!lastPing&&(!isApp||cfg().name))ping(true)});
+  addEventListener('online',()=>{if(isApp&&!sess())bootAuth().then(()=>ping(true));else if(!lastPing&&(!isApp||cfg().name))ping(true)});
   if(isApp){
     ntRefresh();load();route(location.hash);
     let _ln=Date.now();/* avisos: carrega no boot; sem polling (o push já avisa) */
@@ -4605,7 +4637,7 @@ const FXD={eqL:0,eqM:0,eqH:0,comp:0,drive:0,cab:1,cho:0,dly:0,rev:0};
 const PRE={limpo:['Limpo',{}],voz:['Voz',{eqL:-2,eqH:3,comp:.45,rev:.22}],voz_amb:['Voz ambiente',{eqH:2,comp:.4,cho:.15,dly:.18,rev:.45}],violao:['Violão',{eqL:-1,eqH:2,comp:.3,cho:.15,rev:.2}],gtr_clean:['Guitarra limpa',{eqM:1,comp:.25,cho:.4,rev:.25}],gtr_crunch:['Guitarra crunch',{drive:.45,eqM:2,comp:.25,rev:.15}],gtr_lead:['Guitarra solo',{drive:.8,eqM:3,dly:.3,rev:.3}],baixo:['Baixo',{eqL:3,eqH:-2,comp:.6,drive:.1}],baixo_drv:['Baixo drive',{eqL:2,comp:.6,drive:.4}]};
 const IC={play:'<path d="M7 4l13 8-13 8z" fill="currentColor"/>',pause:'<path d="M8 4v16M16 4v16"/>',rec:'<circle cx="12" cy="12" r="6" fill="currentColor"/>',stop:'<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>',rew:'<path d="M6 5v14M19 5L9 12l10 7z"/>',plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',exp:'<path d="M12 3v12M7 10l5 5 5-5M5 20h14"/>',mic:'<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',file:'<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>',mag:'<path d="M6 4v8a6 6 0 0012 0V4M6 8h4M14 8h4"/>',undo:'<path d="M9 7L4 12l5 5M4 12h10a6 6 0 010 12" transform="translate(0 -4)"/>',redo:'<path d="M15 7l5 5-5 5M20 12H10a6 6 0 000 12" transform="translate(0 -4)"/>',rot:'<path d="M20 12a8 8 0 11-3-6.2M20 4v5h-5"/>',trash:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',keys:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v14M13 5v14M18 5v14"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0112 0M16 5a3 3 0 010 6M18 14a5 5 0 013 6"/>',check:'<path d="M5 12l5 5 9-10"/>'};
 const ic=n=>'<svg viewBox="0 0 24 24">'+IC[n]+'</svg>';
-const S={rot:'L',k:'N',h:{u:[],r:[]},bpm:100,mt:false,ci:true,gc:false,view:'list',p:null,bufs:new Map(),pk:new Map(),sel:{t:null,c:null},pps:60,snap:true,pos:0,playing:false,tab:'mix',col:false,ctx:null,created:0,dirty:false,list:[],pubList:[],run:null,rec:null,sig:[4,4],clv:.8,hp:'',quiet:false,ins:new Map(),insK:new Map(),sf:new Map(),rig:new Map(),wk:false,mrec:null,pr:null,prp:{ppb:64,g:.25,len:.25,rh:20},kb:{open:false,kw:46,q:0,vs:0,nn:0,el:{},dn:{},tw:0,inited:false}};
+const S={rot:'L',k:'N',h:{u:[],r:[]},bpm:100,mt:false,ci:true,gc:false,view:'list',p:null,bufs:new Map(),pk:new Map(),sel:{t:null,c:null},pps:60,snap:true,pos:0,playing:false,tab:'mix',col:false,ctx:null,created:0,dirty:false,list:[],pubList:[],run:null,rec:null,sig:[4,4],clv:.8,hp:'',quiet:false,ins:new Map(),insK:new Map(),sf:new Map(),rig:new Map(),wk:false,mrec:null,pr:null,prp:{ppb:64,g:.25,len:.25,rh:20},kb:{open:false,kw:46,q:0,vs:0,nn:0,h:0,pl:null,el:{},dn:{},tw:0,inited:false}};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const fmt=s=>{s=Math.max(0,s);const m=Math.floor(s/60);return m+':'+String(Math.floor(s%60)).padStart(2,'0')+'.'+Math.floor(s*10%10)};
 const fmtS=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -4773,7 +4805,7 @@ function stopRun(){stopMetro();const r=S.run;if(!r)return;r.src.forEach(s=>{try{
   (r.rigs||[]).forEach(g=>{try{g.syn.port.postMessage({c:'panic'})}catch(e){}});
   try{Object.keys(r.ch).forEach(id=>{const n=r.ch[id];if(n.persist)return;n.lfo.stop();n.vol.disconnect()});r.rev.disconnect()}catch(e){}S.run=null}
 function play(cnt){cnt=cnt||0;const c=ensure();stopRun();if(!S.p)return;const w=c.currentTime+.08+cnt;S.run=build(c,S.p,S.mst,S.pos,w);S.run.t0=w;S.run.p0=S.pos;S.playing=true;metroRun(c,w,S.pos,cnt);upBtn();loop()}
-function pause(atEnd){if(S.playing)S.pos=atEnd?endOf():curPos();stopRun();S.playing=false;if(S.rec)stopRec();if(S.mrec)stopMrec();upBtn();updPh()}
+function pause(atEnd){kbPlayClear();if(S.playing)S.pos=atEnd?endOf():curPos();stopRun();S.playing=false;if(S.rec)stopRec();if(S.mrec)stopMrec();upBtn();updPh()}
 const restart=()=>{if(S.playing&&!S.rec&&!S.mrec){S.pos=curPos();play()}};
 function liveApply(){if(!S.p)return;const solo=S.p.tracks.some(t=>t.solo);S.p.tracks.forEach(t=>{const g=t.ty==='i'&&S.rig.get(t.id),n=(S.run&&S.run.ch[t.id])||(g&&g.chain);n&&applyFx(n,t,solo,true)})}
 
@@ -5023,8 +5055,8 @@ function upBtn(){const b=$('#stPlay');b.innerHTML=ic(S.playing?'pause':'play');b
 function follow(){const sc=$('#stsc'),x=HW+S.pos*S.pps;if(x>sc.scrollLeft+sc.clientWidth-30||x<sc.scrollLeft+HW)sc.scrollLeft=Math.max(0,x-HW-20)}
 const mbuf=new Uint8Array(1024);
 function meter(){const an=S.rec&&S.rec.an?S.rec.an:S.an;let pk=0;if(an&&(S.playing||S.rec)){an.getByteTimeDomainData(mbuf);for(let i=0;i<mbuf.length;i++){const v=Math.abs(mbuf[i]-128)/128;if(v>pk)pk=v}}$('#stLv').firstElementChild.style.width=Math.min(100,pk*120)+'%'}
-function loop(){cancelAnimationFrame(S.raf);const f=()=>{if(!S.playing&&!S.rec){meter();return}
-    S.pos=curPos();updPh();follow();meter();prPh();prFollow();if(S.rec){$('#stTm').textContent=fmt(S.pos);if(Date.now()-S.rec.t0>MAXSEC*1000){stopRec()}}
+function loop(){cancelAnimationFrame(S.raf);const f=()=>{if(!S.playing&&!S.rec){kbPlayClear();meter();return}
+    S.pos=curPos();updPh();follow();meter();prPh();prFollow();kbPlayLight();if(S.rec){$('#stTm').textContent=fmt(S.pos);if(Date.now()-S.rec.t0>MAXSEC*1000){stopRec()}}
     else if(!S.mrec&&!S.mt&&S.pos>=endOf()+.1)pause(true);if(S.run&&S.ctx.currentTime<S.run.t0-.001)$('#stTm').textContent='▸ '+Math.max(1,Math.ceil((S.run.t0-S.ctx.currentTime)/spb()));S.raf=requestAnimationFrame(f)};S.raf=requestAnimationFrame(f)}
 function zoom(v,a){const sc=$('#stsc');if(a==null)a=sc.clientWidth/2;const t=(sc.scrollLeft+a-HW)/S.pps;S.pps=clamp(v,8,160);
   cancelAnimationFrame(S.zr);S.zr=requestAnimationFrame(()=>{render();sc.scrollLeft=Math.max(0,t*S.pps+HW-a)})}
@@ -5256,6 +5288,14 @@ function kbDown(k,v){const t=liveT();S.kb.el[k]&&S.kb.el[k].classList.add('on');
 function kbUp(k){S.kb.el[k]&&S.kb.el[k].classList.remove('on');const id=S.kb.dn[k];if(id==null)return;delete S.kb.dn[k];
   const g=S.rig.get(id);if(g)g.syn.port.postMessage({c:'ev',ev:[[0,0,k,0]]});if(S.mrec&&S.mrec.tid===id)mrecNote(k,0)}
 function kbPreview(k,v,ms){const t=liveT();if(!t)return;const g=rigOf(t);if(!g)return;ensure();g.syn.port.postMessage({c:'ev',ev:[[0,1,k,v||100]]});setTimeout(()=>{const h=S.rig.get(t.id);h&&h.syn.port.postMessage({c:'ev',ev:[[0,0,k,0]]})},ms||280)}
+/* durante o play, acende as teclas das notas que a camada de instrumento selecionada está tocando (verde; o toque do dedo é dourado) */
+function kbPlayClear(){const P=S.kb.pl;if(!P||!P.size)return;P.forEach(k=>{const d=S.kb.el[k];d&&d.classList.remove('pl')});P.clear()}
+function kbPlayLight(){if(!S.kb.open||!S.playing){kbPlayClear();return}
+  const t=liveT();if(!t||!t.mc||!t.mc.length){kbPlayClear();return}
+  const c=S.ctx,lat=c?(c.outputLatency||c.baseLatency||0):0,q=s2q(Math.max(0,S.pos-lat)),on=new Set();
+  for(const k of t.mc){if(q<k.b-1e-6||q>=k.b+k.l)continue;const r=q-k.b;for(const n of k.n)if(n[0]<=r&&r<n[0]+n[1]&&n[0]<k.l-1e-6)on.add(n[2])}
+  const P=S.kb.pl||(S.kb.pl=new Set());P.forEach(k=>{if(!on.has(k)){const d=S.kb.el[k];d&&d.classList.remove('pl');P.delete(k)}});
+  on.forEach(k=>{if(!P.has(k)){const d=S.kb.el[k];d&&d.classList.add('pl');P.add(k)}})}
 function kbAllOff(){Object.keys(S.kb.dn).forEach(k=>kbUp(+k))}
 function kbInit(){
   const K=$('#kbKeys'),R=$('#kbRail'),P=new Map();let pz=null,lock=false;
@@ -5273,13 +5313,17 @@ function kbInit(){
   K.addEventListener('wheel',e=>{e.preventDefault();kbScroll(K.scrollLeft+(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY))},{passive:false});
   /* FAIXA PRETA acima das teclas: um dedo arrasta (rola o teclado); dois dedos afastando/aproximando dão zoom */
   const rx=e=>{const q=(loc(e.clientX,e.clientY).x-lxOf(R))/Math.max(1,R.offsetWidth);kbScroll(q*S.kb.tw-K.clientWidth/2)};
-  const RP=new Map();let rz=null,rlock=false;const rd=()=>{const a=[...RP.values()];return Math.abs(loc(a[0].x,a[0].y).x-loc(a[1].x,a[1].y).x)};
+  const RP=new Map();let rz=null,rlock=false,rmode=null,rs=null;const rd=()=>{const a=[...RP.values()];return Math.abs(loc(a[0].x,a[0].y).x-loc(a[1].x,a[1].y).x)};
+  /* um dedo na faixa: arrastar para os lados rola o teclado; para cima/baixo muda a ALTURA do teclado; só tocar leva a janela até o ponto */
   R.addEventListener('pointerdown',e=>{e.preventDefault();try{R.setPointerCapture(e.pointerId)}catch(x){}RP.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(RP.size===2)rz={d:Math.max(24,rd()),kw:S.kb.kw,sl:K.scrollLeft};else if(RP.size===1&&!rlock)rx(e)});
+    if(RP.size===2){rz={d:Math.max(24,rd()),kw:S.kb.kw,sl:K.scrollLeft};rmode='zoom'}else if(RP.size===1&&!rlock){rmode=null;rs={x:e.clientX,y:e.clientY,h:K.offsetHeight,e}}});
   R.addEventListener('pointermove',e=>{const p=RP.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
     if(RP.size>=2&&rz){const cx=K.clientWidth/2,kw=clamp(rz.kw*rd()/rz.d,26,110),r=kw/rz.kw;S.kb.kw=kw;kbLayout();kbScroll((rz.sl+cx)*r-cx);return}
-    if(RP.size===1&&!rlock)rx(e)});
-  const rup=e=>{if(!RP.has(e.pointerId))return;RP.delete(e.pointerId);if(rz)rlock=true;if(RP.size<2)rz=null;if(!RP.size){rlock=false;prefSet('kw',String(Math.round(S.kb.kw)))}};
+    if(RP.size===1&&!rlock&&rs){const d=dl(e.clientX-rs.x,e.clientY-rs.y);
+      if(!rmode){if(Math.abs(d.x)<6&&Math.abs(d.y)<6)return;rmode=Math.abs(d.y)>Math.abs(d.x)*1.2?'v':'h'}
+      if(rmode==='v'){S.kb.h=clamp(Math.round(rs.h-d.y),48,kbMaxH());kbSize();kbBtn()}else rx(e)}});
+  const rup=e=>{if(!RP.has(e.pointerId))return;RP.delete(e.pointerId);if(rz)rlock=true;if(RP.size<2)rz=null;
+    if(!RP.size){if(!rmode&&rs&&!rlock)rx(rs.e);if(rmode==='v')prefSet('kh',String(S.kb.h));if(rmode==='zoom'||rlock)prefSet('kw',String(Math.round(S.kb.kw)));rlock=false;rmode=null;rs=null}};
   R.addEventListener('pointerup',rup);R.addEventListener('pointercancel',rup);
   R.addEventListener('wheel',e=>{e.preventDefault();const cx=K.clientWidth/2,nk=clamp(S.kb.kw*(e.deltaY<0?1.1:.9),26,110),q=nk/S.kb.kw;S.kb.kw=nk;kbLayout();kbScroll((K.scrollLeft+cx)*q-cx)},{passive:false});
   $('#kbOm').onclick=()=>kbScroll(K.scrollLeft-7*S.kb.kw);$('#kbOp').onclick=()=>kbScroll(K.scrollLeft+7*S.kb.kw);
@@ -5293,7 +5337,8 @@ function kbInit(){
   addEventListener('blur',kbAllOff)}
 function kbUpdate(){const t=liveT();$('#kbIn').textContent=t?String(t.ins&&(t.ins.pn||t.ins.n)||'Instrumento'):'Escolher instrumento';
   $('#kbInst').classList.toggle('warn',!t);$('#kbRec').classList.toggle('on',!!S.mrec);$('#kbNn').textContent=S.kb.nn?'Dó':'C';$('#kbQ').textContent=QL[S.kb.q];$('#kbQ').classList.toggle('on',S.kb.q>0);$('#kbVs').classList.toggle('on',!!S.kb.vs);mtLbl()}
-function kbSize(){const r=$('#sted'),h=clamp(Math.round(r.offsetHeight*.17),58,96);$('#stkb').style.setProperty('--kbh',h+'px');r.classList.toggle('short',r.offsetHeight<430)}
+const kbMaxH=()=>clamp($('#sted').offsetHeight-240,60,320);   /* deixa sempre ~100 px para as camadas */
+function kbSize(){const r=$('#sted'),auto=clamp(Math.round(r.offsetHeight*.17),58,96),h=S.kb.h?clamp(S.kb.h,48,kbMaxH()):auto;$('#stkb').style.setProperty('--kbh',h+'px');r.classList.toggle('short',r.offsetHeight<430)}
 function kbBtn(){const b=$('#stKbT'),r=$('#sted'),P=$('#stpn');if(!b)return;const w=r.classList.contains('wide')&&!S.pnHide?P.offsetWidth:0;
   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="'+(S.kb.open?'6 9 12 15 18 9':'18 15 12 9 6 15')+'"/></svg>';b.title=S.kb.open?'Esconder o teclado':'Mostrar o teclado';b.setAttribute('aria-label',b.title);b.setAttribute('aria-expanded',String(S.kb.open));
   b.style.left=((r.offsetWidth-w)/2)+'px';b.style.bottom=((S.kb.open?$('#stkb').offsetHeight:0)+($('#sted .sttr')?$('#sted .sttr').offsetHeight:0))+'px'}
@@ -5454,7 +5499,7 @@ function exportSheet(){if(S.rec)return;if(!S.p.tracks.some(t=>t.clips.length||(t
 
 /* ---------------- ligações ---------------- */
 function init(){
-  try{S.mt=localStorage.getItem('cifras.st.mt')==='1';S.ci=localStorage.getItem('cifras.st.ci')!=='0';S.pnHide=(v=>v===null?Math.max(innerWidth,innerHeight)<1100:v==='1')(localStorage.getItem('cifras.st.pn'));S.kb.nn=localStorage.getItem('cifras.st.kn')==='1'?1:0;S.hp=localStorage.getItem('cifras.st.hp')||'';S.clv=clamp(+localStorage.getItem('cifras.st.clv')||.8,.1,1);S.kb.open=localStorage.getItem('cifras.st.kb')==='1';S.kb.kw=clamp(+localStorage.getItem('cifras.st.kw')||46,26,110);S.kb.q=clamp(+localStorage.getItem('cifras.st.kq')||0,0,3);S.kb.vs=localStorage.getItem('cifras.st.kv')==='1'?1:0;S.prp.g=[1,.5,.25,.125].includes(+localStorage.getItem('cifras.st.prg'))?+localStorage.getItem('cifras.st.prg'):.25}catch(e){}
+  try{S.mt=localStorage.getItem('cifras.st.mt')==='1';S.ci=localStorage.getItem('cifras.st.ci')!=='0';S.pnHide=(v=>v===null?Math.max(innerWidth,innerHeight)<1100:v==='1')(localStorage.getItem('cifras.st.pn'));S.kb.nn=localStorage.getItem('cifras.st.kn')==='1'?1:0;S.kb.h=clamp(+localStorage.getItem('cifras.st.kh')||0,0,320);S.hp=localStorage.getItem('cifras.st.hp')||'';S.clv=clamp(+localStorage.getItem('cifras.st.clv')||.8,.1,1);S.kb.open=localStorage.getItem('cifras.st.kb')==='1';S.kb.kw=clamp(+localStorage.getItem('cifras.st.kw')||46,26,110);S.kb.q=clamp(+localStorage.getItem('cifras.st.kq')||0,0,3);S.kb.vs=localStorage.getItem('cifras.st.kv')==='1'?1:0;S.prp.g=[1,.5,.25,.125].includes(+localStorage.getItem('cifras.st.prg'))?+localStorage.getItem('cifras.st.prg'):.25}catch(e){}
   $('#stRw').innerHTML=ic('rew');$('#stRec').innerHTML=ic('rec');$('#stZo').innerHTML=ic('minus');$('#stZi').innerHTML=ic('plus');$('#stMg').innerHTML=ic('mag');$('#stExp').innerHTML=ic('exp');$('#stAddB').innerHTML=ic('plus')+'<span>Camada</span>';
   $('#stCol').innerHTML=ic('users');$('#stCol').onclick=()=>{if(S.p)colSheet()};kbInit();prInit();$('#stUn').innerHTML=ic('undo');$('#stRe').innerHTML=ic('redo');$('#stRot').innerHTML=ic('rot');
   $('#stBack').onclick=()=>closeEd();$('#stNew').onclick=newProject;

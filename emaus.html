@@ -290,7 +290,26 @@ perfil(){ /* busto dentro de anel */
   const g=new T.Group();const ring=me(new T.TorusGeometry(.95,.055,16,60),GOLD);g.add(ring);
   const head=me(new T.SphereGeometry(.29,30,22),PEARL,0,.28,0),body=me(new T.SphereGeometry(.62,32,20,0,Math.PI*2,0,Math.PI/2),PEARL,0,-.62,0);body.scale.set(1,.85,.6);g.add(head,body);
   const dot=me(new T.SphereGeometry(.07,14,10),mat(0xffe08a,.4,.3,{emissive:0xffb830,emissiveIntensity:.8}),0,0,0);g.add(dot);
-  return{g,fit:.95,tick(t){g.rotation.y=Math.sin(t*.8)*.5;dot.position.set(Math.cos(t*1.6)*.95,Math.sin(t*1.6)*.95,0);head.position.y=.28+Math.sin(t*1.6)*.015}}}
+  return{g,fit:.95,tick(t){g.rotation.y=Math.sin(t*.8)*.5;dot.position.set(Math.cos(t*1.6)*.95,Math.sin(t*1.6)*.95,0);head.position.y=.28+Math.sin(t*1.6)*.015}}},
+biblico(){ /* ampulheta dourada: o tempo volta para um momento bíblico */
+  const g=new T.Group(),glass=mat(0xfff3d0,0,.1,{transparent:true,opacity:.3,side:T.DoubleSide});
+  [.98,-.98].forEach(y=>g.add(me(CY(.62,.62,.1,32),GOLD,0,y,0)));
+  [0,1,2].forEach(i=>{const a=i*Math.PI*2/3;g.add(me(CY(.04,.04,1.9,10),BRONZE,Math.cos(a)*.52,0,Math.sin(a)*.52))});
+  g.add(me(new T.ConeGeometry(.5,.9,32,1,true),glass,0,.5,0,Math.PI,0,0),me(new T.ConeGeometry(.5,.9,32,1,true),glass,0,-.5,0));
+  const SAND=mat(0xf0c850,.5,.4,{emissive:0xb88a1c,emissiveIntensity:.35});
+  const g1=new T.ConeGeometry(.45,.85,28);g1.rotateX(Math.PI);g1.translate(0,.425,0);
+  const g2=new T.ConeGeometry(.45,.85,28);g2.translate(0,.425,0);
+  const top=me(g1,SAND,0,.05,0),bot=me(g2,SAND,0,-.93,0),str=me(CY(.012,.012,.9,8),SAND,0,-.4,0);g.add(top,bot,str);
+  const cr=cross(GOLD);cr.position.set(0,1.5,0);g.add(cr);
+  return{g,fit:.82,tick(t){const k=(t*.22)%1,a=Math.max(.02,1-k),b=Math.max(.02,k);top.scale.set(a,a,a);bot.scale.set(b,b,b);str.visible=k<.97;g.rotation.y=Math.sin(t*.7)*.5;cr.rotation.y=t*1.3;cr.position.y=1.5+Math.sin(t*1.8)*.05}}},
+debate(){ /* dois balões de conversa frente a frente */
+  const g=new T.Group();
+  const bub=(m,s)=>{const b=new T.Group(),body=me(new T.SphereGeometry(.5,32,24),m);body.scale.set(1.15,.8,.4);b.add(body,me(new T.ConeGeometry(.15,.34,16),m,s*.34,-.5,0,0,0,Math.PI+s*.45));return b};
+  const L=bub(GOLD,-1),Rr=bub(PEARL,1);L.position.set(-.5,.38,0);Rr.position.set(.5,-.34,.05);
+  const c=cross(NAVY);c.scale.setScalar(.62);c.position.set(0,0,.24);L.add(c);
+  const dm=mat(0xb99238,.8,.4,{emissive:0xffc94a,emissiveIntensity:.2}),dots=[-.22,0,.22].map(x=>{const d=me(new T.SphereGeometry(.07,14,10),dm,x,0,.2);Rr.add(d);return d});
+  g.add(L,Rr);
+  return{g,fit:.9,tick(t){g.rotation.y=Math.sin(t*.7)*.45;L.position.y=.38+Math.sin(t*1.6)*.05;Rr.position.y=-.34+Math.sin(t*1.6+2)*.05;dots.forEach((d,i)=>d.scale.setScalar(1+.5*Math.max(0,Math.sin(t*4-i*.8))))}}}
 };
 
 /* ===== monta cada ícone (também os criados depois, ex.: tela de perfil) ===== */
@@ -512,6 +531,7 @@ raf=requestAnimationFrame(frame);
 }catch(e){console.warn('Logo 3D indisponível',e);cancelAnimationFrame(raf);if(cv)cv.remove();img.style.opacity=''}
 })();
 </script>
+<link rel="stylesheet" href="/emaus_cenarios.css">
 </head>
 <body class="onhome needinstall needlogin">
 <div id="homeBg"></div><div id="vig"></div>
@@ -531,7 +551,7 @@ raf=requestAnimationFrame(frame);
       <button class="card" data-go="membros"><span class="ic3" data-i3="membros"><svg viewBox="0 0 64 64"><circle cx="32" cy="22" r="9"/><path d="M14 52c0-10 8-16 18-16s18 6 18 16"/><circle cx="12" cy="26" r="5"/><circle cx="52" cy="26" r="5"/></svg></span><span class="nm">Membros</span></button>
       <button class="card" data-go="licoes"><span class="ic3" data-i3="licoes"><svg viewBox="0 0 64 64"><path d="M8 12h18a6 6 0 016 6v34a5 5 0 00-5-5H8zM56 12H38a6 6 0 00-6 6v34a5 5 0 015-5h19z"/></svg></span><span class="nm">Lições</span></button>
       <button class="card" data-go="ranking"><span class="ic3" data-i3="ranking"><svg viewBox="0 0 64 64"><path d="M20 8h24v16a12 12 0 01-24 0zM20 14H10v4a8 8 0 008 8M44 14h10v4a8 8 0 01-8 8M32 36v10M22 56h20M26 46h12v10H26z"/></svg></span><span class="nm">Ranking</span></button>
-      <button class="card feat" data-go="reviver"><span class="ic3" data-i3="reviver"><svg viewBox="0 0 64 64"><path d="M32 6l20 12v24L32 58 12 42V18z"/><path d="M32 6v52M12 18l40 24M52 18L12 42"/></svg></span><span class="nm">Reviver na Fé</span></button>
+      <button class="card feat" data-go="cenarios"><span class="ic3" data-i3="reviver"><svg viewBox="0 0 64 64"><path d="M32 6l20 12v24L32 58 12 42V18z"/><path d="M32 6v52M12 18l40 24M52 18L12 42"/></svg></span><span class="nm">Cenários da Fé</span></button>
       <button class="card" data-go="perfil"><span class="ic3" data-i3="perfil"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26"/><circle cx="32" cy="25" r="8"/><path d="M16 50c3-9 10-12 16-12s13 3 16 12"/></svg></span><span class="nm">Meu Perfil</span></button>
     </div>
     <button class="wide ck" id="ckBtn" hidden></button>
@@ -598,6 +618,59 @@ raf=requestAnimationFrame(frame);
   <div class="rklist" id="rkList"></div>
 </section>
 
+<!-- CENÁRIOS DA FÉ (hub) -->
+<section class="pg sky" id="cenarios">
+  <button class="bk" data-back aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button>
+  <div class="mh"><div class="mt">Cenários da Fé</div><div class="ms">Interpretação narrada por voz</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
+  <div class="pfcards cenacards">
+    <button class="pc" id="cnBiblico"><span class="ic3" data-i3="biblico"><svg viewBox="0 0 64 64"><path d="M20 6h24M20 58h24M22 6c0 14 20 14 20 26S22 44 22 58M42 6c0 14-20 14-20 26s20 12 20 26"/></svg></span><span class="pcn">Reviver Momentos Bíblicos</span><span class="pcs" id="cnBiblicoSt">&nbsp;</span></button>
+    <button class="pc" id="cnAteu"><span class="ic3" data-i3="debate"><svg viewBox="0 0 64 64"><path d="M8 12h30a4 4 0 014 4v16a4 4 0 01-4 4H24l-8 7v-7H8a4 4 0 01-4-4V16a4 4 0 014-4zM46 26h10a4 4 0 014 4v14a4 4 0 01-4 4h-2v6l-7-6H34"/></svg></span><span class="pcn">Debate Com Ateu</span><span class="pcs" id="cnAteuSt">&nbsp;</span></button>
+  </div>
+  <div class="cn-note" id="cnNote"></div>
+</section>
+
+<!-- CENÁRIOS DA FÉ (lobby de cada modo) -->
+<section class="pg sky" id="cenaLobby">
+  <button class="bk" data-back aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button>
+  <div class="mh"><div class="mt" id="clTitle"></div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
+  <div class="cl">
+    <span class="ic3" id="clIcB" data-i3="biblico"><svg viewBox="0 0 64 64"><path d="M20 6h24M20 58h24M22 6c0 14 20 14 20 26S22 44 22 58M42 6c0 14-20 14-20 26s20 12 20 26"/></svg></span><span class="ic3" id="clIcA" data-i3="debate" hidden><svg viewBox="0 0 64 64"><path d="M8 12h30a4 4 0 014 4v16a4 4 0 01-4 4H24l-8 7v-7H8a4 4 0 01-4-4V16a4 4 0 014-4zM46 26h10a4 4 0 014 4v14a4 4 0 01-4 4h-2v6l-7-6H34"/></svg></span>
+    <div class="cl-box">
+      <p class="cl-desc" id="clDesc"></p>
+      <div id="clBody"></div>
+      <label class="cl-chk" id="clPhonesWrap"><input type="checkbox" id="clPhones"><span>Estou usando fones de ouvido (assim posso interromper falando; sem fones o microfone fica mudo enquanto a IA fala, para evitar eco).</span></label>
+      <button class="btn" id="clStart" hidden>Iniciar</button>
+    </div>
+  </div>
+</section>
+
+<!-- Escolha do episódio bíblico -->
+<div class="ov" id="cenaPick"><div class="cpk">
+  <div class="pht"><span>Escolha o episódio</span><button id="cpkNo" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+  <label class="srch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="cpkSearch" type="search" placeholder="Buscar episódio" autocomplete="off" aria-label="Buscar episódio"></label>
+  <div class="cpk-list" id="cpkList"></div>
+  <div class="cpk-bar"><p id="cpkHint"></p><button class="btn" id="cpkGo">Iniciar</button></div>
+</div></div>
+
+<!-- Palco da sessão por voz -->
+<section class="pg sky" id="cenaPalco">
+  <div class="cp-top">
+    <button class="bk" id="cpLeave" aria-label="Sair da sessão"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <div class="cp-title" id="cpTitle"></div>
+    <div class="cp-timer" id="cpTimer"><svg viewBox="0 0 60 60"><circle class="bgc" cx="30" cy="30" r="26"/><circle class="fgc" id="cpRing" cx="30" cy="30" r="26"/></svg><span id="cpTime">--:--</span></div>
+  </div>
+  <div class="cp-mid"><div id="cpOrb" data-state="idle"><i></i><i></i><i></i><span class="core"></span></div><div id="cpState"></div></div>
+  <div class="cp-caps"><div id="cpMaster"></div><div id="cpYou"></div></div>
+  <div class="cp-ctl">
+    <button class="cp-ib" id="cpMic" aria-label="Silenciar microfone" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+    <button class="cp-ib" id="cpPhones" aria-label="Estou com fones" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0116 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></button>
+    <button class="btn" id="cpFinish" hidden>Finalizar</button>
+  </div>
+</section>
+
+<!-- Resultado -->
+<div class="ov" id="cenaRes"><div class="rs" id="rsIn"></div></div>
+
 <!-- Fotos do perfil -->
 <div class="ov" id="phm"><div class="phin">
   <div class="pht"><span id="phTitle">Fotos</span><button id="phClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
@@ -624,6 +697,7 @@ raf=requestAnimationFrame(frame);
 <div id="md" hidden><div class="cbox"><div id="mdi"></div><div class="ct" id="mdt"></div><div id="mdx"></div><div id="mdbt" class="row-btns" style="justify-content:center"></div></div></div>
 
 <footer id="ft">Desenvolvido por Cristiano Mello</footer>
+<script type="module" src="/emaus_cenarios.js"></script>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -860,26 +934,66 @@ const forbidden=e=>/42501|forbidden/i.test(String(e&&e.message||e));
 function relogin(){LS.del('emaus.sess');location.hash='';location.reload()}
 
 /* ---------- rotas ---------- */
-function parse(){const h=location.hash.replace(/^#/,'');if(h==='membros')return{s:'membros'};if(h==='ranking')return{s:'ranking'};if(h==='reunioes')return{s:'reunioes'};if(h==='perfil')return{s:'perfil',id:null};
+function parse(){const h=location.hash.replace(/^#/,'');if(h==='membros')return{s:'membros'};if(h==='ranking')return{s:'ranking'};if(h==='reunioes')return{s:'reunioes'};if(h==='cenarios')return{s:'cenarios'};if(h==='cenarios-biblico')return{s:'cena',m:'biblico'};if(h==='cenarios-ateu')return{s:'cena',m:'ateu'};if(h==='perfil')return{s:'perfil',id:null};
   const m=h.match(/^perfil-([0-9a-f-]{36})$/i);return m?{s:'perfil',id:m[1].toLowerCase()}:{s:'home'}}
-function show(n){['membros','perfil','ranking','reunioes'].forEach(x=>$('#'+x).classList.toggle('open',x===n));
+function show(n){const ID={cena:'cenaLobby'};['membros','perfil','ranking','reunioes','cenarios','cenaLobby'].forEach(x=>$('#'+x).classList.toggle('open',x===(ID[n]||n)));
   if(window.EmausPodium){if(n==='ranking')EmausPodium.start();else EmausPodium.stop()}B.classList.toggle('onhome',!n);if(n!=='perfil')stopCover($('#pfCover'));
-  const sky=window.EmausSkybox;if(sky&&sky.pause){if(n)sky.pause();else sky.resume()}}
+  const keep=n==='cenarios'||n==='cena';B.classList.toggle('skyon',keep);   /* cenários: o MESMO skybox da tela inicial continua girando */
+  const sky=window.EmausSkybox;if(sky&&sky.pause){if(n&&!keep)sky.pause();else sky.resume()}}
+const cena=(fn,...a)=>{const C=window.EmausCena;if(C&&C[fn])C[fn](...a);else(window.EmausCena=C||{q:[]}).q.push([fn,a])};
 function route(){
   if(!ready||!logged()){show(null);return}
   const r=parse();
   if(r.s==='membros'){show('membros');openMembers()}
   else if(r.s==='ranking'){show('ranking');openRanking()}
   else if(r.s==='reunioes'){show('reunioes');ckPaint()}
+  else if(r.s==='cenarios'){show('cenarios');cena('openHub')}
+  else if(r.s==='cena'){show('cena');cena('openLobby',r.m)}
   else if(r.s==='perfil'){show('perfil');openProfile(r.id||me().id)}
   else show(null);
 }
-function go(h){depth++;location.hash=h}
-function back(){if(depth>0){depth--;history.back()}else{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}route()}}
-addEventListener('hashchange',route);
+/* ---------- navegação: o botão voltar do aparelho volta para a tela anterior (nunca fecha o app estando numa tela) ----------
+   Cada tela interna é uma entrada do histórico (state {n:profundidade}); cada janela por cima (fotos, recorte, senha,
+   visualizador, diálogos, escolha de episódio, sessão por voz...) também empilha uma entrada (state {d,ov}) e é fechada pelo voltar. */
+const hs=()=>history.state||{};
+function go(h){const n=(hs().n||0)+1;history.pushState({n,d:0},'','#'+h);route()}
+function back(){if((hs().n||0)>0)history.back();else{try{history.replaceState({n:0,d:0},'',location.pathname+location.search)}catch(e){}route()}}
+function normNav(){ /* abriu direto numa tela (ex.: notificação): cria a entrada "início" por baixo, para o voltar não fechar o app */
+  if(hs().n!=null)return;const hh=location.hash;
+  if(parse().s!=='home'){try{history.replaceState({n:0,d:0},'',location.pathname+location.search);history.pushState({n:1,d:0},'',hh)}catch(e){}}
+  else{try{history.replaceState({n:0,d:0},'',location.href)}catch(e){}}}
+const clsOpen=e=>e.classList.contains('open');
+const dismissMd=()=>{const b=[...$('#mdbt').children];if(b.length)(b.find(x=>x.classList.contains('sec'))||b[b.length-1]).click()};
+const OVS=[
+  {id:'fsv',el:$('#fsv'),open:clsOpen,close:()=>$('#fsClose').click()},
+  {id:'crm',el:$('#crm'),open:clsOpen,close:()=>$('#crNo').click()},
+  {id:'pwm',el:$('#pwm'),open:clsOpen,close:()=>$('#pwNo').click()},
+  {id:'phm',el:$('#phm'),open:clsOpen,close:()=>$('#phClose').click()},
+  {id:'cenaPick',el:$('#cenaPick'),open:clsOpen,close:()=>$('#cpkNo').click()},
+  {id:'cenaPalco',el:$('#cenaPalco'),open:clsOpen,close:()=>{},guard:()=>{const C=window.EmausCena;return C&&C.confirmExit?C.confirmExit():Promise.resolve(true)}},
+  {id:'cenaRes',el:$('#cenaRes'),open:clsOpen,close:()=>{const b=$('#rsBack');if(b)b.click()}},
+  {id:'md',el:$('#md'),open:e=>!e.hidden&&$('#mdbt').children.length>0,close:dismissMd}
+];
+const ovStack=[];let quiet=0;
+function syncOv(){if(quiet>0)return;
+  OVS.forEach(o=>{const op=o.open(o.el),i=ovStack.indexOf(o.id);
+    if(op&&i<0){ovStack.push(o.id);try{history.pushState({n:hs().n||0,d:ovStack.length,ov:o.id},'')}catch(e){}}
+    else if(!op&&i>=0){ovStack.splice(i,1);if(hs().ov===o.id){quiet++;history.back()}}})}
+const mo=new MutationObserver(syncOv);OVS.forEach(o=>mo.observe(o.el,{attributes:true,attributeFilter:['class','hidden']}));
+addEventListener('popstate',async()=>{
+  if(quiet>0){quiet--;syncOv();return}
+  const d=hs().d||0;
+  if(ovStack.length>d){
+    const id=ovStack[ovStack.length-1],o=OVS.find(x=>x.id===id);
+    if(o&&o.guard){const ok=await o.guard();
+      if(!ok){while(quiet>0)await new Promise(r=>setTimeout(r,20));try{history.pushState({n:hs().n||0,d:ovStack.length,ov:id},'')}catch(e){}return}}
+    const k=ovStack.indexOf(id);if(k>=0)ovStack.splice(k,1);
+    if(o&&o.open(o.el))o.close();
+    syncOv();return}
+  route()});
 document.addEventListener('click',e=>{if(e.target.closest('[data-back]'))back()});
-document.querySelectorAll('.card[data-go]').forEach(c=>c.addEventListener('click',()=>{const g=c.dataset.go;if(g==='membros')go('membros');else if(g==='perfil')go('perfil');else if(g==='ranking')go('ranking');else if(g==='reunioes')go('reunioes')}));
-window.Emaus={ready(){ready=true;route();ckInit()}};
+document.querySelectorAll('.card[data-go]').forEach(c=>c.addEventListener('click',()=>{const g=c.dataset.go;if(g==='membros')go('membros');else if(g==='perfil')go('perfil');else if(g==='ranking')go('ranking');else if(g==='reunioes')go('reunioes');else if(g==='cenarios')go('cenarios')}));
+window.Emaus={ready(){ready=true;normNav();route();ckInit()},go,back,dropCaches(){RK=null;rkT=0;MEM=[];memT=0;P=null}};
 if(window.__emausReady)window.Emaus.ready();
 
 /* ---------- membros ---------- */

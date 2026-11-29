@@ -110,7 +110,7 @@ const MODES = {
     hintMs: 10000, silMs: 30000,
   },
   ateu: {
-    title: 'Debate Com Ateu', who: 'Álvaro', ic: 'debate',
+    title: 'Debate Com Ateu', who: 'Ateu', ic: 'debate',
     desc: 'Debata com um ateu sobre a Fé Cristã e sobre a crença em Deus e em Jesus.',
     labels: ['Firmeza', 'Argumentação', 'Persuasão', 'Postura'],
     hintMs: 15000, silMs: 40000,
@@ -359,7 +359,7 @@ function newAdv(ctx, A, sdk) {
     endMs: startMs + ctx.session_minutes * 60000, totalMs: ctx.session_minutes * 60000,
     session: null, handle: null, reconnects: 0, opened: false, gotMsg: false,
     warned: false, forced: false, finished: false, closing: false, connected: false, reconnecting: false,
-    name: ctx.name, treat: ctx.treat || '', tema: ctx.tema || null,
+    name: ctx.name, treat: ctx.treat || '', tema: ctx.tema || null, persona: ctx.ateu || null,
     concluded: false, resultado: null, playerEnd: false, playerEndAt: 0, endSaidAt: 0,
     turnDone: true, toolBusy: false, lastPlayerAt: 0, notes: [], pendingAudio: [], marks: {},
     masterBuf: '', youBuf: '', newTurn: true, hist: [], timer: null, raf: null, wake: null,
@@ -378,7 +378,7 @@ async function _begin(mode, tema) {
   try {
     A = await initAudio();                              // 1º: microfone (se negar, a tentativa do dia não é gasta)
     A.headphones = g$('#clPhones').checked;
-    busy(true, mode === 'ateu' ? 'Chamando o Álvaro…' : 'Chamando o Narrador…');
+    busy(true, mode === 'ateu' ? 'Chamando o ateu…' : 'Chamando o Narrador…');
     ctx = await callFn({ action: 'start', mode, fe: { tema: tema || null } });
     S.offset = ctx.now ? new Date(ctx.now).getTime() - Date.now() : 0;
     const sdk = await import(GENAI_URL);
@@ -435,7 +435,7 @@ async function connectLive(isRetry) {
     sendText(recapText(adv, speech));
   } else {
     sendText(adv.mode === 'ateu'
-      ? '[SISTEMA] INICIAR. Siga a abertura: apresente-se como Álvaro, chame o participante pelo nome e pergunte por que ele(a) acredita em Deus.'
+      ? '[SISTEMA] INICIAR. Siga a abertura: apresente-se do seu jeito (nome, ocupação e que é ateu), chame o participante pelo nome e pergunte por que ele(a) acredita em Deus.'
       : `[SISTEMA] INICIAR. EPISÓDIO: "${adv.tema?.nome}" (${adv.tema?.ref}). Siga a abertura: boas-vindas calorosas chamando o participante pelo nome, a luz suave que o leva para outra época, e o primeiro personagem em cena falando em primeira pessoa. Não pergunte o nome nem liste opções.`);
   }
 }
@@ -447,7 +447,7 @@ function recapText(adv, spoke) {
   if (adv.youBuf) hist.push(`${adv.name}: ${adv.youBuf.slice(-200)}`);
   const tail = (hist.length ? `Últimas falas: ${hist.join(' | ')}. ` : '') + (spoke ? 'A pessoa acabou de falar durante a queda (você vai ouvi-la agora): responda a ELA e continue.' : 'Retome com UMA frase curta, voltando de onde parou, e espere a pessoa.');
   if (adv.mode === 'ateu') {
-    return `[SISTEMA] RECONECTADO após queda de conexão. Continue o MESMO debate como Álvaro, sem recomeçar e sem repetir a abertura. Tempo decorrido: ${min} min de ${Math.round(adv.totalMs / 60000)}. `
+    return `[SISTEMA] RECONECTADO após queda de conexão. Continue o MESMO debate como ${adv.persona?.curto || 'o seu personagem'}, sem recomeçar e sem repetir a abertura. Tempo decorrido: ${min} min de ${Math.round(adv.totalMs / 60000)}. `
       + (adv.concluded ? `O resultado JÁ foi declarado (${adv.resultado}): estão na conversa de fechamento amistosa, sem retomar o debate. ` : 'O debate ainda está em andamento. ') + tail;
   }
   return `[SISTEMA] RECONECTADO após queda de conexão. Continue a MESMA cena bíblica, sem recomeçar e sem repetir a abertura, SEMPRE fiel aos relatos bíblicos e sem inventar nada. Episódio: "${adv.tema?.nome}" (${adv.tema?.ref}). Participante: ${adv.name}. `
@@ -528,7 +528,8 @@ async function onLiveMessage(msg) {
         adv.masterBuf = ''; adv.youBuf = ''; g$('#cpYou').textContent = ''; adv.newTurn = false;
       }
       adv.masterBuf += sc.outputTranscription.text;
-      const m = g$('#cpMaster'); m.textContent = adv.masterBuf.slice(-300); m.scrollTop = 99999;
+      const m = g$('#cpMaster'), stick = m.scrollHeight - m.scrollTop - m.clientHeight < 48;
+      m.textContent = adv.masterBuf.slice(-6000); if (stick) m.scrollTop = m.scrollHeight;
     }
     if (sc.inputTranscription?.text) {
       adv.turnDone = false; adv.lastPlayerAt = Date.now(); adv.youBuf += sc.inputTranscription.text;
@@ -579,7 +580,7 @@ async function onToolCall(calls) {
 // ---------------------------------------------------------------------
 function setState(state, label) {
   const o = g$('#cpOrb'); o.dataset.state = state;
-  const who = MODES[S.adv?.mode || S.mode].who;
+  const who = S.adv?.persona?.curto || MODES[S.adv?.mode || S.mode].who;
   const names = { idle: `${who} desperta…`, speaking: `${who} fala`, listening: `${who} ouve você`, thinking: `${who} pondera…`, muted: 'Microfone silenciado' };
   g$('#cpState').textContent = label || names[state] || '';
 }
@@ -594,7 +595,7 @@ function syncFinishUI() { const a = S.adv, b = g$('#cpFinish'); b.hidden = !fini
 function enterStage() {
   const adv = S.adv, M = MODES[adv.mode], A = adv.A;
   document.body.classList.add('instage'); g$('#cenaPalco').classList.add('open');
-  g$('#cpTitle').innerHTML = `${esc(M.title)}<small>${adv.mode === 'biblico' && adv.tema ? esc(adv.tema.nome + ' · ' + adv.tema.ref) : 'com Álvaro Menezes'}</small>`;
+  g$('#cpTitle').innerHTML = `${esc(M.title)}<small>${adv.mode === 'biblico' && adv.tema ? esc(adv.tema.nome + ' · ' + adv.tema.ref) : (adv.persona ? 'com ' + esc(adv.persona.nome) + ' · ' + esc(adv.persona.titulo) : 'debate')}</small>`;
   g$('#cpMaster').textContent = ''; g$('#cpYou').textContent = '';
   g$('#cpPhones').setAttribute('aria-pressed', String(A.headphones)); g$('#cpMic').classList.remove('muted');
   setState('idle'); syncFinishUI();
@@ -661,7 +662,7 @@ function advTick() {
   if (!adv.forced && left <= END_AT_S * 1000) {
     adv.forced = true; adv.A.endMute = true; syncFinishUI();
     queueNote(adv, adv.mode === 'ateu'
-      ? '[SISTEMA] ENCERRAR. Resta 1 minuto. Faça a despedida de Álvaro em 30 a 45 segundos (cordial, com um comentário sincero sobre o debate e o resultado) e chame end_session.'
+      ? `[SISTEMA] ENCERRAR. Resta 1 minuto. Faça a despedida de ${adv.persona?.curto || 'seu personagem'} em 30 a 45 segundos (cordial, com um comentário sincero sobre o debate e o resultado) e chame end_session.`
       : '[SISTEMA] ENCERRAR. Resta 1 minuto. Faça a despedida em 30 a 45 segundos: o personagem principal do episódio dá uma palavra final fiel ao que a Bíblia registra, em tom de encorajamento (sem inventar doutrina); resuma a experiência em tom de narrador e chame end_session.', true);
   }
   if (adv.playerEnd && Date.now() - adv.playerEndAt > 75000) { finishAdventure(null, true, 'master_timeout'); return; }
@@ -676,7 +677,7 @@ async function askFinish() {
   if (!ok || !S.adv || S.adv.finished || S.adv.playerEnd) return;
   a.playerEnd = true; a.playerEndAt = Date.now(); a.A.endMute = true; syncFinishUI();
   queueNote(a, a.mode === 'ateu'
-    ? '[SISTEMA] FINALIZAR. A pessoa quer encerrar. Faça agora a despedida de Álvaro em 30 a 45 segundos (cordial, com um comentário sincero sobre o debate) e chame end_session. Não inicie nada novo nem faça perguntas.'
+    ? `[SISTEMA] FINALIZAR. A pessoa quer encerrar. Faça agora a despedida de ${a.persona?.curto || 'seu personagem'} em 30 a 45 segundos (cordial, com um comentário sincero sobre o debate) e chame end_session. Não inicie nada novo nem faça perguntas.`
     : '[SISTEMA] FINALIZAR. A pessoa escolheu finalizar. Faça agora a despedida em 30 a 45 segundos (uma palavra final do personagem principal, fiel à Bíblia, e um resumo da experiência em tom de narrador) e chame end_session. Não inicie nada novo nem faça perguntas.', true);
 }
 

@@ -931,7 +931,7 @@ const thumb=(u,w)=>isCl(u)&&u.indexOf('/upload/')>0?u.replace('/upload/','/uploa
 const avHTML=(name,url,w)=>{const l=esc(Array.from(String(name||'?'))[0]||'?').toUpperCase();
   return url?`<img src="${esc(thumb(url,w||200))}" data-o="${esc(url)}" alt="" loading="lazy" onerror="if(this.dataset.o){var o=this.dataset.o;this.dataset.o='';this.src=o}else{this.outerHTML='<div class=\\'ini\\'>${l}</div>'}">`:`<div class="ini">${l}</div>`};
 const forbidden=e=>/42501|forbidden/i.test(String(e&&e.message||e));
-function relogin(){LS.del('emaus.sess');location.hash='';location.reload()}
+function relogin(){LS.del('emaus.sess');try{Object.keys(localStorage).filter(k=>k.indexOf('emaus.c.')===0).forEach(k=>localStorage.removeItem(k))}catch(e){}location.hash='';location.reload()}
 
 /* ---------- rotas ---------- */
 function parse(){const h=location.hash.replace(/^#/,'');if(h==='membros')return{s:'membros'};if(h==='ranking')return{s:'ranking'};if(h==='reunioes')return{s:'reunioes'};if(h==='cenarios')return{s:'cenarios'};if(h==='cenarios-biblico')return{s:'cena',m:'biblico'};if(h==='cenarios-ateu')return{s:'cena',m:'ateu'};if(h==='perfil')return{s:'perfil',id:null};
@@ -993,15 +993,18 @@ addEventListener('popstate',async()=>{
   route()});
 document.addEventListener('click',e=>{if(e.target.closest('[data-back]'))back()});
 document.querySelectorAll('.card[data-go]').forEach(c=>c.addEventListener('click',()=>{const g=c.dataset.go;if(g==='membros')go('membros');else if(g==='perfil')go('perfil');else if(g==='ranking')go('ranking');else if(g==='reunioes')go('reunioes');else if(g==='cenarios')go('cenarios')}));
-window.Emaus={ready(){ready=true;normNav();route();ckInit()},go,back,dropCaches(){RK=null;rkT=0;MEM=[];memT=0;P=null}};
-if(window.__emausReady)window.Emaus.ready();
+window.Emaus={ready(){ready=true;normNav();route();ckInit();setTimeout(warmCache,3000)},go,back,dropCaches(){return dropCaches()}};
+/* (o ready() só é chamado no FIM deste script, quando tudo já foi declarado: ver o final) */
 
 /* ---------- membros ---------- */
 async function openMembers(){
-  const g=$('#mgrid');if(MEM.length&&Date.now()-memT<60000){renderMembers();return}
-  if(!MEM.length)g.innerHTML='<div class="mload"><div class="spin"></div></div>';
-  try{const s=me();const r=await rpc('emaus_members_list',{p_id:s.id,p_token:s.token});MEM=Array.isArray(r)?r:[];memT=Date.now();renderMembers()}
-  catch(e){if(forbidden(e))return relogin();g.innerHTML='<div class="mempty">Não foi possível carregar os membros agora.<br>Verifique sua conexão e tente de novo.</div>'}
+  const g=$('#mgrid');
+  if(!MEM.length){const c=cget('mem');if(c&&Array.isArray(c.d)&&c.d.length){MEM=c.d;memT=c.t}}   /* lê do aparelho (funciona sem internet) */
+  if(MEM.length){renderMembers();if(Date.now()-memT<CH)return}                                    /* só atualiza se passou 1 h */
+  else g.innerHTML='<div class="mload"><div class="spin"></div></div>';
+  if(!navigator.onLine){if(!MEM.length)g.innerHTML='<div class="mempty">Sem conexão e ainda não há membros salvos neste aparelho.<br>Conecte-se uma vez para guardá-los.</div>';return}
+  try{await fetchMem();renderMembers()}
+  catch(e){if(forbidden(e))return relogin();if(!MEM.length)g.innerHTML='<div class="mempty">Não foi possível carregar os membros agora.<br>Verifique sua conexão e tente de novo.</div>'}
 }
 function renderMembers(){
   const q=norm($('#msearch').value.trim()),g=$('#mgrid'),meId=me()&&me().id;
@@ -1038,9 +1041,13 @@ function startCover(el,list){
 /* ---------- perfil ---------- */
 async function openProfile(id){
   const s=me();$('#perfil').scrollTop=0;
-  if(!P||P.id!==id){P=null;paint(null)}
+  const hit=pfAll()[id];
+  if(!P||P.id!==id){P=null;paint(null);if(hit){P=hit.d;paint(P)}}                                  /* mostra o que está salvo na hora */
+  const fresh=hit&&Date.now()-hit.t<CH&&!(id===s.id&&pfDirty);
+  if(P&&fresh){if(P.is_me&&!window.__cleaned&&navigator.onLine){window.__cleaned=true;callClean()}return}
+  if(!navigator.onLine){if(!P){await modal('Sem conexão','Este perfil ainda não foi salvo neste aparelho. Conecte-se uma vez para abri-lo.',[['Voltar',1]],'err');back()}return}
   try{
-    const r=await rpc('emaus_profile_get',{p_id:s.id,p_token:s.token,p_target:id});
+    const r=await fetchPf(id);
     const cur=parse();if(cur.s!=='perfil'||(cur.id||s.id)!==id)return;
     if(!r||!r.ok){await modal('Perfil não encontrado','Este membro não está mais disponível.',[['Voltar',1]]);return back()}
     P=r;paint(P);if(P.is_me&&!window.__cleaned){window.__cleaned=true;callClean()}
@@ -1069,9 +1076,11 @@ $('#pcPts').addEventListener('click',()=>{if(!P)return;const n=Number(P.month_po
 /* ---------- ranking do mês ---------- */
 let RK=null,rkT=0;
 async function openRanking(){
-  $('#rkList').innerHTML=RK?$('#rkList').innerHTML:'<div class="mload"><div class="spin"></div></div>';
-  if(RK&&Date.now()-rkT<60000){renderRanking();return}
-  try{const s=me();const r=await rpc('emaus_ranking',{p_id:s.id,p_token:s.token});RK=r;rkT=Date.now();if(parse().s==='ranking')renderRanking()}
+  if(!RK){const c=cget('rk');if(c&&c.d){RK=c.d;rkT=c.t}}
+  if(RK){renderRanking();if(Date.now()-rkT<CH)return}
+  else $('#rkList').innerHTML='<div class="mload"><div class="spin"></div></div>';
+  if(!navigator.onLine){if(!RK)$('#rkList').innerHTML='<div class="rkempty">Sem conexão e ainda não há ranking salvo neste aparelho.<br>Conecte-se uma vez para guardá-lo.</div>';return}
+  try{await fetchRk();if(parse().s==='ranking')renderRanking()}
   catch(e){if(forbidden(e))return relogin();if(!RK)$('#rkList').innerHTML='<div class="rkempty">Não foi possível carregar o ranking agora.<br>Verifique sua conexão e tente de novo.</div>'}
 }
 function renderRanking(){
@@ -1092,7 +1101,22 @@ function renderRanking(){
 }
 $('#rkList').addEventListener('click',e=>{const b=e.target.closest('.rr');if(b)go('perfil-'+b.dataset.id)});
 $('#rkPodium').addEventListener('click',e=>{const b=e.target.closest('.rkbtn');if(b&&b.dataset.id)go('perfil-'+b.dataset.id)});
-const dropCaches=()=>{RK=null;rkT=0;MEM=[];memT=0;P=null};
+/* ---------- cache de leitura (offline): membros, ranking e perfis ficam salvos no aparelho e só são atualizados a cada 1 h, quando há internet ---------- */
+const CH=3600000;
+const cget=k=>{try{const u=me()&&me().id,o=JSON.parse(LS.get('emaus.c.'+k)||'null');return o&&u&&o.u===u?o:null}catch(e){return null}};
+const cput=(k,d)=>{try{const u=me()&&me().id;if(u)LS.set('emaus.c.'+k,JSON.stringify({t:Date.now(),u,d}))}catch(e){}};
+const pfAll=()=>{const c=cget('pf');return c&&c.d&&typeof c.d==='object'?c.d:{}};
+function pfPut(id,r){const a=pfAll();a[id]={t:Date.now(),d:r};const ks=Object.keys(a);if(ks.length>40)ks.sort((x,y)=>a[x].t-a[y].t).slice(0,ks.length-40).forEach(k=>delete a[k]);cput('pf',a)}
+let pfDirty=false;
+const dropCaches=()=>{rkT=0;memT=0;pfDirty=true};   /* pontos mudaram: marca como "velho" (atualiza na próxima abertura COM internet) sem apagar o que está salvo */
+async function fetchMem(){const s=me();const r=await rpc('emaus_members_list',{p_id:s.id,p_token:s.token});MEM=Array.isArray(r)?r:[];memT=Date.now();cput('mem',MEM)}
+async function fetchRk(){const s=me();const r=await rpc('emaus_ranking',{p_id:s.id,p_token:s.token});RK=r;rkT=Date.now();cput('rk',r)}
+async function fetchPf(id){const s=me();const r=await rpc('emaus_profile_get',{p_id:s.id,p_token:s.token,p_target:id});if(r&&r.ok){pfPut(id,r);if(id===s.id)pfDirty=false}return r}
+/* guarda no aparelho (uma única vez) o que ainda não foi salvo, para as telas funcionarem sem internet depois */
+async function warmCache(){
+  if(!navigator.onLine||!logged())return;const s=me();
+  try{if(!cget('mem'))await fetchMem();if(!cget('rk'))await fetchRk();if(!pfAll()[s.id])await fetchPf(s.id)}catch(e){}
+}
 
 /* ---------- check-in de presença (GPS, com fila offline) ---------- */
 const DEF={lat:-22.779380,lng:-43.427751,radius:100,points:50,dow:2,start:'19:00',end:'22:00'};
@@ -1237,7 +1261,7 @@ async function setProfile({avatar,photos}){
   if(avatar!=null)P.avatar_url=avatar;if(photos!=null)P.photos=photos;
   const keep=new Set([P.avatar_url].concat(P.photos||[]));
   cleanup(old.filter(u=>!keep.has(u)));
-  MEM=[];memT=0;paint(P);if($('#phm').classList.contains('open'))renderPhotos();
+  MEM=[];memT=0;rkT=0;LS.del('emaus.c.mem');pfPut(s.id,P);paint(P);if($('#phm').classList.contains('open'))renderPhotos();
 }
 function callClean(){ /* o servidor apaga só o que está na lixeira deste membro; best-effort */
   const s=me();if(!s)return;
@@ -1328,6 +1352,10 @@ $('#pwYes').onclick=async()=>{
     case 'throttled':pwErr('Muitas tentativas. Aguarde alguns minutos.');break;
     default:pwErr('Não foi possível trocar agora. Tente de novo.')}
 };
+
+/* ---------- ligação final: só agora todas as funções e constantes existem (sem isso, abrir SEM internet quebrava o script) ---------- */
+addEventListener('online',()=>{if(!logged())return;warmCache();const c=parse();if(c.s==='membros')openMembers();else if(c.s==='ranking')openRanking();else if(c.s==='perfil')openProfile(c.id||me().id)});
+if(window.__emausReady)window.Emaus.ready();
 })();
 </script>
 </body>

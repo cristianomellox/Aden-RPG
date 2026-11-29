@@ -550,14 +550,14 @@ async function onToolCall(calls) {
       if (c.name === 'scene_complete') {
         if (adv.concluded) out = { ok: true, aviso: 'Já registrado. Continue a conversa de fechamento.' };
         else {
-          adv.concluded = true; adv.resultado = adv.mode === 'ateu' ? String(a.resultado || 'empate') : 'concluido'; syncFinishUI();
+          adv.concluded = true; adv.concludedAt = Date.now(); adv.resultado = adv.mode === 'ateu' ? String(a.resultado || 'empate') : 'concluido'; syncFinishUI();
           out = { ok: true, instrucao: adv.mode === 'ateu'
-            ? 'Resultado registrado. Agora faça a CONVERSA DE FECHAMENTO amistosa, sem retomar o debate. NÃO encerre por conta própria: espere FINALIZAR, o pedido expresso da pessoa ou ENCERRAR.'
+            ? 'Resultado registrado. Agora comente o resultado e o debate com sinceridade, faça a despedida (30 a 45 segundos) e chame end_session. Não fique calado esperando e não retome o debate. Exceção: se a pessoa falar agora (por exemplo, para orar com você), responda com brevidade e então se despeça e encerre.'
             : 'Episódio concluído. Agora a CONVERSA FINAL com o personagem principal, dentro do que a Bíblia registra, sem novos episódios. NÃO encerre por conta própria: espere FINALIZAR, o pedido expresso da pessoa ou ENCERRAR.' };
         }
       } else if (c.name === 'end_session') {
         const left = adv.endMs - serverNow();
-        const ok = adv.playerEnd || adv.forced || left <= END_AT_S * 1000 || (adv.concluded && adv.endSaidAt && Date.now() - adv.endSaidAt < 120000);
+        const ok = adv.playerEnd || adv.forced || left <= END_AT_S * 1000 || (adv.mode === 'ateu' && adv.concluded) || (adv.concluded && adv.endSaidAt && Date.now() - adv.endSaidAt < 120000);
         if (!ok) out = { ok: false, erro: 'Ainda não é hora de encerrar. Continue a conversa de onde está e espere o pedido da pessoa, [SISTEMA] FINALIZAR ou [SISTEMA] ENCERRAR.' };
         else { adv.endPayload = { ...a }; out = { ok: true, aviso: 'Sessão encerrada e registrada. Termine a frase atual; não inicie nada novo nem responda à pessoa.' }; }
       } else out = { ok: false, erro: 'Ferramenta desconhecida.' };
@@ -624,6 +624,7 @@ function guardUnload(e) { if (S.adv && !S.adv.finished) { e.preventDefault(); e.
 
 function silenceCheck(adv, left) {
   const M = MODES[adv.mode];
+  if (adv.mode === 'ateu' && adv.concluded) { adv.quietSince = 0; return; }
   if (adv.finished || adv.ending || adv.forced || adv.playerEnd || adv.reconnecting || !adv.session || !adv.connected || left < 100000) { adv.quietSince = 0; return; }
   const quiet = adv.turnDone && !masterSpeaking(adv.A) && !adv.toolBusy && !adv.notes.length && !adv.A.micMuted;
   if (!quiet) { adv.quietSince = 0; return; }
@@ -664,6 +665,11 @@ function advTick() {
     queueNote(adv, adv.mode === 'ateu'
       ? `[SISTEMA] ENCERRAR. Resta 1 minuto. Faça a despedida de ${adv.persona?.curto || 'seu personagem'} em 30 a 45 segundos (cordial, com um comentário sincero sobre o debate e o resultado) e chame end_session.`
       : '[SISTEMA] ENCERRAR. Resta 1 minuto. Faça a despedida em 30 a 45 segundos: o personagem principal do episódio dá uma palavra final fiel ao que a Bíblia registra, em tom de encorajamento (sem inventar doutrina); resuma a experiência em tom de narrador e chame end_session.', true);
+  }
+  if (adv.mode === 'ateu' && adv.concluded && !adv.playerEnd && !adv.forced && Date.now() - adv.concludedAt > 100000
+      && adv.turnDone && !masterSpeaking(adv.A) && !adv.toolBusy && Date.now() - adv.lastPlayerAt > 8000) {
+    adv.playerEnd = true; adv.playerEndAt = Date.now(); adv.A.endMute = true; syncFinishUI();
+    queueNote(adv, `[SISTEMA] FINALIZAR. O debate já tem resultado. Faça agora a despedida de ${adv.persona?.curto || 'seu personagem'} em 30 a 45 segundos (cordial, com um comentário sincero sobre o debate) e chame end_session. Não inicie nada novo nem faça perguntas.`, true);
   }
   if (adv.playerEnd && Date.now() - adv.playerEndAt > 75000) { finishAdventure(null, true, 'master_timeout'); return; }
   flushNotes(adv);

@@ -1,0 +1,49 @@
+/* Emaús · efeitos do TOP 3 (nome + moldura) e tela "Molduras" */
+
+/* ---------- NOME (ouro 1º · prata 2º · bronze 3º) ----------
+   Sem WebGL o nome fica com cor + brilho fixos (modo reserva); com o motor ativo (.on) o three.js desenha as letras. */
+.nfx{position:relative;padding:.16em .12em;margin-top:-.16em;margin-bottom:-.16em;margin-left:-.12em;margin-right:-.12em}
+.nfx.t1{color:#ffd86b;text-shadow:0 0 10px rgba(255,190,40,.6)}
+.nfx.t2{color:#e8edf5;text-shadow:0 0 10px rgba(150,190,255,.5)}
+.nfx.t3{color:#e8a56a;text-shadow:0 0 10px rgba(255,120,50,.5)}
+.nfx.on{color:transparent!important;text-shadow:none!important}
+#hn.nfx{display:inline-block}
+canvas.fxn{position:absolute;left:0;top:0;pointer-events:none;display:block;border:0!important;border-radius:0!important}
+
+/* ---------- MOLDURA do avatar ---------- */
+.fr{position:relative}
+.fr.t1{background:conic-gradient(from 200deg,#fff3b0,#f0b400,#fff3b0,#9a6a00,#fff3b0)!important;box-shadow:0 0 22px rgba(255,190,40,.55),0 6px 16px rgba(0,0,0,.6)!important}
+.fr.t2{background:conic-gradient(from 200deg,#ffffff,#9aa4b2,#ffffff,#5d6672,#ffffff)!important;box-shadow:0 0 20px rgba(160,195,255,.45),0 6px 16px rgba(0,0,0,.6)!important}
+.fr.t3{background:conic-gradient(from 200deg,#ffc58a,#c26f2a,#ffc58a,#6b3410,#ffc58a)!important;box-shadow:0 0 20px rgba(255,130,50,.45),0 6px 16px rgba(0,0,0,.6)!important}
+.fr.on{background:none!important;box-shadow:none!important}
+canvas.fxr{position:absolute!important;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:3;display:block;border:0!important;border-radius:0!important;object-fit:fill}
+
+/* ---------- ranking: descrição ---------- */
+.rkupd{margin:2px auto 0;max-width:420px;text-align:center;color:#d8d2c2;font-size:.8rem;line-height:1.45;text-shadow:0 1px 6px #000}
+
+/* ---------- tela "Molduras" ---------- */
+#frm{z-index:352;background:rgba(3,3,6,.94);overflow-y:auto}
+.frw{width:100%;max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px calc(28px + env(safe-area-inset-bottom,0px))}
+.frs{margin:6px 0 16px;text-align:center;color:#d8d2c2;font-size:.88rem;line-height:1.55}
+.frs b{color:var(--gold2)}
+.frgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.frc{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:22px 8px 14px;border-radius:20px;border:1px solid var(--ln);background:linear-gradient(160deg,rgba(36,30,50,.8),rgba(10,10,16,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 24px rgba(0,0,0,.5);color:#f6f0df;text-align:center}
+.frc:active{transform:scale(.97)}
+.frc.sel{border-color:var(--gold2);background:linear-gradient(160deg,rgba(80,60,20,.62),rgba(14,11,6,.9));box-shadow:0 0 22px rgba(217,180,90,.3),inset 0 1px 0 rgba(255,255,255,.08)}
+.frc.lk .frp{filter:grayscale(.85) brightness(.55)}
+.frc.lk .pcn{color:#a9a39a}
+.frc.busy{opacity:.6;pointer-events:none}
+.frp{display:grid;place-items:center;width:132px;height:132px}
+.frp .mav{width:88px;height:88px;flex:none}
+.frp .none{width:88px;height:88px;border-radius:50%;padding:3px;background:rgba(255,255,255,.08)}
+.frp .none>*{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.frc .pcn{font-family:var(--serif);font-weight:700;font-size:1.05rem}
+.frc .pcs{font-size:.76rem;line-height:1.3;color:var(--mut);min-height:2em}
+.frc.sel .pcs{color:var(--gold2);font-weight:700}
+.frc .frbadge{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(180deg,#ecca78,#c89f48);color:#1a1405}
+.frc .frbadge svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.frc .frlock{position:absolute;top:10px;right:10px;width:24px;height:24px;display:grid;place-items:center;color:#cfc8b8}
+.frc .frlock svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+/* o botão da câmera (trocar foto) fica sempre por cima da moldura */
+#pfCam{z-index:6}

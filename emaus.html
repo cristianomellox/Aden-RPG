@@ -309,7 +309,15 @@ debate(){ /* dois balões de conversa frente a frente */
   const c=cross(NAVY);c.scale.setScalar(.62);c.position.set(0,0,.24);L.add(c);
   const dm=mat(0xb99238,.8,.4,{emissive:0xffc94a,emissiveIntensity:.2}),dots=[-.22,0,.22].map(x=>{const d=me(new T.SphereGeometry(.07,14,10),dm,x,0,.2);Rr.add(d);return d});
   g.add(L,Rr);
-  return{g,fit:.9,tick(t){g.rotation.y=Math.sin(t*.7)*.45;L.position.y=.38+Math.sin(t*1.6)*.05;Rr.position.y=-.34+Math.sin(t*1.6+2)*.05;dots.forEach((d,i)=>d.scale.setScalar(1+.5*Math.max(0,Math.sin(t*4-i*.8))))}}}
+  return{g,fit:.9,tick(t){g.rotation.y=Math.sin(t*.7)*.45;L.position.y=.38+Math.sin(t*1.6)*.05;Rr.position.y=-.34+Math.sin(t*1.6+2)*.05;dots.forEach((d,i)=>d.scale.setScalar(1+.5*Math.max(0,Math.sin(t*4-i*.8))))}}},
+moldura(){ /* anel dourado com um avatar e uma gema */
+  const g=new T.Group();
+  g.add(me(new T.TorusGeometry(.86,.15,24,64),GOLD),me(new T.CircleGeometry(.72,48),NAVY,0,0,-.03));
+  const head=me(new T.SphereGeometry(.2,24,18),PEARL,0,.16,0),body=me(new T.SphereGeometry(.4,24,16,0,Math.PI*2,0,Math.PI/2),PEARL,0,-.5,0);body.scale.set(1,.9,.6);
+  const gem=me(new T.OctahedronGeometry(.17),mat(0xffe9a8,.3,.2,{emissive:0xffb830,emissiveIntensity:.55}),0,1.08,0);
+  const orb=[0,1,2].map(i=>{const s=me(new T.SphereGeometry(.07,12,10),mat(0xfff3b0,.2,.3,{emissive:0xffc94a,emissiveIntensity:.8}));g.add(s);return s});
+  g.add(head,body,gem);
+  return{g,fit:.88,tick(t){g.rotation.y=Math.sin(t*.7)*.5;gem.rotation.y=t*1.6;gem.position.y=1.08+Math.sin(t*2)*.04;orb.forEach((s,i)=>{const a=t*1.2+i*2.0944;s.position.set(Math.cos(a)*.86,Math.sin(a)*.86,.04)})}}}
 };
 
 /* ===== monta cada ícone (também os criados depois, ex.: tela de perfil) ===== */
@@ -376,17 +384,19 @@ const tiers=[0,1,2].map(i=>{
   const disc=new T.Mesh(new T.CircleGeometry(.43,48),new T.MeshBasicMaterial({color:0x222226,toneMapped:false}));disc.position.set(0,.95,.02);
   const lab=new T.Sprite(new T.SpriteMaterial({transparent:true,toneMapped:false,depthWrite:false}));lab.scale.set(1.62,.54,1);lab.position.set(0,.27,.1);
   top.add(ring,disc,lab);
+  const NS=9,sgp=new Float32Array(NS*3),sg=new T.BufferGeometry();sg.setAttribute('position',new T.BufferAttribute(sgp,3));
+  const sparks=new T.Points(sg,new T.PointsMaterial({map:radial('rgba(255,255,255,1)','rgba(255,255,255,0)'),size:.17,transparent:true,depthWrite:false,blending:T.AdditiveBlending,color:BRIGHT[i],toneMapped:false}));sparks.position.set(0,.95,.06);sparks.frustumCulled=false;top.add(sparks);
   let star=null;if(i===0){star=new T.Mesh(starGeo,mat(0xffe08a,.6,.3,{emissive:0xffb830,emissiveIntensity:.6}));star.position.set(0,1.72,0);top.add(star)}
-  return{g,blk,top,disc,lab,star,h,t0:0,tex:null,ltex:null,has:false}});
+  return{g,blk,top,disc,lab,star,sparks,sgp,NS,h,t0:0,tex:null,ltex:null,has:false}});
 /* faíscas douradas subindo atrás do 1º lugar */
 const NP=70,pp=new Float32Array(NP*3),pv=new Float32Array(NP);
 for(let i=0;i<NP;i++){pp[i*3]=(Math.random()-.5)*3.2;pp[i*3+1]=Math.random()*3.8;pp[i*3+2]=(Math.random()-.5)*1.2;pv[i]=.12+Math.random()*.3}
 const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(pp,3));
 const pts=new T.Points(pg,new T.PointsMaterial({map:radial('rgba(255,236,170,1)','rgba(255,200,80,0)'),size:.16,transparent:true,depthWrite:false,blending:T.AdditiveBlending,color:0xffd870,toneMapped:false}));root.add(pts);
 /* texturas */
-function lbl(name,pts,col){const c=document.createElement('canvas');c.width=512;c.height=170;const x=c.getContext('2d');x.textAlign='center';x.lineJoin='round';
+function lbl(name,pts,col,ti){const c=document.createElement('canvas');c.width=512;c.height=170;const x=c.getContext('2d');x.textAlign='center';x.lineJoin='round';
   let fs=58;x.font='700 '+fs+'px Georgia,serif';while(x.measureText(name).width>470&&fs>26){fs-=2;x.font='700 '+fs+'px Georgia,serif'}
-  x.lineWidth=9;x.strokeStyle='rgba(0,0,0,.9)';x.strokeText(name,256,68);x.fillStyle='#fff';x.fillText(name,256,68);
+  x.lineWidth=9;x.strokeStyle='rgba(0,0,0,.9)';x.strokeText(name,256,68);const G=[['#fff6c8','#f2c14a','#9a6a00'],['#ffffff','#cfd6df','#6f7885'],['#ffe0c0','#d98b4c','#7a4018']][ti||0],gr=x.createLinearGradient(0,28,0,84);gr.addColorStop(0,G[0]);gr.addColorStop(.5,G[1]);gr.addColorStop(1,G[2]);x.fillStyle=gr;x.fillText(name,256,68);
   if(pts!==''){x.font='700 44px system-ui,sans-serif';x.strokeText(pts+' pts',256,136);x.fillStyle=col;x.fillText(pts+' pts',256,136)}
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
 function avTex(url,name,i){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
@@ -398,7 +408,7 @@ function setData(top){
   tiers.forEach((tr,i)=>{const d=top&&top[i];
     if(tr.tex){tr.tex.dispose();tr.tex=null}if(tr.ltex){tr.ltex.dispose();tr.ltex=null}
     tr.has=!!d;
-    tr.ltex=lbl(d?d.name:'—',d?String(d.points):'',TXT[i]);tr.lab.material.map=tr.ltex;tr.lab.material.needsUpdate=true;
+    tr.ltex=lbl(d?d.name:'—',d?String(d.points):'',TXT[i],i);tr.lab.material.map=tr.ltex;tr.lab.material.needsUpdate=true;
     if(d){tr.tex=avTex(d.img,d.name,i);tr.disc.material.map=tr.tex;tr.disc.material.color.set(0xffffff)}else{tr.disc.material.map=null;tr.disc.material.color.set(0x2a2a30)}
     tr.disc.material.needsUpdate=true;tr.top.visible=true;tr.disc.visible=true;
   });
@@ -415,7 +425,8 @@ function frame(ts){if(!run)return;raf=requestAnimationFrame(frame);if(document.h
     tr.blk.scale.y=Math.max(.001,eb);tr.top.position.y=tr.h*Math.max(.001,eb)+.12;
     const s=Math.max(.001,ea);tr.top.scale.setScalar(s);tr.top.visible=tr.has||ea>0;
     tr.top.children.forEach(c=>{if(c.isMesh&&c!==tr.star)c.position.y=.95+Math.sin(now*1.6+i)*.03});
-    if(tr.star){tr.star.rotation.y=now*1.8;tr.star.position.y=1.72+Math.sin(now*2)*.05}});
+    if(tr.star){tr.star.rotation.y=now*1.8;tr.star.position.y=1.72+Math.sin(now*2)*.05}
+    for(let k=0;k<tr.NS;k++){const an=now*(.9+i*.15)*(k%2?-1:1)+k*6.2832/tr.NS,rr=.58+.05*Math.sin(now*3+k*1.7);tr.sgp[k*3]=Math.cos(an)*rr;tr.sgp[k*3+1]=Math.sin(an)*rr;tr.sgp[k*3+2]=0}tr.sparks.geometry.attributes.position.needsUpdate=true});
   root.rotation.y=Math.sin(now*.5)*.1;
   const a=pg.attributes.position;for(let i=0;i<NP;i++){a.array[i*3+1]+=pv[i]*.016;if(a.array[i*3+1]>3.9)a.array[i*3+1]=0}a.needsUpdate=true;
   R.render(scene,cam)}
@@ -532,6 +543,8 @@ raf=requestAnimationFrame(frame);
 })();
 </script>
 <link rel="stylesheet" href="/emaus_cenarios.css">
+<link rel="stylesheet" href="/emaus_fx.css">
+<script>window.EmausFX=window.EmausFX||{q:[],setTop(t){this.q.push(['setTop',[t]])},scan(){}}</script>
 </head>
 <body class="onhome needinstall needlogin">
 <div id="homeBg"></div><div id="vig"></div>
@@ -594,6 +607,7 @@ raf=requestAnimationFrame(frame);
     </div>
     <div class="pfcards">
       <button class="pc" id="pcPts"><span class="ic3" data-i3="ranking"><svg viewBox="0 0 64 64"><path d="M20 8h24v16a12 12 0 01-24 0zM20 14H10v4a8 8 0 008 8M44 14h10v4a8 8 0 01-8 8M32 36v10M22 56h20M26 46h12v10H26z"/></svg></span><span class="pcn">Pontos</span><span class="pcv" id="pfPts">0</span><span class="pcs">neste mês</span></button>
+      <button class="pc" id="pcFrame" hidden><span class="ic3" data-i3="moldura"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24"/><circle cx="32" cy="32" r="17"/><path d="M32 4v6"/></svg></span><span class="pcn">Molduras</span><span class="pcv sm" id="pfFrameSt">Ver molduras</span></button>
       <button class="pc" id="pcPass" hidden><span class="ic3" data-i3="senha"><svg viewBox="0 0 64 64"><rect x="12" y="28" width="40" height="28" rx="5"/><path d="M20 28v-8a12 12 0 0124 0v8M32 38v8"/></svg></span><span class="pcn">Trocar Senha</span><span class="pcv sm">Alterar meu acesso</span></button>
     </div>
   </div>
@@ -614,6 +628,7 @@ raf=requestAnimationFrame(frame);
   <div class="mh"><div class="mt">Ranking</div><div class="ms" id="rkMonth">&nbsp;</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
   <div id="rkPodium"><button class="rkbtn" data-i="1" aria-label="2º lugar" hidden></button><button class="rkbtn" data-i="0" aria-label="1º lugar" hidden></button><button class="rkbtn" data-i="2" aria-label="3º lugar" hidden></button></div>
   <div class="rkreset" id="rkReset"></div>
+  <div class="rkupd" id="rkUpd">O ranking é atualizado a cada 1 hora.</div>
   <div class="rkme" id="rkMe"></div>
   <div class="rklist" id="rkList"></div>
 </section>
@@ -671,6 +686,13 @@ raf=requestAnimationFrame(frame);
 <!-- Resultado -->
 <div class="ov" id="cenaRes"><div class="rs" id="rsIn"></div></div>
 
+<!-- Molduras do avatar -->
+<div class="ov" id="frm"><div class="frw">
+  <div class="pht"><span>Molduras</span><button id="frClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+  <p class="frs" id="frNote"></p>
+  <div class="frgrid" id="frGrid"></div>
+</div></div>
+
 <!-- Fotos do perfil -->
 <div class="ov" id="phm"><div class="phin">
   <div class="pht"><span id="phTitle">Fotos</span><button id="phClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
@@ -698,6 +720,7 @@ raf=requestAnimationFrame(frame);
 
 <footer id="ft">Desenvolvido por Cristiano Mello</footer>
 <script type="module" src="/emaus_cenarios.js"></script>
+<script type="module" src="/emaus_fx.js"></script>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -894,7 +917,7 @@ $('#hud').onclick=()=>document.body.classList.toggle('hud-hidden');
     try{if(isApp&&nsup()){const reg=await navigator.serviceWorker.getRegistration();const sb=reg&&await reg.pushManager.getSubscription();ep=sb&&sb.endpoint||null}}catch(e){}
     try{await rpc('emaus_device_ping',{p_device:devId(),p_member:s?s.id:null,p_token:s?s.token:null,p_installed:isApp,p_platform:ios?'ios':/Android/i.test(UA)?'android':'outro',p_open:!!open,p_endpoint:ep});lastPing=Date.now()}catch(e){}
   }
-  function hello(n){$('#hn').textContent=n;$('#hello').hidden=!n}
+  function hello(n){const s=sess();$('#hn').dataset.fn=(s&&s.id)||'';$('#hn').textContent=n;$('#hello').hidden=!n}
   function clearBadge(){try{navigator.clearAppBadge&&navigator.clearAppBadge()}catch(e){}}
 
   async function boot(){
@@ -972,6 +995,7 @@ const OVS=[
   {id:'cenaPick',el:$('#cenaPick'),open:clsOpen,close:()=>$('#cpkNo').click()},
   {id:'cenaPalco',el:$('#cenaPalco'),open:clsOpen,close:()=>{},guard:()=>{const C=window.EmausCena;return C&&C.confirmExit?C.confirmExit():Promise.resolve(true)}},
   {id:'cenaRes',el:$('#cenaRes'),open:clsOpen,close:()=>{const b=$('#rsBack');if(b)b.click()}},
+  {id:'frm',el:$('#frm'),open:clsOpen,close:()=>$('#frClose').click()},
   {id:'md',el:$('#md'),open:e=>!e.hidden&&$('#mdbt').children.length>0,close:dismissMd}
 ];
 const ovStack=[];let quiet=0;
@@ -993,12 +1017,12 @@ addEventListener('popstate',async()=>{
   route()});
 document.addEventListener('click',e=>{if(e.target.closest('[data-back]'))back()});
 document.querySelectorAll('.card[data-go]').forEach(c=>c.addEventListener('click',()=>{const g=c.dataset.go;if(g==='membros')go('membros');else if(g==='perfil')go('perfil');else if(g==='ranking')go('ranking');else if(g==='reunioes')go('reunioes');else if(g==='cenarios')go('cenarios')}));
-window.Emaus={ready(){ready=true;normNav();route();ckInit();setTimeout(warmCache,3000)},go,back,dropCaches(){return dropCaches()}};
+window.Emaus={ready(){ready=true;loadTopCache();normNav();route();ckInit();ensureTop();setTimeout(warmCache,3000)},go,back,dropCaches(){return dropCaches()}};
 /* (o ready() só é chamado no FIM deste script, quando tudo já foi declarado: ver o final) */
 
 /* ---------- membros ---------- */
 async function openMembers(){
-  const g=$('#mgrid');
+  const g=$('#mgrid');ensureTop();
   if(!MEM.length){const c=cget('mem');if(c&&Array.isArray(c.d)&&c.d.length){MEM=c.d;memT=c.t}}   /* lê do aparelho (funciona sem internet) */
   if(MEM.length){renderMembers();if(Date.now()-memT<CH)return}                                    /* só atualiza se passou 1 h */
   else g.innerHTML='<div class="mload"><div class="spin"></div></div>';
@@ -1011,7 +1035,7 @@ function renderMembers(){
   const list=MEM.filter(m=>!q||norm(m.name).includes(q));
   $('#mcount').textContent=MEM.length===1?'1 membro':MEM.length+' membros';
   if(!list.length){g.innerHTML='<div class="mempty">'+(q?'Nenhum membro encontrado.':'Ainda não há membros cadastrados.')+'</div>';return}
-  g.innerHTML=list.map((m,i)=>`<button class="mc" data-id="${esc(m.id)}" style="--i:${Math.min(i,14)}">${m.id===meId?'<span class="vc">Você</span>':''}<span class="mav">${avHTML(m.name,m.avatar_url)}</span><span class="mn">${esc(m.name)}</span><span class="mp">${IC.star}${Number(m.points)||0} pts</span></button>`).join('');
+  g.innerHTML=list.map((m,i)=>`<button class="mc" data-id="${esc(m.id)}" style="--i:${Math.min(i,14)}">${m.id===meId?'<span class="vc">Você</span>':''}<span class="mav" data-fu="${esc(m.id)}">${avHTML(m.name,m.avatar_url)}</span><span class="mn" data-fn="${esc(m.id)}">${esc(m.name)}</span><span class="mp">${IC.star}${Number(m.points)||0} pts</span></button>`).join('');
 }
 $('#mgrid').addEventListener('click',e=>{const c=e.target.closest('.mc');if(c)go('perfil-'+c.dataset.id)});
 $('#msearch').addEventListener('input',renderMembers);
@@ -1040,7 +1064,7 @@ function startCover(el,list){
 
 /* ---------- perfil ---------- */
 async function openProfile(id){
-  const s=me();$('#perfil').scrollTop=0;
+  const s=me();$('#perfil').scrollTop=0;ensureTop();
   const hit=pfAll()[id];
   if(!P||P.id!==id){P=null;paint(null);if(hit){P=hit.d;paint(P)}}                                  /* mostra o que está salvo na hora */
   const fresh=hit&&Date.now()-hit.t<CH&&!(id===s.id&&pfDirty);
@@ -1055,9 +1079,10 @@ async function openProfile(id){
 }
 function paint(p){
   const mine=!!(p&&p.is_me);
+  $('#pfName').dataset.fn=p?p.id||'':'';$('#pfAv').dataset.fu=p?p.id||'':'';
   $('#pfName').textContent=p?p.name:'';
   $('#pfAv').innerHTML=p?avHTML(p.name,p.avatar_url,300):'<div class="ini"></div>';
-  $('#pfCam').hidden=!mine;$('#pfPhotos').hidden=!mine;$('#pcPass').hidden=!mine;
+  $('#pfCam').hidden=!mine;$('#pfPhotos').hidden=!mine;$('#pcPass').hidden=!mine;$('#pcFrame').hidden=!mine;if(mine)frSt();
   $('#pfPts').textContent=p?(Number(p.points)||0):'0';
   const list=p?coverList(p.avatar_url,p.photos):[];
   startCover($('#pfCover'),list);
@@ -1076,6 +1101,7 @@ $('#pcPts').addEventListener('click',()=>{if(!P)return;const n=Number(P.month_po
 /* ---------- ranking do mês ---------- */
 let RK=null,rkT=0;
 async function openRanking(){
+  ensureTop();
   if(!RK){const c=cget('rk');if(c&&c.d){RK=c.d;rkT=c.t}}
   if(RK){renderRanking();if(Date.now()-rkT<CH)return}
   else $('#rkList').innerHTML='<div class="mload"><div class="spin"></div></div>';
@@ -1097,7 +1123,7 @@ function renderRanking(){
     :`<div class="box"><span>Você ainda não pontuou neste mês. Faça o check-in nas reuniões de terça-feira!</span></div>`;
   const rest=top.slice(3);
   $('#rkList').innerHTML=!top.length?'<div class="rkempty">Ninguém pontuou ainda neste mês.<br>Seja o primeiro: faça o check-in na próxima reunião!</div>'
-    :rest.map((t,i)=>`<button class="rr${t.id===meId?' me':''}" data-id="${esc(t.id)}" style="--i:${Math.min(i,14)}"><span class="n">${i+4}º</span><span class="rav">${avHTML(t.name,t.avatar_url,100)}</span><span class="rn">${esc(t.name)}</span><span class="rp">${Number(t.points)||0} pts</span></button>`).join('');
+    :rest.map((t,i)=>`<button class="rr${t.id===meId?' me':''}" data-id="${esc(t.id)}" style="--i:${Math.min(i,14)}"><span class="n">${i+4}º</span><span class="rav" data-fu="${esc(t.id)}">${avHTML(t.name,t.avatar_url,100)}</span><span class="rn" data-fn="${esc(t.id)}">${esc(t.name)}</span><span class="rp">${Number(t.points)||0} pts</span></button>`).join('');
 }
 $('#rkList').addEventListener('click',e=>{const b=e.target.closest('.rr');if(b)go('perfil-'+b.dataset.id)});
 $('#rkPodium').addEventListener('click',e=>{const b=e.target.closest('.rkbtn');if(b&&b.dataset.id)go('perfil-'+b.dataset.id)});
@@ -1108,14 +1134,25 @@ const cput=(k,d)=>{try{const u=me()&&me().id;if(u)LS.set('emaus.c.'+k,JSON.strin
 const pfAll=()=>{const c=cget('pf');return c&&c.d&&typeof c.d==='object'?c.d:{}};
 function pfPut(id,r){const a=pfAll();a[id]={t:Date.now(),d:r};const ks=Object.keys(a);if(ks.length>40)ks.sort((x,y)=>a[x].t-a[y].t).slice(0,ks.length-40).forEach(k=>delete a[k]);cput('pf',a)}
 let pfDirty=false;
-const dropCaches=()=>{rkT=0;memT=0;pfDirty=true};   /* pontos mudaram: marca como "velho" (atualiza na próxima abertura COM internet) sem apagar o que está salvo */
+let topT=0;
+const dropCaches=()=>{rkT=0;memT=0;topT=0;pfDirty=true};   /* pontos mudaram: marca como "velho" (atualiza na próxima abertura COM internet) sem apagar o que está salvo */
 async function fetchMem(){const s=me();const r=await rpc('emaus_members_list',{p_id:s.id,p_token:s.token});MEM=Array.isArray(r)?r:[];memT=Date.now();cput('mem',MEM)}
-async function fetchRk(){const s=me();const r=await rpc('emaus_ranking',{p_id:s.id,p_token:s.token});RK=r;rkT=Date.now();cput('rk',r)}
+async function fetchRk(){const s=me();const r=await rpc('emaus_ranking',{p_id:s.id,p_token:s.token});RK=r;rkT=Date.now();cput('rk',r);ensureTop(true)}
+/* ---------- TOP 3: efeito do nome e moldura do avatar (1º ouro · 2º prata · 3º bronze). 1 chamada minúscula, guardada 1 h no aparelho ---------- */
+let TOPD=null,TOPM={};
+function applyTop(d){TOPD=d;const m={};((d&&d.top)||[]).forEach(t=>{m[t.id]={rank:t.rank,frame:t.frame||null}});TOPM=m;if(window.EmausFX)EmausFX.setTop(m);if(parse().s==='perfil')frSt()}
+function loadTopCache(){const c=cget('top3');if(c&&c.d){topT=c.t;applyTop(c.d)}}
+async function fetchTop(){const s=me();const r=await rpc('emaus_top3',{p_id:s.id,p_token:s.token});topT=Date.now();cput('top3',r);applyTop(r);return r}
+async function ensureTop(force){
+  if(!TOPD)loadTopCache();
+  if(!navigator.onLine||!logged())return;
+  if(force||!topT||Date.now()-topT>=CH){try{await fetchTop()}catch(e){if(forbidden(e))relogin()}}
+}
 async function fetchPf(id){const s=me();const r=await rpc('emaus_profile_get',{p_id:s.id,p_token:s.token,p_target:id});if(r&&r.ok){pfPut(id,r);if(id===s.id)pfDirty=false}return r}
 /* guarda no aparelho (uma única vez) o que ainda não foi salvo, para as telas funcionarem sem internet depois */
 async function warmCache(){
   if(!navigator.onLine||!logged())return;const s=me();
-  try{if(!cget('mem'))await fetchMem();if(!cget('rk'))await fetchRk();if(!pfAll()[s.id])await fetchPf(s.id)}catch(e){}
+  try{if(!cget('top3'))await fetchTop();if(!cget('mem'))await fetchMem();if(!cget('rk'))await fetchRk();if(!pfAll()[s.id])await fetchPf(s.id)}catch(e){}
 }
 
 /* ---------- check-in de presença (GPS, com fila offline) ---------- */
@@ -1330,6 +1367,36 @@ fs.addEventListener('pointerup',endP);fs.addEventListener('pointercancel',endP);
 
 /* ---------- trocar senha ---------- */
 const pwErr=t=>$('#pwerr').textContent=t||'';
+/* ---------- Molduras: Nenhuma · Ouro · Prata · Bronze (liberadas pelo lugar no ranking do mês) ---------- */
+const FRN={ouro:'Ouro',prata:'Prata',bronze:'Bronze'};
+const FRC=[{k:'none',nm:'Nenhuma',sub:'Sem moldura'},{k:'ouro',nm:'Ouro',sub:'Exclusiva do 1º lugar',need:1},{k:'prata',nm:'Prata',sub:'Para o 2º lugar ou melhor',need:2},{k:'bronze',nm:'Bronze',sub:'Para o 3º lugar ou melhor',need:3}];
+const myTopRank=()=>{const r=TOPD&&TOPD.me&&TOPD.me.rank;return r&&r<=3?r:0};
+function frSt(){const el=$('#pfFrameSt');if(!el)return;const m=TOPM[me().id];el.textContent=m&&m.frame?'Em uso: '+FRN[m.frame]:myTopRank()?'Sem moldura':'Do top 3'}
+function renderFrames(){
+  const rank=myTopRank(),m=TOPM[me().id],cur=m&&m.frame?m.frame:'none',pr=P||{name:me().name,avatar_url:null};
+  $('#frNote').innerHTML=rank?'Você está em <b>'+rank+'º lugar</b> neste mês. Escolha a moldura do seu avatar: ela aparece em todo o app. Se o seu lugar mudar, a moldura acompanha.':'Você não está no top 3 deste mês. As molduras de <b>ouro, prata e bronze</b> são liberadas para quem chega ao pódio do ranking.';
+  const lock='<span class="frlock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></span>',ok='<span class="frbadge"><svg viewBox="0 0 24 24"><polyline points="5 12 10 17 19 7"/></svg></span>';
+  $('#frGrid').innerHTML=FRC.map(f=>{const lk=!!f.need&&(!rank||rank>f.need),sel=f.k===cur;
+    const av=f.need?'<span class="mav" data-ff="'+f.k+'">'+avHTML(pr.name,pr.avatar_url,200)+'</span>':'<span class="none">'+avHTML(pr.name,pr.avatar_url,200)+'</span>';
+    return '<button class="frc'+(sel?' sel':'')+(lk?' lk':'')+'" data-k="'+f.k+'">'+(sel?ok:lk?lock:'')+'<span class="frp">'+av+'</span><span class="pcn">'+f.nm+'</span><span class="pcs">'+(sel?'Em uso':lk?'Bloqueada · '+f.sub:f.sub)+'</span></button>'}).join('');
+  frSt();
+}
+async function openFrames(){
+  if(!P||!P.is_me)return;
+  renderFrames();$('#frm').classList.add('open');
+  if(navigator.onLine){await ensureTop(true);if($('#frm').classList.contains('open'))renderFrames()}
+}
+$('#pcFrame').addEventListener('click',openFrames);
+$('#frClose').addEventListener('click',()=>$('#frm').classList.remove('open'));
+$('#frGrid').addEventListener('click',async e=>{
+  const b=e.target.closest('.frc');if(!b)return;const f=FRC.find(x=>x.k===b.dataset.k);
+  if(b.classList.contains('lk'))return modal('Moldura bloqueada',(myTopRank()?'Esta moldura é de um lugar melhor que o seu no ranking. ':'Você precisa estar no top 3 do ranking do mês. ')+f.sub+'.',[['Entendi',1]]);
+  if(b.classList.contains('sel'))return;
+  if(!navigator.onLine)return modal('Sem conexão','Conecte-se à internet para trocar a moldura.',[['Ok',1]],'err');
+  b.classList.add('busy');const s=me();
+  try{const r=await rpc('emaus_set_frame',{p_id:s.id,p_token:s.token,p_frame:f.k});topT=Date.now();cput('top3',r);applyTop(r);renderFrames()}
+  catch(err){if(forbidden(err))return relogin();await ensureTop(true);renderFrames();modal('Não foi possível trocar','Seu lugar no ranking mudou. Veja as molduras disponíveis e tente de novo.',[['Ok',1]],'err')}
+});
 $('#pcPass').addEventListener('click',()=>{['pw0','pw1','pw2'].forEach(i=>$('#'+i).value='');pwErr('');$('#pwm').classList.add('open');setTimeout(()=>$('#pw0').focus(),100)});
 $('#pwNo').onclick=()=>$('#pwm').classList.remove('open');
 $('#pwYes').onclick=async()=>{
@@ -1354,7 +1421,7 @@ $('#pwYes').onclick=async()=>{
 };
 
 /* ---------- ligação final: só agora todas as funções e constantes existem (sem isso, abrir SEM internet quebrava o script) ---------- */
-addEventListener('online',()=>{if(!logged())return;warmCache();const c=parse();if(c.s==='membros')openMembers();else if(c.s==='ranking')openRanking();else if(c.s==='perfil')openProfile(c.id||me().id)});
+addEventListener('online',()=>{if(!logged())return;ensureTop();warmCache();const c=parse();if(c.s==='membros')openMembers();else if(c.s==='ranking')openRanking();else if(c.s==='perfil')openProfile(c.id||me().id)});
 if(window.__emausReady)window.Emaus.ready();
 })();
 </script>

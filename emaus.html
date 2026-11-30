@@ -317,7 +317,13 @@ moldura(){ /* anel dourado com um avatar e uma gema */
   const gem=me(new T.OctahedronGeometry(.17),mat(0xffe9a8,.3,.2,{emissive:0xffb830,emissiveIntensity:.55}),0,1.08,0);
   const orb=[0,1,2].map(i=>{const s=me(new T.SphereGeometry(.07,12,10),mat(0xfff3b0,.2,.3,{emissive:0xffc94a,emissiveIntensity:.8}));g.add(s);return s});
   g.add(head,body,gem);
-  return{g,fit:.88,tick(t){g.rotation.y=Math.sin(t*.7)*.5;gem.rotation.y=t*1.6;gem.position.y=1.08+Math.sin(t*2)*.04;orb.forEach((s,i)=>{const a=t*1.2+i*2.0944;s.position.set(Math.cos(a)*.86,Math.sin(a)*.86,.04)})}}}
+  return{g,fit:.88,tick(t){g.rotation.y=Math.sin(t*.7)*.5;gem.rotation.y=t*1.6;gem.position.y=1.08+Math.sin(t*2)*.04;orb.forEach((s,i)=>{const a=t*1.2+i*2.0944;s.position.set(Math.cos(a)*.86,Math.sin(a)*.86,.04)})}}},
+loja(){ /* pilha de moedas com uma moeda em pé com a cruz */
+  const g=new T.Group();
+  [0,1,2].forEach(i=>g.add(me(CY(.62,.62,.13,40),GOLD,0,-.7+i*.15,0)));
+  const cg=new T.Group();cg.position.set(0,.42,0);cg.add(me(CY(.52,.52,.1,40),GOLD,0,0,0,Math.PI/2,0,0));
+  const cr=cross(NAVY);cr.scale.setScalar(.55);cr.position.z=.07;cg.add(cr);g.add(cg);
+  return{g,fit:.86,tick(t){cg.rotation.y=t*1.4;cg.position.y=.42+Math.sin(t*2)*.03;g.rotation.y=Math.sin(t*.6)*.3}}}
 };
 
 /* ===== monta cada ícone (também os criados depois, ex.: tela de perfil) ===== */
@@ -371,6 +377,7 @@ const glow=new T.Sprite(new T.SpriteMaterial({map:glowT,transparent:true,depthWr
 const floor=new T.Mesh(new T.CircleGeometry(2.7,48),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35}));floor.rotation.x=-Math.PI/2;floor.position.y=.002;root.add(floor);
 const starGeo=(()=>{const sh=new T.Shape();for(let i=0;i<10;i++){const a=Math.PI/2+i*Math.PI/5,r=i%2?.13:.3;sh[i?'lineTo':'moveTo'](Math.cos(a)*r,Math.sin(a)*r)}sh.closePath();const g=new T.ExtrudeGeometry(sh,{depth:.07,bevelEnabled:true,bevelThickness:.02,bevelSize:.02,bevelSegments:2});g.translate(0,0,-.035);return g})();
 function numTex(n,col){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.textAlign='center';x.textBaseline='middle';x.font='700 190px Georgia,serif';x.lineWidth=10;x.strokeStyle='rgba(0,0,0,.45)';x.strokeText(n,128,136);x.fillStyle=col;x.fillText(n,128,132);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
+const ovl=document.createElement('div');ovl.className='pdo';host.appendChild(ovl);
 const tiers=[0,1,2].map(i=>{
   const g=new T.Group();g.position.x=XP[i];root.add(g);const h=HGT[i];
   const blk=new T.Group();g.add(blk);
@@ -384,10 +391,11 @@ const tiers=[0,1,2].map(i=>{
   const disc=new T.Mesh(new T.CircleGeometry(.43,48),new T.MeshBasicMaterial({color:0x222226,toneMapped:false}));disc.position.set(0,.95,.02);
   const lab=new T.Sprite(new T.SpriteMaterial({transparent:true,toneMapped:false,depthWrite:false}));lab.scale.set(1.62,.54,1);lab.position.set(0,.27,.1);
   top.add(ring,disc,lab);
+  const ov=document.createElement('div');ov.className='pdi';ov.hidden=true;ovl.appendChild(ov);
   const NS=9,sgp=new Float32Array(NS*3),sg=new T.BufferGeometry();sg.setAttribute('position',new T.BufferAttribute(sgp,3));
   const sparks=new T.Points(sg,new T.PointsMaterial({map:radial('rgba(255,255,255,1)','rgba(255,255,255,0)'),size:.17,transparent:true,depthWrite:false,blending:T.AdditiveBlending,color:BRIGHT[i],toneMapped:false}));sparks.position.set(0,.95,.06);sparks.frustumCulled=false;top.add(sparks);
   let star=null;if(i===0){star=new T.Mesh(starGeo,mat(0xffe08a,.6,.3,{emissive:0xffb830,emissiveIntensity:.6}));star.position.set(0,1.72,0);top.add(star)}
-  return{g,blk,top,disc,lab,star,sparks,sgp,NS,h,t0:0,tex:null,ltex:null,has:false}});
+  return{g,blk,top,ring,disc,lab,star,sparks,sgp,NS,h,ov,t0:0,tex:null,ltex:null,has:false}});
 /* faíscas douradas subindo atrás do 1º lugar */
 const NP=70,pp=new Float32Array(NP*3),pv=new Float32Array(NP);
 for(let i=0;i<NP;i++){pp[i*3]=(Math.random()-.5)*3.2;pp[i*3+1]=Math.random()*3.8;pp[i*3+2]=(Math.random()-.5)*1.2;pv[i]=.12+Math.random()*.3}
@@ -410,7 +418,12 @@ function setData(top){
     tr.has=!!d;
     tr.ltex=lbl(d?d.name:'—',d?String(d.points):'',TXT[i],i);tr.lab.material.map=tr.ltex;tr.lab.material.needsUpdate=true;
     if(d){tr.tex=avTex(d.img,d.name,i);tr.disc.material.map=tr.tex;tr.disc.material.color.set(0xffffff)}else{tr.disc.material.map=null;tr.disc.material.color.set(0x2a2a30)}
-    tr.disc.material.needsUpdate=true;tr.top.visible=true;tr.disc.visible=true;
+    tr.disc.material.needsUpdate=true;tr.top.visible=true;
+    /* o avatar, o nome e a moldura passam a ser HTML (mesmos efeitos do resto do app): some o disco/anel/etiqueta 3D */
+    tr.ring.visible=false;tr.disc.visible=false;tr.lab.visible=false;tr.sparks.visible=false;
+    if(d&&d.id){tr.ov.innerHTML='<span class="mav pdav" data-fu="'+d.id+'">'+d.av+'</span><span class="pdl"><span class="pdn" data-fn="'+d.id+'">'+d.nm+'</span><span class="pdp">'+d.points+' pts</span></span>';tr.ov.dataset.t=i+1}
+    else tr.ov.innerHTML='';
+    tr.ov.hidden=!(d&&d.id);
   });
 }
 /* tamanho / câmera */
@@ -428,8 +441,17 @@ function frame(ts){if(!run)return;raf=requestAnimationFrame(frame);if(document.h
     if(tr.star){tr.star.rotation.y=now*1.8;tr.star.position.y=1.72+Math.sin(now*2)*.05}
     for(let k=0;k<tr.NS;k++){const an=now*(.9+i*.15)*(k%2?-1:1)+k*6.2832/tr.NS,rr=.58+.05*Math.sin(now*3+k*1.7);tr.sgp[k*3]=Math.cos(an)*rr;tr.sgp[k*3+1]=Math.sin(an)*rr;tr.sgp[k*3+2]=0}tr.sparks.geometry.attributes.position.needsUpdate=true});
   root.rotation.y=Math.sin(now*.5)*.1;
+  placeOv();
   const a=pg.attributes.position;for(let i=0;i<NP;i++){a.array[i*3+1]+=pv[i]*.016;if(a.array[i*3+1]>3.9)a.array[i*3+1]=0}a.needsUpdate=true;
   R.render(scene,cam)}
+/* posiciona o avatar/nome HTML em cima do disco 3D (projeção da câmera) */
+const _v=new T.Vector3(),_r=new T.Vector3(),_p=new T.Vector3();
+function placeOv(){const w=host.clientWidth,hh=host.clientHeight;if(!w||!hh)return;cam.updateMatrixWorld();root.updateMatrixWorld(true);_r.setFromMatrixColumn(cam.matrixWorld,0);
+  tiers.forEach(tr=>{if(tr.ov.hidden)return;tr.disc.getWorldPosition(_v);const s=tr.top.scale.x;
+    _p.copy(_v).project(cam);const cx=(_p.x*.5+.5)*w,cy=(-_p.y*.5+.5)*hh;
+    _p.copy(_v).addScaledVector(_r,.43/Math.max(s,.001)).project(cam);const rad=Math.abs((_p.x*.5+.5)*w-cx);
+    const st=tr.ov.style;st.left=cx+'px';st.top=cy+'px';st.width=st.height=(rad*2)+'px';st.setProperty('--r',rad+'px');
+    st.transform='translate(-50%,-50%) scale('+Math.max(s,.001)+')';st.opacity=String(Math.min(1,s*1.6))})}
 const api={set(d){setData(d)},start(){if(run)return;run=true;T0=performance.now()/1000;resize();raf=requestAnimationFrame(frame)},stop(){run=false;cancelAnimationFrame(raf)}};
 const pend=(window.EmausPodium&&window.EmausPodium.q)||[];window.EmausPodium=api;
 pend.forEach(([f,a])=>api[f](a));
@@ -608,6 +630,7 @@ raf=requestAnimationFrame(frame);
     <div class="pfcards">
       <button class="pc" id="pcPts"><span class="ic3" data-i3="ranking"><svg viewBox="0 0 64 64"><path d="M20 8h24v16a12 12 0 01-24 0zM20 14H10v4a8 8 0 008 8M44 14h10v4a8 8 0 01-8 8M32 36v10M22 56h20M26 46h12v10H26z"/></svg></span><span class="pcn">Pontos</span><span class="pcv" id="pfPts">0</span><span class="pcs">neste mês</span></button>
       <button class="pc" id="pcFrame" hidden><span class="ic3" data-i3="moldura"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24"/><circle cx="32" cy="32" r="17"/><path d="M32 4v6"/></svg></span><span class="pcn">Molduras</span><span class="pcv sm" id="pfFrameSt">Ver molduras</span></button>
+      <button class="pc" id="pcShop" hidden><span class="ic3" data-i3="loja"><svg viewBox="0 0 64 64"><ellipse cx="32" cy="44" rx="20" ry="8"/><ellipse cx="32" cy="34" rx="20" ry="8"/><circle cx="32" cy="20" r="11"/></svg></span><span class="pcn">Loja</span><span class="pcv sm">Molduras e mais</span></button>
       <button class="pc" id="pcPass" hidden><span class="ic3" data-i3="senha"><svg viewBox="0 0 64 64"><rect x="12" y="28" width="40" height="28" rx="5"/><path d="M20 28v-8a12 12 0 0124 0v8M32 38v8"/></svg></span><span class="pcn">Trocar Senha</span><span class="pcv sm">Alterar meu acesso</span></button>
     </div>
   </div>
@@ -685,6 +708,14 @@ raf=requestAnimationFrame(frame);
 
 <!-- Resultado -->
 <div class="ov" id="cenaRes"><div class="rs" id="rsIn"></div></div>
+
+<!-- Loja -->
+<div class="ov" id="shp"><div class="frw">
+  <div class="pht"><span>Loja</span><button id="shClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+  <div class="shtabs" role="tablist"><button class="on" data-t="frames" role="tab">Molduras</button><button data-t="other" role="tab">Outros</button></div>
+  <div class="shinfo" id="shInfo"></div>
+  <div class="frgrid" id="shGrid"></div>
+</div></div>
 
 <!-- Molduras do avatar -->
 <div class="ov" id="frm"><div class="frw">
@@ -995,6 +1026,7 @@ const OVS=[
   {id:'cenaPick',el:$('#cenaPick'),open:clsOpen,close:()=>$('#cpkNo').click()},
   {id:'cenaPalco',el:$('#cenaPalco'),open:clsOpen,close:()=>{},guard:()=>{const C=window.EmausCena;return C&&C.confirmExit?C.confirmExit():Promise.resolve(true)}},
   {id:'cenaRes',el:$('#cenaRes'),open:clsOpen,close:()=>{const b=$('#rsBack');if(b)b.click()}},
+  {id:'shp',el:$('#shp'),open:clsOpen,close:()=>$('#shClose').click()},
   {id:'frm',el:$('#frm'),open:clsOpen,close:()=>$('#frClose').click()},
   {id:'md',el:$('#md'),open:e=>!e.hidden&&$('#mdbt').children.length>0,close:dismissMd}
 ];
@@ -1082,7 +1114,7 @@ function paint(p){
   $('#pfName').dataset.fn=p?p.id||'':'';$('#pfAv').dataset.fu=p?p.id||'':'';
   $('#pfName').textContent=p?p.name:'';
   $('#pfAv').innerHTML=p?avHTML(p.name,p.avatar_url,300):'<div class="ini"></div>';
-  $('#pfCam').hidden=!mine;$('#pfPhotos').hidden=!mine;$('#pcPass').hidden=!mine;$('#pcFrame').hidden=!mine;if(mine)frSt();
+  $('#pfCam').hidden=!mine;$('#pfPhotos').hidden=!mine;$('#pcPass').hidden=!mine;$('#pcFrame').hidden=!mine;$('#pcShop').hidden=!mine;if(mine)frSt();
   $('#pfPts').textContent=p?(Number(p.points)||0):'0';
   const list=p?coverList(p.avatar_url,p.photos):[];
   startCover($('#pfCover'),list);
@@ -1116,7 +1148,7 @@ function renderRanking(){
     const next=Date.UTC(+m[1],+m[2],1,3,0,0),days=Math.ceil((next-Date.now())/86400000);   /* 00:00 de São Paulo = 03:00 UTC */
     $('#rkReset').textContent=days<=1?'O ranking zera hoje, à meia-noite':'O ranking zera em '+days+' dias (dia 1º, à meia-noite)'}
   $('#rkMonth').textContent=label||'Ranking do mês';
-  EmausPodium.set([0,1,2].map(i=>top[i]?{name:top[i].name,points:top[i].points,img:top[i].avatar_url?thumb(top[i].avatar_url,200):null}:null));
+  EmausPodium.set([0,1,2].map(i=>top[i]?{id:top[i].id,name:top[i].name,points:top[i].points,img:top[i].avatar_url?thumb(top[i].avatar_url,200):null,av:avHTML(top[i].name,top[i].avatar_url,300),nm:esc(top[i].name)}:null));
   document.querySelectorAll('.rkbtn').forEach(b=>{const t=top[+b.dataset.i];b.hidden=!t;if(t)b.dataset.id=t.id});
   const my=r.me||{};
   $('#rkMe').innerHTML=my.rank?`<div class="box"><span>Sua posição neste mês</span><b>#${my.rank} · ${my.points} pts</b></div>`
@@ -1140,7 +1172,33 @@ async function fetchMem(){const s=me();const r=await rpc('emaus_members_list',{p
 async function fetchRk(){const s=me();const r=await rpc('emaus_ranking',{p_id:s.id,p_token:s.token});RK=r;rkT=Date.now();cput('rk',r);ensureTop(true)}
 /* ---------- TOP 3: efeito do nome e moldura do avatar (1º ouro · 2º prata · 3º bronze). 1 chamada minúscula, guardada 1 h no aparelho ---------- */
 let TOPD=null,TOPM={};
-function applyTop(d){TOPD=d;const m={};((d&&d.top)||[]).forEach(t=>{m[t.id]={rank:t.rank,frame:t.frame||null}});TOPM=m;if(window.EmausFX)EmausFX.setTop(m);if(parse().s==='perfil')frSt()}
+const TIERN=['ouro','prata','bronze'];
+function applyTop(d){
+  TOPD=d;const m={};
+  ((d&&d.top)||[]).forEach(t=>{m[t.id]={rank:t.rank,frame:t.frame||null,exp:t.exp||0}});
+  ((d&&d.shop)||[]).forEach(t=>{if(!m[t.id])m[t.id]={rank:0,frame:t.frame,exp:t.exp||0}});
+  TOPM=m;pruneTop();
+  if(window.EmausFX)EmausFX.setTop(TOPM);
+  if(parse().s==='perfil')frSt();
+  schedExpire();
+}
+/* molduras compradas expiram em 7 dias: ao vencer, somem do avatar (volta a do top 3, se houver) sem esperar o servidor */
+function pruneTop(){const n=Date.now();let ch=false;
+  for(const id in TOPM){const e=TOPM[id];if(e.exp&&e.exp<=n){ch=true;e.exp=0;e.frame=e.rank>=1&&e.rank<=3?TIERN[e.rank-1]:null;if(!e.rank&&!e.frame)delete TOPM[id]}}
+  if(TOPD&&TOPD.me&&TOPD.me.owned){const o=TOPD.me.owned.filter(x=>x.exp>n);if(o.length!==TOPD.me.owned.length){TOPD.me.owned=o;ch=true}}
+  return ch}
+let expT=0;
+function schedExpire(){clearTimeout(expT);const n=Date.now();let nx=Infinity;
+  for(const id in TOPM){const e=TOPM[id].exp;if(e&&e>n&&e<nx)nx=e}
+  ((TOPD&&TOPD.me&&TOPD.me.owned)||[]).forEach(o=>{if(o.exp>n&&o.exp<nx)nx=o.exp});
+  if(nx<Infinity)expT=setTimeout(onExpire,Math.min(nx-n+400,2147000000))}
+function onExpire(){if(pruneTop()){if(window.EmausFX)EmausFX.setTop(TOPM);topT=0;ensureTop();refreshFrameUIs()}schedExpire()}
+function refreshFrameUIs(){frSt();if($('#frm').classList.contains('open'))renderFrames();if($('#shp').classList.contains('open'))renderShop()}
+/* tempo restante: 6D 23H · 23H 59M · 59M 59S · 59S */
+const fmtLeft=ms=>{const s=Math.max(0,Math.floor(ms/1000)),d=Math.floor(s/86400),hh=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),sc=s%60;return d>=1?d+'D '+hh+'H':hh>=1?hh+'H '+m+'M':m>=1?m+'M '+sc+'S':sc+'S'};
+setInterval(()=>{if(!$('#frm').classList.contains('open')&&!$('#shp').classList.contains('open'))return;
+  const n=Date.now();let ex=false;document.querySelectorAll('.frtm[data-exp]').forEach(e=>{const l=+e.dataset.exp-n;if(l<=0)ex=true;else e.textContent=fmtLeft(l)});
+  if(ex)onExpire()},1000);
 function loadTopCache(){const c=cget('top3');if(c&&c.d){topT=c.t;applyTop(c.d)}}
 async function fetchTop(){const s=me();const r=await rpc('emaus_top3',{p_id:s.id,p_token:s.token});topT=Date.now();cput('top3',r);applyTop(r);return r}
 async function ensureTop(force){
@@ -1367,19 +1425,47 @@ fs.addEventListener('pointerup',endP);fs.addEventListener('pointercancel',endP);
 
 /* ---------- trocar senha ---------- */
 const pwErr=t=>$('#pwerr').textContent=t||'';
-/* ---------- Molduras: Nenhuma · Ouro · Prata · Bronze (liberadas pelo lugar no ranking do mês) ---------- */
+/* ---------- Molduras do meu avatar: Nenhuma · a do meu lugar no top 3 (exclusiva) · as que comprei na Loja (7 dias) ---------- */
 const FRN={ouro:'Ouro',prata:'Prata',bronze:'Bronze'};
-const FRC=[{k:'none',nm:'Nenhuma',sub:'Sem moldura'},{k:'ouro',nm:'Ouro',sub:'Exclusiva do 1º lugar',need:1},{k:'prata',nm:'Prata',sub:'Para o 2º lugar ou melhor',need:2},{k:'bronze',nm:'Bronze',sub:'Para o 3º lugar ou melhor',need:3}];
+const SHOP=[
+  {k:"m01",nm:"Anel de Luz",ds:"Vós sois a luz do mundo.",pr:10},
+  {k:"m02",nm:"Pérola de Grande Valor",ds:"O reino dos céus é como uma pérola preciosa.",pr:20},
+  {k:"m03",nm:"Ramo de Oliveira",ds:"A paz depois do dilúvio.",pr:35},
+  {k:"m04",nm:"Estrela de Belém",ds:"A estrela que guiou os magos.",pr:50},
+  {k:"m05",nm:"Águas Vivas",ds:"Rios de água viva.",pr:70},
+  {k:"m06",nm:"Arco-Íris da Aliança",ds:"A promessa de Deus a Noé.",pr:90},
+  {k:"m07",nm:"Videira Verdadeira",ds:"Eu sou a videira, vós os ramos.",pr:120},
+  {k:"m08",nm:"Cruz Radiante",ds:"A cruz que brilha na vitória.",pr:150},
+  {k:"m09",nm:"Auréola de Anjo",ds:"Mensageiros de luz.",pr:190},
+  {k:"m10",nm:"Pomba do Espírito",ds:"O Espírito desceu como pomba.",pr:230},
+  {k:"m11",nm:"Sete Candeeiros",ds:"A visão de João em Apocalipse.",pr:270},
+  {k:"m12",nm:"Coroa de Espinhos",ds:"A coroa que virou glória.",pr:320},
+  {k:"m13",nm:"Sarça Ardente",ds:"Ardia e não se consumia.",pr:370},
+  {k:"m14",nm:"Vitral da Catedral",ds:"Luz de mil cores.",pr:420},
+  {k:"m15",nm:"Línguas de Fogo",ds:"O dia de Pentecostes.",pr:470},
+  {k:"m16",nm:"Monte Sinai",ds:"Trovões e relâmpagos.",pr:520},
+  {k:"m17",nm:"Asas de Serafim",ds:"Santo, santo, santo.",pr:550},
+  {k:"m18",nm:"Coroa da Vida",ds:"A coroa dos fiéis.",pr:575},
+  {k:"m19",nm:"Ressurreição",ds:"Ele ressuscitou!",pr:590},
+  {k:"m20",nm:"Trono da Glória",ds:"O Cordeiro no trono.",pr:600}
+];
+const SHOPBY=Object.fromEntries(SHOP.map(x=>[x.k,x]));
+const sprice=k=>(TOPD&&TOPD.cat&&TOPD.cat[k])||SHOPBY[k].pr;
 const myTopRank=()=>{const r=TOPD&&TOPD.me&&TOPD.me.rank;return r&&r<=3?r:0};
-function frSt(){const el=$('#pfFrameSt');if(!el)return;const m=TOPM[me().id];el.textContent=m&&m.frame?'Em uso: '+FRN[m.frame]:myTopRank()?'Sem moldura':'Do top 3'}
+const myPts=()=>TOPD&&TOPD.me&&TOPD.me.points!=null?TOPD.me.points:(P&&P.is_me?P.points:0)||0;
+const ownedList=()=>((TOPD&&TOPD.me&&TOPD.me.owned)||[]).filter(o=>o.exp>Date.now());
+const ownedExp=k=>{const o=ownedList().find(x=>x.frame===k);return o?o.exp:0};
+function frSt(){const el=$('#pfFrameSt');if(!el)return;const m=TOPM[me().id],f=m&&m.frame;el.textContent=f?'Em uso: '+(FRN[f]||SHOPBY[f]&&SHOPBY[f].nm||''):'Nenhuma'}
+const svgCheck='<span class="frbadge"><svg viewBox="0 0 24 24"><polyline points="5 12 10 17 19 7"/></svg></span>';
 function renderFrames(){
-  const rank=myTopRank(),m=TOPM[me().id],cur=m&&m.frame?m.frame:'none',pr=P||{name:me().name,avatar_url:null};
-  $('#frNote').innerHTML=rank?'Você está em <b>'+rank+'º lugar</b> neste mês. Escolha a moldura do seu avatar: ela aparece em todo o app. Se o seu lugar mudar, a moldura acompanha.':'Você não está no top 3 deste mês. As molduras de <b>ouro, prata e bronze</b> são liberadas para quem chega ao pódio do ranking.';
-  const lock='<span class="frlock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></span>',ok='<span class="frbadge"><svg viewBox="0 0 24 24"><polyline points="5 12 10 17 19 7"/></svg></span>';
-  $('#frGrid').innerHTML=FRC.map(f=>{const lk=!!f.need&&(!rank||rank>f.need),sel=f.k===cur;
-    const av=f.need?'<span class="mav" data-ff="'+f.k+'">'+avHTML(pr.name,pr.avatar_url,200)+'</span>':'<span class="none">'+avHTML(pr.name,pr.avatar_url,200)+'</span>';
-    return '<button class="frc'+(sel?' sel':'')+(lk?' lk':'')+'" data-k="'+f.k+'">'+(sel?ok:lk?lock:'')+'<span class="frp">'+av+'</span><span class="pcn">'+f.nm+'</span><span class="pcs">'+(sel?'Em uso':lk?'Bloqueada · '+f.sub:f.sub)+'</span></button>'}).join('');
-  frSt();
+  const rank=myTopRank(),m=TOPM[me().id],cur=m&&m.frame?m.frame:'none',pr=P||{name:me().name,avatar_url:null},owned=ownedList();
+  $('#frNote').innerHTML=(rank?'Você está em <b>'+rank+'º lugar</b> neste mês: a moldura <b>'+FRN[TIERN[rank-1]]+'</b> é só sua enquanto estiver no ranking. ':'')+(owned.length||rank?'Toque na moldura que deseja usar; ela aparece em todo o app.':'Você ainda não tem molduras. Chegue ao top 3 do ranking ou compre uma na <b>Loja</b>.');
+  const none='<span class="none">'+avHTML(pr.name,pr.avatar_url,200)+'</span>';
+  const card=(k,ff,nm,sub,sel,badge)=>'<button class="frc'+(sel?' sel':'')+'" data-k="'+k+'">'+(sel?svgCheck:'')+(badge||'')+'<span class="frp">'+(ff?'<span class="mav" data-ff="'+ff+'">'+avHTML(pr.name,pr.avatar_url,200)+'</span>':none)+'</span><span class="pcn">'+nm+'</span><span class="pcs">'+(sel?'Em uso':sub)+'</span></button>';
+  let g=card('none','','Nenhuma','Sem moldura',cur==='none');
+  if(rank)g+=card('auto',TIERN[rank-1],FRN[TIERN[rank-1]],'Exclusiva do '+rank+'º lugar',cur===TIERN[rank-1]);
+  owned.forEach(o=>{const f=SHOPBY[o.frame];if(f)g+=card(o.frame,o.frame,f.nm,f.ds,cur===o.frame,'<span class="frtm" data-exp="'+o.exp+'">'+fmtLeft(o.exp-Date.now())+'</span>')});
+  $('#frGrid').innerHTML=g;frSt();
 }
 async function openFrames(){
   if(!P||!P.is_me)return;
@@ -1389,13 +1475,53 @@ async function openFrames(){
 $('#pcFrame').addEventListener('click',openFrames);
 $('#frClose').addEventListener('click',()=>$('#frm').classList.remove('open'));
 $('#frGrid').addEventListener('click',async e=>{
-  const b=e.target.closest('.frc');if(!b)return;const f=FRC.find(x=>x.k===b.dataset.k);
-  if(b.classList.contains('lk'))return modal('Moldura bloqueada',(myTopRank()?'Esta moldura é de um lugar melhor que o seu no ranking. ':'Você precisa estar no top 3 do ranking do mês. ')+f.sub+'.',[['Entendi',1]]);
-  if(b.classList.contains('sel'))return;
+  const b=e.target.closest('.frc');if(!b||b.classList.contains('sel')||b.classList.contains('busy'))return;
   if(!navigator.onLine)return modal('Sem conexão','Conecte-se à internet para trocar a moldura.',[['Ok',1]],'err');
   b.classList.add('busy');const s=me();
-  try{const r=await rpc('emaus_set_frame',{p_id:s.id,p_token:s.token,p_frame:f.k});topT=Date.now();cput('top3',r);applyTop(r);renderFrames()}
-  catch(err){if(forbidden(err))return relogin();await ensureTop(true);renderFrames();modal('Não foi possível trocar','Seu lugar no ranking mudou. Veja as molduras disponíveis e tente de novo.',[['Ok',1]],'err')}
+  try{const r=await rpc('emaus_set_frame',{p_id:s.id,p_token:s.token,p_frame:b.dataset.k});topT=Date.now();cput('top3',r);applyTop(r);renderFrames()}
+  catch(err){if(forbidden(err))return relogin();await ensureTop(true);renderFrames();modal('Não foi possível trocar','Essa moldura não está mais disponível. Veja as molduras atuais e tente de novo.',[['Ok',1]],'err')}
+});
+
+/* ---------- LOJA (aba Molduras): 20 molduras de 10 a 600 pontos, 7 dias cada; paga com os PONTOS DO MÊS ---------- */
+function renderShop(){
+  const pts=myPts(),n=Date.now(),eq=(TOPM[me().id]||{}).frame,pr=P||{name:me().name,avatar_url:null};
+  $('#shInfo').innerHTML='<div class="shpts">Seus pontos neste mês <b>'+pts+'</b></div><p>Cada moldura dura <b>7 dias</b> a partir da compra. Ao comprar, você <b>sacrifica pontos do mês</b> e pode <b>cair no ranking</b>.</p>';
+  $('#shGrid').innerHTML=SHOP.map(f=>{
+    const ex=ownedExp(f.k),pc=sprice(f.k),can=pts>=pc,use=eq===f.k;
+    const bd=ex?'<span class="frtm" data-exp="'+ex+'">'+fmtLeft(ex-n)+'</span>':'';
+    const bt=ex?'<span class="shpr own">'+(use?'Em uso':'Adquirida')+'</span>':'<span class="shpr'+(can?'':' no')+'">★ '+pc+' pts</span>';
+    return '<button class="frc shc'+(use?' sel':'')+(!ex&&!can?' lk':'')+'" data-k="'+f.k+'">'+(use?svgCheck:'')+bd+'<span class="frp"><span class="mav" data-ff="'+f.k+'">'+avHTML(pr.name,pr.avatar_url,200)+'</span></span><span class="pcn">'+f.nm+'</span><span class="pcs">'+f.ds+'</span>'+bt+'</button>'}).join('');
+}
+async function openShop(){
+  if(!P||!P.is_me)return;
+  document.querySelectorAll('.shtabs button').forEach(x=>x.classList.toggle('on',x.dataset.t==='frames'));
+  renderShop();$('#shp').classList.add('open');$('#shp').scrollTop=0;
+  if(navigator.onLine){await ensureTop(true);if($('#shp').classList.contains('open'))renderShop()}
+}
+$('#pcShop').addEventListener('click',openShop);
+$('#shClose').addEventListener('click',()=>$('#shp').classList.remove('open'));
+document.querySelector('.shtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.t==='other')modal('Em breve!','Novos itens estão chegando à Loja.',[['Ok',1]])});
+$('#shGrid').addEventListener('click',async e=>{
+  const b=e.target.closest('.shc');if(!b||b.classList.contains('busy'))return;
+  const k=b.dataset.k,f=SHOPBY[k],ex=ownedExp(k),pc=sprice(k),pts=myPts();
+  if(ex)return modal('Você já tem esta moldura','Ela expira em '+fmtLeft(ex-Date.now())+'. Para usá-la, escolha-a em Molduras, no seu perfil.',[['Ok',1]]);
+  if(pts<pc)return modal('Pontos insuficientes','A moldura “'+f.nm+'” custa '+pc+' pontos e você tem '+pts+' neste mês. Faltam '+(pc-pts)+' pontos.',[['Ok',1]]);
+  if(!navigator.onLine)return modal('Sem conexão','Conecte-se à internet para comprar uma moldura.',[['Ok',1]],'err');
+  const ok=await modal('Comprar “'+f.nm+'”?','Custa '+pc+' pontos. Atenção: você vai sacrificar '+pc+' dos seus '+pts+' pontos deste mês e isso pode fazer você cair de posição no ranking. A moldura dura 7 dias a partir de agora.',[['Cancelar',0,'sec'],['Comprar por '+pc+' pts',1]]);
+  if(!ok)return;
+  b.classList.add('busy');const s=me();
+  try{
+    const r=await rpc('emaus_shop_buy',{p_id:s.id,p_token:s.token,p_frame:k});
+    topT=Date.now();cput('top3',r);applyTop(r);
+    if(P&&r.bought){P.points=r.bought.points;pfPut(s.id,P);if(parse().s==='perfil')paint(P)}
+    MEM=[];memT=0;try{LS.del('emaus.c.mem')}catch(x){}rkT=0;
+    renderShop();
+    modal('Moldura adquirida!','“'+f.nm+'” já está no seu avatar e vale por 7 dias. Você pode trocá-la quando quiser em Molduras, no seu perfil.',[['Ótimo',1]],'ok');
+  }catch(err){
+    if(forbidden(err))return relogin();
+    const m=String(err&&err.message||err),msg=/not_enough_points/.test(m)?'Você não tem pontos suficientes neste mês.':/already_owned/.test(m)?'Você já tem esta moldura.':'Não foi possível concluir a compra agora. Seus pontos não foram descontados.';
+    await ensureTop(true);renderShop();modal('Compra não concluída',msg,[['Ok',1]],'err');
+  }finally{b.classList.remove('busy')}
 });
 $('#pcPass').addEventListener('click',()=>{['pw0','pw1','pw2'].forEach(i=>$('#'+i).value='');pwErr('');$('#pwm').classList.add('open');setTimeout(()=>$('#pw0').focus(),100)});
 $('#pwNo').onclick=()=>$('#pwm').classList.remove('open');

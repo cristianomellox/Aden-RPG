@@ -47,3 +47,43 @@ canvas.fxr{position:absolute!important;left:50%;top:50%;transform:translate(-50%
 
 /* o botão da câmera (trocar foto) fica sempre por cima da moldura */
 #pfCam{z-index:6}
+
+/* ---------- RANKING: avatar e nome REAIS (com os efeitos) sobre o pódio 3D ---------- */
+.pdo{position:absolute;inset:0;pointer-events:none;z-index:1}
+.pdi{position:absolute;left:0;top:0;transform-origin:50% 50%}
+.pdi .mav{position:absolute;inset:0;width:100%;height:100%}
+.pdl{position:absolute;left:50%;top:calc(100% + var(--r,40px)*.2);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:1px}
+.pdn{display:block;max-width:calc(var(--r,40px)*3.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:Georgia,'Times New Roman',serif;font-weight:700;font-size:clamp(11px,calc(var(--r,40px)*.38),17px);color:#fff;text-shadow:0 2px 6px #000}
+.pdp{font:700 clamp(10px,calc(var(--r,40px)*.28),13px) system-ui,sans-serif;color:#f0d58a;text-shadow:0 1px 4px #000}
+.pdi[data-t="2"] .pdp{color:#e4e8ee}.pdi[data-t="3"] .pdp{color:#e0a468}
+
+/* ---------- LOJA ---------- */
+#shp{z-index:353;background:rgba(3,3,6,.95);overflow-y:auto}
+.shtabs{display:flex;gap:8px;margin:8px 0 14px;padding:4px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid var(--ln)}
+.shtabs button{flex:1;padding:10px 8px;border-radius:12px;font-family:var(--serif);font-weight:700;font-size:1rem;color:#cfc8b8;background:transparent}
+.shtabs button.on{background:linear-gradient(180deg,#ecca78,#c89f48);color:#1a1405}
+.shinfo{margin:0 0 16px;text-align:center;color:#d8d2c2;font-size:.86rem;line-height:1.55}
+.shinfo p{margin:8px 0 0}
+.shinfo b{color:var(--gold2)}
+.shpts{display:inline-flex;gap:8px;align-items:center;padding:6px 16px;border-radius:999px;border:1px solid var(--gold);background:rgba(70,54,20,.45);color:#f0d58a;font-size:.85rem}
+.shpts b{font-family:var(--serif);font-size:1.2rem;color:#fff}
+.shc .pcs{min-height:2.6em}
+.shc .frp{width:150px;height:150px}
+.shc .frp .mav{width:84px;height:84px}
+.shpr{display:inline-block;margin-top:6px;padding:6px 14px;border-radius:999px;font-weight:800;font-size:.84rem;background:linear-gradient(180deg,#ecca78,#c89f48);color:#1a1405}
+.shpr.no{background:rgba(255,255,255,.08);color:#a9a39a}
+.shpr.own{background:rgba(217,180,90,.18);color:var(--gold2);border:1px solid var(--gold)}
+.shc.lk{opacity:.85}
+.shc.lk .frp{filter:grayscale(.45) brightness(.75)}
+
+/* etiqueta com o tempo restante (canto superior direito do card); o "em uso" fica no canto esquerdo */
+.frtm{position:absolute;top:10px;right:10px;padding:3px 9px;border-radius:999px;font-size:.68rem;font-weight:800;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#1a1405;background:linear-gradient(180deg,#ecca78,#c89f48);box-shadow:0 2px 8px rgba(0,0,0,.5);z-index:4}
+.frc .frbadge,.frc .frlock{left:10px;right:auto}
+.frp .mav{width:84px;height:84px}
+.frp{width:150px;height:150px}
+
+/* acabamentos */
+.shtabs button{border:0!important;box-shadow:none!important;outline:0;background:transparent}
+.shtabs button.on{background:linear-gradient(180deg,#ecca78,#c89f48)!important}
+#shp,#frm{background:rgba(3,3,6,.985)}
+.shc .pcs{text-transform:none;letter-spacing:.01em;font-size:.8rem;line-height:1.35}

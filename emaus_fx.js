@@ -7,16 +7,19 @@
 // Marcação (feita pelo emaus.html):
 //   data-fn="<id do membro>"   → nome      (efeito conforme o lugar no ranking)
 //   data-fu="<id do membro>"   → avatar    (moldura efetiva do membro, já considerando a escolha dele)
-//   data-ff="ouro|prata|bronze"→ avatar    (moldura forçada: usada na tela "Molduras" para pré-visualizar)
+//   data-ff="ouro|prata|bronze|m01…m20" → avatar (moldura forçada: pré-visualização nas telas Molduras e Loja)
+// Molduras da Loja (m01…m20): shaders em /emaus_fx_frames.js, carregados e compilados só quando alguém usa.
 // Sem WebGL / sem three.js: continua funcionando em modo CSS (cores fixas, sem animação).
 // API: window.EmausFX.setTop({ [id]: { rank, frame } })
 // =====================================================================
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TIER_OF = { ouro: 1, prata: 2, bronze: 3 };
+const frameInfo = (key) => { if (TIER_OF[key]) return { tier: TIER_OF[key], style: 0 }; const m = /^m(\d\d)$/.exec(key || ''); const s = m ? +m[1] : 0; return s >= 1 && s <= 20 ? { tier: 0, style: s } : null; };
 const MAXPX = 1024;
 
 let TOP = {};
-let THREE = null, R = null, scene = null, cam = null, mesh = null, matName = null, matFrame = null;
+let THREE = null, TWEEN = null, shopMod = null, R = null, scene = null, cam = null, mesh = null, matName = null, matFrame = null;
+const shopMats = {};
 const items = new Map();               // elemento -> item
 let raf = 0, last = 0, scanQ = 0;
 
@@ -78,12 +81,12 @@ void main(){
 
 const FS_FRAME = `
 precision highp float;
-varying vec2 vUv; uniform float uT, uTier, uRin, uRout;
+varying vec2 vUv; uniform float uT, uTier, uRin, uRout, uIn;
 const float TAU = 6.28318530718, PI = 3.14159265359;
 float h11(float n){ return fract(sin(n * 91.345) * 47453.5453); }
 ${PAL}
 void main(){
-  vec2 p = (vUv - .5) * 2.; float r = length(p); float an = atan(p.y, p.x);
+  vec2 p = (vUv - .5) * 2. / mix(.7, 1., uIn); float r = length(p); float an = atan(p.y, p.x);
   vec3 dk, md, lt, gl; pal(uTier, dk, md, lt, gl);
   float rmid = (uRin + uRout) * .5, th = uRout - uRin;
   float ring = smoothstep(uRin - .012, uRin + .012, r) * (1. - smoothstep(uRout - .012, uRout + .012, r));
@@ -148,7 +151,7 @@ void main(){
   alpha = max(alpha, gem + exp(-length(gp) * 22.) * pulse * .45);
 
   float fade = 1. - smoothstep(.74, .98, r);          // tudo se dissolve antes da borda do canvas
-  col *= fade; alpha *= fade;
+  col *= fade * uIn; alpha *= fade * uIn;
   float A = clamp(max(alpha, max(col.r, max(col.g, col.b))), 0., 1.);
   gl_FragColor = vec4(min(col, vec3(A)), A);
 }`;
@@ -159,28 +162,39 @@ void main(){
 async function initGL() {
   try {
     THREE = await import('three');
+    try { TWEEN = await import('@tweenjs/tween.js'); } catch (_) { TWEEN = null; }
+    import('/emaus_fx_frames.js').then((m) => { shopMod = m; }).catch(() => {});
     R = new THREE.WebGLRenderer({ alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'low-power' });
     R.setPixelRatio(1); R.setSize(MAXPX, MAXPX, false); R.setClearColor(0x000000, 0); R.autoClear = false;
     scene = new THREE.Scene();
     cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const mk = (fs, uni) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: uni, transparent: false, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
     matName = mk(FS_NAME, { uTex: { value: null }, uT: { value: 0 }, uTier: { value: 1 }, uPx: { value: new THREE.Vector2(1, 1) } });
-    matFrame = mk(FS_FRAME, { uT: { value: 0 }, uTier: { value: 1 }, uRin: { value: .6 }, uRout: { value: .7 } });
+    matFrame = mk(FS_FRAME, { uT: { value: 0 }, uTier: { value: 1 }, uRin: { value: .6 }, uRout: { value: .7 }, uIn: { value: 1 } });
     mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), matName); mesh.frustumCulled = false; scene.add(mesh);
   } catch (e) { R = null; }
+}
+
+function shopMat(n) {
+  if (shopMats[n]) return shopMats[n];
+  if (!shopMod || !THREE) return null;
+  const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: shopMod.shopFragment(n), defines: { STYLE: n },
+    uniforms: { uT: { value: 0 }, uRin: { value: .5 }, uRout: { value: .6 }, uIn: { value: 1 } },
+    transparent: false, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+  shopMats[n] = m; return m;
 }
 
 const dprOf = () => Math.min(window.devicePixelRatio || 1, 2.5);
 
 function tierOf(el) {
-  if (el.dataset.ff) return { kind: 'f', tier: TIER_OF[el.dataset.ff] || 0 };
-  if (el.dataset.fn) { const t = TOP[el.dataset.fn]; return { kind: 'n', tier: t && t.rank >= 1 && t.rank <= 3 ? t.rank : 0 }; }
-  if (el.dataset.fu) { const t = TOP[el.dataset.fu]; return { kind: 'f', tier: t && t.frame ? (TIER_OF[t.frame] || 0) : 0 }; }
-  return { kind: null, tier: 0 };
+  if (el.dataset.ff) { const f = frameInfo(el.dataset.ff); return { kind: 'f', key: el.dataset.ff, f }; }
+  if (el.dataset.fn) { const x = TOP[el.dataset.fn]; return { kind: 'n', tier: x && x.rank >= 1 && x.rank <= 3 ? x.rank : 0 }; }
+  if (el.dataset.fu) { const x = TOP[el.dataset.fu]; const f = x && x.frame ? frameInfo(x.frame) : null; return { kind: 'f', key: x && x.frame, f }; }
+  return { kind: null };
 }
 
 function undecorate(el, it) {
-  el.classList.remove('nfx', 'fr', 't1', 't2', 't3', 'on');
+  el.classList.remove('nfx', 'fr', 't1', 't2', 't3', 'ts', 'on');
   if (it && it.cv && it.cv.parentNode) it.cv.remove();
   if (it && it.tex) it.tex.dispose();
 }
@@ -189,13 +203,18 @@ function scan() {
   scanQ = 0;
   const seen = new Set();
   document.querySelectorAll('[data-fn],[data-fu],[data-ff]').forEach((el) => {
-    const { kind, tier } = tierOf(el);
+    const info = tierOf(el), kind = info.kind;
+    const ok = kind === 'n' ? !!info.tier : (kind === 'f' && !!info.f);
     let it = items.get(el);
-    if (!tier) { if (it) { undecorate(el, it); items.delete(el); } else el.classList.remove('nfx', 'fr', 't1', 't2', 't3', 'on'); return; }
+    if (!ok) { if (it) { undecorate(el, it); items.delete(el); } else el.classList.remove('nfx', 'fr', 't1', 't2', 't3', 'ts', 'on'); return; }
     seen.add(el);
-    el.classList.add(kind === 'n' ? 'nfx' : 'fr'); el.classList.remove('t1', 't2', 't3'); el.classList.add('t' + tier);
-    if (!it) { it = { el, kind, tier, cv: null, ctx: null, tex: null, key: '', w: 0, h: 0, lay: 0 }; items.set(el, it); }
-    it.kind = kind; it.tier = tier;
+    const sig = kind === 'n' ? 'n' + info.tier : 'f' + info.key;
+    el.classList.add(kind === 'n' ? 'nfx' : 'fr'); el.classList.remove('t1', 't2', 't3', 'ts');
+    el.classList.add(kind === 'n' ? 't' + info.tier : (info.f.tier ? 't' + info.f.tier : 'ts'));
+    if (!it) { it = { el, kind, sig: '', cv: null, ctx: null, tex: null, key: '', w: 0, h: 0, lay: 0, inV: 1 }; items.set(el, it); }
+    it.kind = kind;
+    if (kind === 'n') { it.tier = info.tier; it.style = 0; } else { it.tier = info.f.tier; it.style = info.f.style; }
+    if (it.sig !== sig) { it.sig = sig; it.key = ''; if (kind === 'f') popIn(it); }
     if (R) {
       if (!it.cv || !it.cv.isConnected || it.cv.parentNode !== el) {
         if (!it.cv) { it.cv = document.createElement('canvas'); it.cv.className = kind === 'n' ? 'fxn' : 'fxr'; it.cv.setAttribute('aria-hidden', 'true'); it.ctx = it.cv.getContext('2d'); }
@@ -206,6 +225,13 @@ function scan() {
   });
   items.forEach((it, el) => { if (!seen.has(el) || !el.isConnected) { undecorate(el, it); items.delete(el); } });
   kick();
+}
+// entrada animada da moldura (cresce com um leve repique): tween.js (ou, sem ele, uma curva própria)
+function popIn(it) {
+  if (REDUCED) { it.inV = 1; return; }
+  it.inV = 0;
+  if (TWEEN) new TWEEN.Tween(it).to({ inV: 1 }, 1100).easing(TWEEN.Easing.Back.Out).start();
+  else it.born = performance.now();
 }
 const scheduleScan = () => { if (!scanQ) scanQ = requestAnimationFrame(scan); };
 
@@ -265,8 +291,8 @@ function layout(it) {
     return true;
   }
   const D = el.offsetWidth; if (!D) return false;
-  const S = Math.round(D * 1.5), sc = Math.min(dpr, MAXPX / S);
-  const key = [D, S, sc].join('|');
+  const S = Math.round(D * (it.style ? 1.8 : 1.5)), sc = Math.min(dpr, MAXPX / S);
+  const key = [D, S, sc, it.style].join('|');
   if (key !== it.key) {
     it.key = key;
     it.w = it.h = Math.round(S * sc);
@@ -287,12 +313,19 @@ function visible(el) {
 function drawItem(it, t) {
   if (!layout(it)) return;
   const w = it.w, h = it.h;
+  let inV = it.inV;
+  if (it.born) { const k = Math.min(1, (performance.now() - it.born) / 1100), c = 1.70158; inV = 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); if (k >= 1) it.born = 0; }
+  inV = Math.max(0, Math.min(1.12, inV));
   if (it.kind === 'n') {
     mesh.material = matName; const u = matName.uniforms;
     u.uTex.value = it.tex; u.uT.value = t; u.uTier.value = it.tier; u.uPx.value.set(w, h);
+  } else if (it.style) {
+    const m = shopMat(it.style); if (!m) return;
+    mesh.material = m; const u = m.uniforms;
+    u.uT.value = t + it.style * 1.3; u.uRin.value = it.rin; u.uRout.value = it.rout; u.uIn.value = Math.min(inV, 1);
   } else {
     mesh.material = matFrame; const u = matFrame.uniforms;
-    u.uT.value = t + it.tier * 1.7; u.uTier.value = it.tier; u.uRin.value = it.rin; u.uRout.value = it.rout;
+    u.uT.value = t + it.tier * 1.7; u.uTier.value = it.tier; u.uRin.value = it.rin; u.uRout.value = it.rout; u.uIn.value = Math.min(inV, 1);
   }
   R.setScissorTest(true); R.setViewport(0, 0, w, h); R.setScissor(0, 0, w, h);
   R.clear(); R.render(scene, cam);
@@ -305,6 +338,7 @@ function loop(ts) {
   if (document.hidden || !R || !items.size) return;
   if (ts - last < (REDUCED ? 500 : 33)) return;     // ~30 quadros/s (economiza bateria)
   last = ts;
+  if (TWEEN) TWEEN.update(ts);
   const t = REDUCED ? 3.2 : ts / 1000;
   items.forEach((it) => { if (it.cv && it.el.isConnected && visible(it.el)) drawItem(it, t); });
 }

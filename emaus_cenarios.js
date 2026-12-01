@@ -4,6 +4,7 @@
 // O servidor (emaus-token + RPCs emaus_cena_*) decide tempo, limite diário e pontos.
 // Usa as globais do emaus.html: $, el, SB, SBH, rpc, sess, modal, LS, e window.Emaus (go/back/dropCaches).
 // =====================================================================
+import { startRecorder, recGate, stopRecorder, sendRecording, discardRecording } from '/emaus_rec.js';
 const GENAI_URL = 'https://cdn.jsdelivr.net/npm/@google/genai@2.31.0/+esm';   // versão FIXA
 const SEND_CHUNK = 1280;            // 80 ms de áudio a 16 kHz
 const WARN_AT_S = 120, END_AT_S = 60, GIVEUP_AFTER_S = 75;
@@ -174,11 +175,15 @@ async function callFn(body) {
 // STATUS (o que já foi feito hoje) — 1 chamada, com cache curto
 // ---------------------------------------------------------------------
 async function loadStatus(force) {
+  const sh = window.__cenaStatus;
+  if (!force && sh && Date.now() - sh.t < 15000) { S.status = sh.d; S.statusT = S.statusAt = sh.t; return sh.d; }
   if (!force && S.status && Date.now() - S.statusT < 15000) return S.status;
   const s = user(); if (!s) return null;
   try {
     S.status = await rpc('emaus_cena_status', { p_id: s.id, p_token: s.token });
     S.statusT = Date.now(); S.statusAt = Date.now();
+    window.__cenaStatus = { t: S.statusT, d: S.status };
+    try { if (S.status && S.status.slot) window.Emaus?.markDone?.('cena'); } catch (_) {}
   } catch (e) { if (/42501|forbidden/i.test(String(e.message))) { try { LS.del('emaus.sess'); } catch (_) {} location.hash = ''; location.reload(); } }
   return S.status;
 }
@@ -383,12 +388,14 @@ async function _begin(mode, tema) {
     S.offset = ctx.now ? new Date(ctx.now).getTime() - Date.now() : 0;
     const sdk = await import(GENAI_URL);
     S.adv = newAdv(ctx, A, sdk);
+    S.adv.rec = startRecorder(A, ctx.slot_id, mode);          // grava a sessão (voz do membro + voz da IA) e envia ao Telegram no fim
+    try { window.Emaus?.markDone?.('cena'); } catch (_) {}     // some a etiqueta "Disponível" (volta no próximo reset)
     await connectLive(false);
   } catch (e) {
     console.error('[cenarios] falha ao iniciar:', e);
     if (S.adv) { await sleep(600); teardown(); }
     else if (A) { try { A.stream.getTracks().forEach((t) => t.stop()); A.ctx.close(); } catch (_) {} }
-    if (ctx?.slot_id) await callOut(() => callFn({ action: 'revert', slot_id: ctx.slot_id }));
+    if (ctx?.slot_id) { await callOut(() => callFn({ action: 'revert', slot_id: ctx.slot_id })); callOut(() => discardRecording(ctx.slot_id)); try { window.Emaus?.unmarkDone?.('cena'); } catch (_) {} }
     S.adv = null; busy(false);
     const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
     const micBusy = e && ['MicBusyError', 'NotReadableError', 'AbortError', 'TrackStartError'].includes(e.name);
@@ -485,7 +492,7 @@ async function failStart(msg) {
   const adv = S.adv; const slot = adv?.slotId;
   if (adv) { adv.finished = true; teardown(); S.adv = null; }
   closeStage(); busy(false);
-  if (slot) await callOut(() => callFn({ action: 'revert', slot_id: slot }));
+  if (slot) { await callOut(() => callFn({ action: 'revert', slot_id: slot })); callOut(() => discardRecording(slot)); try { window.Emaus?.unmarkDone?.('cena'); } catch (_) {} }
   modal('Não foi possível conectar', msg, [['Ok', 1]], 'err');
   await refreshLobby(true);
 }
@@ -601,7 +608,9 @@ function enterStage() {
   setState('idle'); syncFinishUI();
   const ratio = A.ctx.sampleRate / 16000;
   A.node.port.onmessage = (e) => {
-    if (A.micMuted || A.endMute || (!A.headphones && masterSpeaking(A))) return;     // sem eco: não ouve enquanto o Narrador fala
+    const open = !(A.micMuted || A.endMute || (!A.headphones && masterSpeaking(A)));     // sem eco: não ouve enquanto a IA fala
+    recGate(adv.rec, open);
+    if (!open) return;
     const f = e.data, outLen = Math.floor(f.length / ratio);
     for (let i = 0; i < outLen; i++) { const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio)); let sum = 0; for (let j = a; j < b && j < f.length; j++) sum += f[j]; A.acc.push(sum / (b - a)); }
     while (A.acc.length >= SEND_CHUNK) sendAudio(b64FromFloats(A.acc.splice(0, SEND_CHUNK)));
@@ -693,7 +702,7 @@ async function confirmExit() {
   const ok = await modal('Sair da sessão?', a.gotMsg ? 'Se sair agora, a sessão será encerrada e sua tentativa de hoje será usada. Você receberá apenas os pontos proporcionais ao tempo jogado.' : 'Se sair agora, a sessão será cancelada.', [['Continuar', 0, 'sec'], ['Sair', 1]]);
   if (!ok) return false;
   if (!S.adv || S.adv.finished) return true;
-  if (!a.gotMsg) { a.finished = true; const slot = a.slotId; teardown(); S.adv = null; closeStage(); callOut(() => callFn({ action: 'revert', slot_id: slot })).then(() => refreshLobby(true)); return true; }
+  if (!a.gotMsg) { a.finished = true; const slot = a.slotId; teardown(); S.adv = null; closeStage(); callOut(() => callFn({ action: 'revert', slot_id: slot })).then(() => { discardRecording(slot); try { window.Emaus?.unmarkDone?.('cena'); } catch (_) {} refreshLobby(true); }); return true; }
   finishAdventure(null, true, 'left'); return true;
 }
 
@@ -716,10 +725,13 @@ async function finishAdventure(payload, fallback, reason) {
   const resultado = payload?.resultado || adv.resultado || null;
   const clientSeconds = adv.liveMs ? Math.round((Date.now() - adv.liveMs) / 1000) : null;
   const meta = { mode: adv.mode, tema: adv.tema?.nome || '', treat: adv.treat, name: adv.name };
+  let recRes = null;
+  if (adv.rec) { try { recRes = await stopRecorder(adv.rec); } catch (_) {} }
   teardown(); S.adv = null; closeStage();
   const p = payload || { courage: 12, creativity: 12, resolution: 12, roleplay: 12, outcome: 'vitoria_parcial', chronicle: '' };
   const pending = { slot_id: adv.slotId, detail: { courage: p.courage, creativity: p.creativity, resolution: p.resolution, roleplay: p.roleplay }, outcome: p.outcome, chronicle: p.chronicle, title: p.title || '', client_seconds: clientSeconds, boss: adv.mode === 'ateu' && resultado === 'convertido', resultado, reason: reason || (fallback ? 'fallback' : 'narrador'), meta };
   try { localStorage.setItem(pendKey(adv.slotId), JSON.stringify(pending)); } catch (_) {}
+  if (recRes) sendRecording({ ...recRes, advType: adv.mode, title: p.title || '', outcome: p.outcome || '' }).catch(() => {});
   await submitFinish(pending);
 }
 async function submitFinish(pending) {
@@ -728,7 +740,7 @@ async function submitFinish(pending) {
   try {
     const out = await callFn({ action: 'finish', slot_id: pending.slot_id, detail: pending.detail, outcome: pending.outcome, chronicle: pending.chronicle, title: pending.title, client_seconds: pending.client_seconds, boss_defeated: !!pending.boss });
     try { localStorage.removeItem(pendKey(pending.slot_id)); } catch (_) {}
-    busy(false); S.status = null; window.Emaus?.dropCaches?.();
+    busy(false); S.status = null; window.__cenaStatus = null; window.Emaus?.dropCaches?.();
     showResult(out.result, pending);
   } catch (e) {
     busy(false);
@@ -775,7 +787,7 @@ function showResult(r, pending) {
     countUp(g$('#rsNum'), r.score_total || 0, 1600); countUp(g$('#rsPts'), r.points || 0, 1800);
   }, 250));
 }
-function closeResult() { g$('#cenaRes').classList.remove('open'); S.status = null; refreshLobby(true); openHub(); }
+function closeResult() { g$('#cenaRes').classList.remove('open'); S.status = null; window.__cenaStatus = null; refreshLobby(true); openHub(); }
 
 // ---------------------------------------------------------------------
 // LIGAÇÕES (botões)

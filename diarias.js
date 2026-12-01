@@ -4,7 +4,7 @@
 // O servidor (Edge Functions + RPCs) decide dados, tempo e recompensas.
 // =====================================================================
 import { supabase } from './supabaseClient.js';
-import { startRecorder, stopRecorder, recGate, sendRecording, flushPending } from './diarias-rec.js';
+import { startRecorder, stopRecorder, recGate, sendRecording, flushPending, startVideoRecorder, stopVideoRecorder, sendVideoRecording, flushPendingVideo } from './diarias-rec.js';
 
 const ASSETS = 'https://aden-rpg.pages.dev/assets/';
 const GENAI_URL = 'https://cdn.jsdelivr.net/npm/@google/genai@2.31.0/+esm';   // versão FIXA (sem @latest): a 3.x saiu em 06/11 e 3.1.0 em 10/11/2026
@@ -1564,6 +1564,15 @@ async function _startAdventure(loadout, advType) {
         if (S.adv.advType === ADV_PERS) { S.adv.epilogue = true; S.adv.delivered = true; S.adv.epilogueAt = Date.now(); }   // sem objetivo: o botão "Finalizar aventura" fica disponível desde o início
         trail('conectando ao Gemini Live…');
         await connectLive(false);
+        // Câmera frontal é opcional: se o jogador negar ou o aparelho não suportar, a aventura segue com áudio.
+        try {
+            S.adv.videoRec = await startVideoRecorder(my.id, S.adv.advType);
+            if (S.adv.videoRec) toast('Câmera frontal ativa: vídeo da aventura sendo gravado.');
+            else toast('Câmera frontal indisponível neste aparelho/navegador. A aventura seguirá com áudio.', true);
+        } catch (cameraErr) {
+            console.warn('[diarias] câmera frontal indisponível:', cameraErr);
+            toast('Não foi possível iniciar a câmera. A aventura continuará somente com áudio.', true);
+        }
     } catch (e) {
         console.error('[diarias] falha ao iniciar:', e);
         trail(`falha ao iniciar: ${e?.name || ''} ${e?.message || e}`);
@@ -2540,6 +2549,7 @@ function teardown() {
     clearInterval(adv.timer); cancelAnimationFrame(adv.raf); clearTimeout(adv.deadTimer);
     try { adv.session?.close(); } catch (_) { /* ok */ }
     try { if (adv.rec) stopRecorder(adv.rec); } catch (_) { /* ok */ }       // idempotente; em falhas de início descarta a gravação
+    try { if (adv.videoRec) stopVideoRecorder(adv.videoRec); } catch (_) { /* ok */ }
     try { adv.A.node.port.onmessage = null; adv.A.stream.getTracks().forEach((t) => t.stop()); adv.A.ctx.close(); } catch (_) { /* ok */ }
     try { adv.wake?.release(); } catch (_) { /* ok */ }
     window.removeEventListener('beforeunload', guardUnload);
@@ -2559,14 +2569,16 @@ async function finishAdventure(payload, fallback, reason) {
     const slotId = adv.slotId, sceneId = adv.scene;
     const bossDown = !!adv.bossDown;
     const clientSeconds = adv.liveMs ? Math.round((Date.now() - adv.liveMs) / 1000) : null;
-    let recRes = null;
+    let recRes = null, videoRecRes = null;
     if (adv.rec) { try { recRes = await stopRecorder(adv.rec); } catch (_) { /* ok */ } }   // ANTES de fechar o AudioContext e as trilhas
+    if (adv.videoRec) { try { videoRecRes = await stopVideoRecorder(adv.videoRec); } catch (e) { console.warn('[diarias] falha ao finalizar vídeo:', e); } }
     teardown(); S.adv = null; closeOv('diceOverlay'); closeOv('bagViewModal');
 
     const p = payload || { courage: 12, creativity: 12, resolution: 12, roleplay: 12, outcome: adv.dead ? 'derrota' : 'vitoria_parcial', chronicle: '' };
     const pending = { slot_id: slotId, detail: { courage: p.courage, creativity: p.creativity, resolution: p.resolution, roleplay: p.roleplay }, outcome: p.outcome, chronicle: p.chronicle, title: p.title || '', scene: sceneId, client_seconds: clientSeconds, boss: bossDown, reason: reason || (fallback ? 'fallback' : 'master') };
     console.info('[diarias] encerrando aventura. motivo:', pending.reason);
     if (recRes) sendRecording({ slotId, blob: recRes.blob, mime: recRes.mime, ext: recRes.ext, durationS: recRes.durationS, advType: adv.advType, title: p.title || '', outcome: p.outcome }).catch(() => {});
+    if (videoRecRes) sendVideoRecording({ slotId, advType: adv.advType, title: p.title || '', outcome: p.outcome }).catch((e) => console.warn('[diarias] envio do vídeo falhou; ficará pendente:', e));
     localStorage.setItem(pendKey(slotId), JSON.stringify(pending));   // garante o envio mesmo se a página fechar
     await submitFinish(pending);
 }
@@ -2773,7 +2785,7 @@ async function boot() {
     }
     if (!uid) { location.href = 'index.html'; return; }
     S.uid = uid;
-    setTimeout(() => flushPending().catch(() => {}), 4000);       // reenvia gravações pendentes (app fechado no meio ou falha de rede)
+    setTimeout(() => { flushPending().catch(() => {}); flushPendingVideo().catch(() => {}); }, 4000); // reenvia áudio e vídeo pendentes
     loadHeroProfile().catch(() => {});                          // IndexedDB: não bloqueia a tela
     await loadSceneLabels();
     await refreshState();

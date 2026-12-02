@@ -584,9 +584,9 @@ raf=requestAnimationFrame(frame);
     <div class="cards">
       <button class="card" data-go="reunioes"><span class="ic3" data-i3="reunioes"><svg viewBox="0 0 64 64"><rect x="8" y="12" width="48" height="44" rx="6"/><path d="M8 26h48M20 6v10M44 6v10M20 36h6M32 36h6M44 36h4M20 46h6M32 46h6"/></svg></span><span class="nm">Reuniões</span></button>
       <button class="card" data-go="membros"><span class="ic3" data-i3="membros"><svg viewBox="0 0 64 64"><circle cx="32" cy="22" r="9"/><path d="M14 52c0-10 8-16 18-16s18 6 18 16"/><circle cx="12" cy="26" r="5"/><circle cx="52" cy="26" r="5"/></svg></span><span class="nm">Membros</span></button>
-      <button class="card" data-go="licoes"><span class="ic3" data-i3="licoes"><svg viewBox="0 0 64 64"><path d="M8 12h18a6 6 0 016 6v34a5 5 0 00-5-5H8zM56 12H38a6 6 0 00-6 6v34a5 5 0 015-5h19z"/></svg></span><span class="nm">Lições</span><span class="avl" id="avLicao" hidden>Disponível</span></button>
+      <button class="card" data-go="licoes"><span class="ic3" data-i3="licoes"><svg viewBox="0 0 64 64"><path d="M8 12h18a6 6 0 016 6v34a5 5 0 00-5-5H8zM56 12H38a6 6 0 00-6 6v34a5 5 0 015-5h19z"/></svg></span><span class="nm">Lições</span></button>
       <button class="card" data-go="ranking"><span class="ic3" data-i3="ranking"><svg viewBox="0 0 64 64"><path d="M20 8h24v16a12 12 0 01-24 0zM20 14H10v4a8 8 0 008 8M44 14h10v4a8 8 0 01-8 8M32 36v10M22 56h20M26 46h12v10H26z"/></svg></span><span class="nm">Ranking</span></button>
-      <button class="card feat" data-go="cenarios"><span class="ic3" data-i3="reviver"><svg viewBox="0 0 64 64"><path d="M32 6l20 12v24L32 58 12 42V18z"/><path d="M32 6v52M12 18l40 24M52 18L12 42"/></svg></span><span class="nm">Cenários da Fé</span><span class="avl" id="avCena" hidden>Disponível</span></button>
+      <button class="card feat" data-go="cenarios"><span class="ic3" data-i3="reviver"><svg viewBox="0 0 64 64"><path d="M32 6l20 12v24L32 58 12 42V18z"/><path d="M32 6v52M12 18l40 24M52 18L12 42"/></svg></span><span class="nm">Cenários da Fé</span></button>
       <button class="card" data-go="perfil"><span class="ic3" data-i3="perfil"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26"/><circle cx="32" cy="25" r="8"/><path d="M16 50c3-9 10-12 16-12s13 3 16 12"/></svg></span><span class="nm">Meu Perfil</span></button>
     </div>
     <button class="wide ck" id="ckBtn" hidden></button>
@@ -724,44 +724,6 @@ raf=requestAnimationFrame(frame);
   <div class="frgrid" id="frGrid"></div>
 </div></div>
 
-<!-- LIÇÕES (hub: 3 níveis) -->
-<section class="pg sky" id="licoes">
-  <button class="bk" data-back aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button>
-  <div class="mh"><div class="mt">Lições</div><div class="ms">Quiz bíblico por voz</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
-  <div class="lvlist loading" id="lvList">
-    <button class="lvc" data-lv="neofito" style="--lc:#4cc27a"><span class="lvn">Neófito</span><span class="lvd">Nível fácil: 30 segundos para a resposta e 3 pontos para cada acerto.</span></button>
-    <button class="lvc" data-lv="discipulo" style="--lc:#5aa8ff"><span class="lvn">Discípulo</span><span class="lvd">Nível intermediário: 15 segundos para a resposta e 6 pontos para cada acerto.</span></button>
-    <button class="lvc" data-lv="apostolo" style="--lc:#f0b43c"><span class="lvn">Apóstolo</span><span class="lvd">Nível difícil: 5 segundos para a resposta e 10 pontos para cada acerto.</span></button>
-  </div>
-  <label class="cl-chk lv-chk"><input type="checkbox" id="lcPhones0"><span>Estou usando fones de ouvido (assim posso interromper falando; sem fones o microfone fica mudo enquanto a IA fala, para evitar eco).</span></label>
-  <div class="cn-note" id="lvNote"></div>
-</section>
-
-<!-- LIÇÕES (palco) -->
-<section class="pg sky" id="licPalco">
-  <div class="lc-top">
-    <button class="bk" id="lcLeave" aria-label="Sair da lição"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-    <div class="cp-title" id="lcTitle"></div>
-    <div class="lc-score" id="lcScore"><b id="lcOk">0</b><span>acertos</span><em id="lcPts">0</em><span>pts</span></div>
-  </div>
-  <div class="lc-dots" id="lcDots"></div>
-  <div class="lc-mid">
-    <div id="lcOrb" data-state="idle"><i></i><i></i><i></i><span class="core"></span></div>
-    <div id="lcState"></div>
-    <div class="lc-count" id="lcCount" hidden><svg viewBox="0 0 100 100"><circle class="bgc" cx="50" cy="50" r="44"/><circle class="fgc" id="lcRing" cx="50" cy="50" r="44"/></svg><span id="lcCountN">0</span></div>
-  </div>
-  <div class="cp-caps"><div id="lcMaster"></div><div id="lcYou"></div></div>
-  <div class="cp-ctl">
-    <button class="cp-ib" id="lcMic" aria-label="Silenciar microfone" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
-    <button class="cp-ib" id="lcPhones" aria-label="Estou com fones" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0116 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg></button>
-  </div>
-  <div class="lc-big" id="lcBig" hidden><span id="lcBigN">10</span><small>A lição começa em instantes</small></div>
-  <div class="lc-fx" id="lcFx"></div>
-</section>
-
-<!-- LIÇÕES (resultado) -->
-<div class="ov" id="licRes"><div class="rs" id="lrIn"></div><div class="lc-fx" id="lrFx"></div></div>
-
 <!-- Fotos do perfil -->
 <div class="ov" id="phm"><div class="phin">
   <div class="pht"><span id="phTitle">Fotos</span><button id="phClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
@@ -789,7 +751,6 @@ raf=requestAnimationFrame(frame);
 
 <footer id="ft">Desenvolvido por Cristiano Mello</footer>
 <script type="module" src="/emaus_cenarios.js"></script>
-<script type="module" src="/emaus_licoes.js"></script>
 <script type="module" src="/emaus_fx.js"></script>
 
 <script>
@@ -1027,13 +988,12 @@ const forbidden=e=>/42501|forbidden/i.test(String(e&&e.message||e));
 function relogin(){LS.del('emaus.sess');try{Object.keys(localStorage).filter(k=>k.indexOf('emaus.c.')===0).forEach(k=>localStorage.removeItem(k))}catch(e){}location.hash='';location.reload()}
 
 /* ---------- rotas ---------- */
-function parse(){const h=location.hash.replace(/^#/,'');if(h==='membros')return{s:'membros'};if(h==='ranking')return{s:'ranking'};if(h==='reunioes')return{s:'reunioes'};if(h==='cenarios')return{s:'cenarios'};if(h==='licoes')return{s:'licoes'};if(h==='cenarios-biblico')return{s:'cena',m:'biblico'};if(h==='cenarios-ateu')return{s:'cena',m:'ateu'};if(h==='perfil')return{s:'perfil',id:null};
+function parse(){const h=location.hash.replace(/^#/,'');if(h==='membros')return{s:'membros'};if(h==='ranking')return{s:'ranking'};if(h==='reunioes')return{s:'reunioes'};if(h==='cenarios')return{s:'cenarios'};if(h==='cenarios-biblico')return{s:'cena',m:'biblico'};if(h==='cenarios-ateu')return{s:'cena',m:'ateu'};if(h==='perfil')return{s:'perfil',id:null};
   const m=h.match(/^perfil-([0-9a-f-]{36})$/i);return m?{s:'perfil',id:m[1].toLowerCase()}:{s:'home'}}
-function show(n){const ID={cena:'cenaLobby'};['membros','perfil','ranking','reunioes','cenarios','cenaLobby','licoes'].forEach(x=>$('#'+x).classList.toggle('open',x===(ID[n]||n)));
+function show(n){const ID={cena:'cenaLobby'};['membros','perfil','ranking','reunioes','cenarios','cenaLobby'].forEach(x=>$('#'+x).classList.toggle('open',x===(ID[n]||n)));
   if(window.EmausPodium){if(n==='ranking')EmausPodium.start();else EmausPodium.stop()}B.classList.toggle('onhome',!n);if(n!=='perfil')stopCover($('#pfCover'));
-  const keep=n==='cenarios'||n==='cena'||n==='licoes';B.classList.toggle('skyon',keep);   /* cenários: o MESMO skybox da tela inicial continua girando */
+  const keep=n==='cenarios'||n==='cena';B.classList.toggle('skyon',keep);   /* cenários: o MESMO skybox da tela inicial continua girando */
   const sky=window.EmausSkybox;if(sky&&sky.pause){if(n&&!keep)sky.pause();else sky.resume()}}
-const licao=(fn,...a)=>{const C=window.EmausLicao;if(C&&C[fn])C[fn](...a);else(window.EmausLicao=C||{q:[]}).q.push([fn,a])};
 const cena=(fn,...a)=>{const C=window.EmausCena;if(C&&C[fn])C[fn](...a);else(window.EmausCena=C||{q:[]}).q.push([fn,a])};
 function route(){
   if(!ready||!logged()){show(null);return}
@@ -1042,7 +1002,6 @@ function route(){
   else if(r.s==='ranking'){show('ranking');openRanking()}
   else if(r.s==='reunioes'){show('reunioes');ckPaint()}
   else if(r.s==='cenarios'){show('cenarios');cena('openHub')}
-  else if(r.s==='licoes'){show('licoes');licao('openHub')}
   else if(r.s==='cena'){show('cena');cena('openLobby',r.m)}
   else if(r.s==='perfil'){show('perfil');openProfile(r.id||me().id)}
   else show(null);
@@ -1067,8 +1026,6 @@ const OVS=[
   {id:'cenaPick',el:$('#cenaPick'),open:clsOpen,close:()=>$('#cpkNo').click()},
   {id:'cenaPalco',el:$('#cenaPalco'),open:clsOpen,close:()=>{},guard:()=>{const C=window.EmausCena;return C&&C.confirmExit?C.confirmExit():Promise.resolve(true)}},
   {id:'cenaRes',el:$('#cenaRes'),open:clsOpen,close:()=>{const b=$('#rsBack');if(b)b.click()}},
-  {id:'licPalco',el:$('#licPalco'),open:clsOpen,close:()=>{},guard:()=>{const C=window.EmausLicao;return C&&C.confirmExit?C.confirmExit():Promise.resolve(true)}},
-  {id:'licRes',el:$('#licRes'),open:clsOpen,close:()=>{const b=$('#lrBack');if(b)b.click()}},
   {id:'shp',el:$('#shp'),open:clsOpen,close:()=>$('#shClose').click()},
   {id:'frm',el:$('#frm'),open:clsOpen,close:()=>$('#frClose').click()},
   {id:'md',el:$('#md'),open:e=>!e.hidden&&$('#mdbt').children.length>0,close:dismissMd}
@@ -1091,18 +1048,8 @@ addEventListener('popstate',async()=>{
     syncOv();return}
   route()});
 document.addEventListener('click',e=>{if(e.target.closest('[data-back]'))back()});
-document.querySelectorAll('.card[data-go]').forEach(c=>c.addEventListener('click',()=>{const g=c.dataset.go;if(g==='membros')go('membros');else if(g==='perfil')go('perfil');else if(g==='ranking')go('ranking');else if(g==='reunioes')go('reunioes');else if(g==='cenarios')go('cenarios');else if(g==='licoes')go('licoes')}));
-/* ---------- etiqueta "Disponível" (Lições e Cenários da Fé): puramente no aparelho ---------- */
-const dayKey=()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date())}catch(e){const d=new Date(Date.now()-3*36e5);return d.toISOString().slice(0,10)}};
-const doneK=k=>'emaus.done.'+((sess()&&sess().id)||'x')+'.'+k;
-function paintAvail(){const d=dayKey();[['cena','#avCena'],['licao','#avLicao']].forEach(([k,sel])=>{const e=$(sel);if(e)e.hidden=!logged()||LS.get(doneK(k))===d})}
-function markDone(k){try{LS.set(doneK(k),dayKey())}catch(e){}paintAvail()}
-function unmarkDone(k){try{LS.del(doneK(k))}catch(e){}paintAvail()}
-setInterval(()=>{if(window.__emausReady)paintAvail()},30000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)paintAvail()});
-/* gravações de sessões por voz que não terminaram de ser enviadas (app fechado no meio, sem rede...) */
-function flushRec(){if(!navigator.onLine||!logged())return;import('/emaus_rec.js').then(m=>m.flushPending()).catch(()=>{})}
-window.Emaus={ready(){ready=true;loadTopCache();normNav();route();ckInit();paintAvail();ensureTop();setTimeout(warmCache,3000);setTimeout(flushRec,7000)},go,back,markDone,unmarkDone,paintAvail,dropCaches(){return dropCaches()}};
+document.querySelectorAll('.card[data-go]').forEach(c=>c.addEventListener('click',()=>{const g=c.dataset.go;if(g==='membros')go('membros');else if(g==='perfil')go('perfil');else if(g==='ranking')go('ranking');else if(g==='reunioes')go('reunioes');else if(g==='cenarios')go('cenarios')}));
+window.Emaus={ready(){ready=true;loadTopCache();normNav();route();ckInit();ensureTop();setTimeout(warmCache,3000)},go,back,dropCaches(){return dropCaches()}};
 /* (o ready() só é chamado no FIM deste script, quando tudo já foi declarado: ver o final) */
 
 /* ---------- membros ---------- */
@@ -1152,6 +1099,7 @@ async function openProfile(id){
   const s=me();$('#perfil').scrollTop=0;ensureTop();
   const hit=pfAll()[id];
   if(!P||P.id!==id){P=null;paint(null);if(hit){P=hit.d;paint(P)}}                                  /* mostra o que está salvo na hora */
+  else{const cv=$('#pfCover');if(cv&&!cv._t)startCover(cv,coverList(P.avatar_url,P.photos))}      /* voltou ao mesmo perfil: ao sair, os slides foram parados; religa */
   const fresh=hit&&Date.now()-hit.t<CH&&!(id===s.id&&pfDirty);
   if(P&&fresh){if(P.is_me&&!window.__cleaned&&navigator.onLine){window.__cleaned=true;callClean()}return}
   if(!navigator.onLine){if(!P){await modal('Sem conexão','Este perfil ainda não foi salvo neste aparelho. Conecte-se uma vez para abri-lo.',[['Voltar',1]],'err');back()}return}
@@ -1267,7 +1215,7 @@ async function warmCache(){
 }
 
 /* ---------- check-in de presença (GPS, com fila offline) ---------- */
-const DEF={lat:-22.779380,lng:-43.427751,radius:100,points:50,dow:2,start:'19:00',end:'22:00'};
+const DEF={lat:-22.779380,lng:-43.427751,lat2:-22.772480,lng2:-43.431710,radius:100,points:50,dow:2,start:'19:00',end:'22:00'};   /* lat2/lng2 = outro local de reunião */
 let MC=(()=>{try{return Object.assign({},DEF,(JSON.parse(LS.get('emaus.meet')||'null')||{}).c)}catch(e){return Object.assign({},DEF)}})();
 async function loadMeet(){
   try{const o=JSON.parse(LS.get('emaus.meet')||'null');if(o&&Date.now()-o.t<86400000)return}catch(e){}
@@ -1333,7 +1281,7 @@ async function ckGo(){
     hideModal();
     const c=pos.coords,ts=Math.abs((pos.timestamp||0)-Date.now())<600000?pos.timestamp:Date.now();
     if(c.accuracy>250)return modal('Sinal de GPS fraco','Não conseguimos precisão suficiente. Vá para um local aberto, aguarde alguns segundos e tente de novo.',[['Ok',1]],'err');
-    if(meters(c.latitude,c.longitude,MC.lat,MC.lng)>MC.radius)return modal('Check-in de presença','Você não está presente no local da reunião.',[['Ok',1]],'err');
+    if(Math.min(meters(c.latitude,c.longitude,MC.lat,MC.lng),meters(c.latitude,c.longitude,MC.lat2,MC.lng2))>MC.radius)return modal('Check-in de presença','Você não está presente no local da reunião.',[['Ok',1]],'err');
     const rec2={k:s.id+'|'+t.day,id:s.id,day:t.day,lat:c.latitude,lng:c.longitude,acc:c.accuracy,ts};
     if(navigator.onLine){
       try{const r=await rpc('emaus_checkin',{p_id:s.id,p_token:s.token,p_lat:rec2.lat,p_lng:rec2.lng,p_acc:rec2.acc,p_ts:rec2.ts});return ckResult(r,t.day)}
@@ -1600,7 +1548,7 @@ $('#pwYes').onclick=async()=>{
 };
 
 /* ---------- ligação final: só agora todas as funções e constantes existem (sem isso, abrir SEM internet quebrava o script) ---------- */
-addEventListener('online',()=>{if(!logged())return;ensureTop();warmCache();flushRec();const c=parse();if(c.s==='membros')openMembers();else if(c.s==='ranking')openRanking();else if(c.s==='perfil')openProfile(c.id||me().id)});
+addEventListener('online',()=>{if(!logged())return;ensureTop();warmCache();const c=parse();if(c.s==='membros')openMembers();else if(c.s==='ranking')openRanking();else if(c.s==='perfil')openProfile(c.id||me().id)});
 if(window.__emausReady)window.Emaus.ready();
 })();
 </script>

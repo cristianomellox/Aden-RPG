@@ -10,7 +10,7 @@ const GENAI_URL = 'https://cdn.jsdelivr.net/npm/@google/genai@2.31.0/+esm';   //
 const SEND_CHUNK = 1280;
 const TOTAL = 10;
 const PRE_SECONDS = 10;                  // contagem grande antes da pergunta 1
-const STALL_RESEND = 8000, STALL_RESEND2 = 18000, STALL_RECONNECT = 30000, STALL_GIVEUP = 55000;   // Narrador mudo depois de um comando
+const STALL_RESEND = 15000, STALL_RESEND2 = 28000, STALL_RECONNECT = 40000, STALL_GIVEUP = 70000;   // Narrador mudo depois de um comando
 const VAD_T = 0.02, VAD_FRAMES = 60;     // detector de "começou a falar" (~160 ms de voz)
 const VAD_CFG = { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 120, silenceDurationMs: 800 } };
 
@@ -320,9 +320,15 @@ async function onLiveMessage(msg) {
   if (msg.goAway) softReconnect(adv, msg.goAway.timeLeft);
   const sc = msg.serverContent;
   if (sc) {
-    if (sc.interrupted) { flushPlayback(adv.A); adv.newTurn = true; adv.turnDone = true; adv.lastTurnAt = Date.now(); }
+    if (sc.interrupted) {
+      // Só corta o que já está tocando quando a pessoa está RESPONDENDO. Nas demais fases o "interrupted" vem de ruído/eco
+      // e cortava a abertura/pergunta no meio (e disparava a contagem). Se a geração ainda não tinha terminado, marca o corte
+      // para o app refazer a fala UMA vez (ver resumeAfterCut).
+      if (adv.phase === 'answering' || adv.phase === 'heard') { flushPlayback(adv.A); adv.newTurn = true; adv.turnDone = true; adv.lastTurnAt = Date.now(); }
+      else if (!adv.turnDone && !adv.cutAt) adv.cutAt = Date.now();
+    }
     for (const p of sc.modelTurn?.parts || []) {
-      if (p.inlineData?.data && String(p.inlineData.mimeType || '').startsWith('audio')) { adv.turnDone = false; adv.spoke = true; adv.stalled = false; adv.lastAudioAt = Date.now(); playPcm24(adv.A, p.inlineData.data); }
+      if (p.inlineData?.data && String(p.inlineData.mimeType || '').startsWith('audio')) { adv.turnDone = false; adv.spoke = true; adv.stalled = false; adv.lastAudioAt = Date.now(); adv.cutAt = 0; playPcm24(adv.A, p.inlineData.data); }
     }
     if (sc.outputTranscription?.text) {
       if (adv.newTurn) { adv.masterBuf = ''; adv.youBuf = ''; g$('#lcYou').textContent = ''; adv.newTurn = false; }
@@ -413,7 +419,7 @@ function enterStage() {
     if (Math.sqrt(s2 / (f.length / 4)) > VAD_T) { if (++adv.vadN >= VAD_FRAMES) onUserSpeech(); } else adv.vadN = Math.max(0, adv.vadN - 2);
     // o áudio só vai à IA quando se espera a RESPOSTA (ou quando ela está muda e precisa ouvir a pessoa): nos demais momentos
     // o fluxo fica parado e os comandos [SISTEMA] chegam com a sessão "quieta", como na abertura.
-    const want = adv.phase === 'answering' || adv.phase === 'heard' || adv.stalled;
+    const want = adv.phase === 'answering' || adv.phase === 'heard';
     if (!want) { if (adv.streaming) { adv.streaming = false; A.acc.length = 0; try { adv.session.sendRealtimeInput({ audioStreamEnd: true }); } catch (_) {} } return; }
     adv.streaming = true;
     const outLen = Math.floor(f.length / ratio);
@@ -496,13 +502,20 @@ function timeUp() {
 function tick() {
   const a = S.adv; if (!a || a.finished) return;
   const now = Date.now();
-  const quiet = a.spoke && !masterSpeaking(a.A) && !a.toolBusy && ((a.turnDone && now - a.lastTurnAt > 700) || now - a.lastAudioAt > 3500);
+  const dt = a.lastTick ? now - a.lastTick : 0; a.lastTick = now;
+  const quietNow = a.spoke && !masterSpeaking(a.A) && !a.toolBusy && ((a.turnDone && now - a.lastTurnAt > 700) || now - a.lastAudioAt > 6000);
+  if (quietNow) { if (!a.qs) a.qs = now; } else a.qs = 0;
+  const quiet = !!a.qs && now - a.qs > 1000 && !a.cutAt;          // o Narrador precisa ficar calado por 1 s seguido
   const silentFor = now - a.noteAt;
+  if (a.cutAt && !masterSpeaking(a.A) && now - a.cutAt > 1200) resumeAfterCut(a);
   if (serverNow() > a.endMs - 40000 && a.phase !== 'ending') { toast('O tempo da sessão acabou.'); finishLesson('time'); return; }
   switch (a.phase) {
     case 'intro': if (quiet) startPre(); else stallCheck(a, silentFor); break;
     case 'asking': if (quiet) startAnswerCountdown(); else stallCheck(a, silentFor); break;
-    case 'answering': updateCount(); if (now >= a.cdEnd) timeUp(); break;
+    case 'answering':
+      // se o Narrador voltar a falar (ou estiver avaliando), o relógio reinicia cheio: a pessoa nunca perde tempo enquanto ele fala
+      if (masterSpeaking(a.A) || a.toolBusy || (a.spoke && !a.turnDone && now - a.lastAudioAt < 1500)) a.cdEnd = now + a.L.seg * 1000;
+      updateCount(); if (now >= a.cdEnd) timeUp(); break;
     case 'heard': case 'timeout': {
       const t0 = a.phase === 'heard' ? a.heardAt : a.timeoutAt;
       if (!a.avaliei && now - t0 > 25000) { a.avaliei = now; sendNote('[SISTEMA] AVALIE: chame report_answer agora, com base no que você ouviu (se não houve resposta, correct=false).', false); }
@@ -513,6 +526,15 @@ function tick() {
     case 'ending': if ((quiet) || now - a.endAt > 70000) finishLesson('done'); break;
     default: break;
   }
+}
+// a fala do Narrador foi cortada antes de terminar: refaz UMA vez (abertura resumida ou a pergunta inteira); depois segue o fluxo
+function resumeAfterCut(a) {
+  a.cutAt = 0; a.cuts = a.cuts || {};
+  const key = a.phase + ':' + a.n;
+  if (a.cuts[key] || !['intro', 'asking'].includes(a.phase)) { a.turnDone = true; a.lastTurnAt = Date.now(); return; }
+  a.cuts[key] = 1; a.masterBuf = ''; g$('#lcMaster').textContent = '';
+  if (a.phase === 'intro') sendNote('[SISTEMA] Sua fala foi cortada. Refaça a abertura de forma RESUMIDA (até 5 frases), terminando com "a lição começa em 10 segundos", e CALE-SE.', true);
+  else sendNote(`[SISTEMA] Sua fala foi cortada. Refaça a pergunta ${a.n} de ${TOTAL} por inteiro, com a referência, e CALE-SE.`, true);
 }
 function stallCheck(a, silentFor) {
   if (!a.lastNote) return;

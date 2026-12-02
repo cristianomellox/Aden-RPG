@@ -510,8 +510,8 @@ function tick() {
   if (a.cutAt && !masterSpeaking(a.A) && now - a.cutAt > 1200) resumeAfterCut(a);
   if (serverNow() > a.endMs - 40000 && a.phase !== 'ending') { toast('O tempo da sessão acabou.'); finishLesson('time'); return; }
   switch (a.phase) {
-    case 'intro': if (quiet) startPre(); else stallCheck(a, silentFor); break;
-    case 'asking': if (quiet) startAnswerCountdown(); else stallCheck(a, silentFor); break;
+    case 'intro': if (quiet) startPre(); else if (!a.spoke) stallCheck(a, silentFor); break;     // "mudo" só se NÃO falou nada desde o comando
+    case 'asking': if (quiet) startAnswerCountdown(); else if (!a.spoke) stallCheck(a, silentFor); break;
     case 'answering':
       // se o Narrador voltar a falar (ou estiver avaliando), o relógio reinicia cheio: a pessoa nunca perde tempo enquanto ele fala
       if (masterSpeaking(a.A) || a.toolBusy || (a.spoke && !a.turnDone && now - a.lastAudioAt < 1500)) a.cdEnd = now + a.L.seg * 1000;

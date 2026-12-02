@@ -111,7 +111,7 @@ body.skyon #vig{display:block!important}
 body.instage .pg:not(#cenaPalco):not(#licPalco){visibility:hidden}
 
 /* ---------- etiqueta "Disponível" (cards Lições e Cenários da Fé) ---------- */
-.avl{position:absolute;top:7px;right:7px;z-index:3;padding:2px 8px;border-radius:999px;font:800 .6rem system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#052b10;background:linear-gradient(180deg,#7bf59a,#2fbf5a);box-shadow:0 0 10px rgba(60,220,110,.6);animation:avp 2.4s ease-in-out infinite;pointer-events:none}
+.avl{position:absolute;top:7px;right:7px;z-index:3;padding:2px 8px;border-radius:999px;font:800 .6rem system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);background:linear-gradient(180deg,#3fd16c,#1e9a47);box-shadow:0 0 10px rgba(60,220,110,.6);animation:avp 2.4s ease-in-out infinite;pointer-events:none}
 @keyframes avp{0%,100%{box-shadow:0 0 6px rgba(60,220,110,.45)}50%{box-shadow:0 0 14px rgba(60,220,110,.9)}}
 
 /* ---------- LIÇÕES: hub com 3 níveis (um card por linha) ---------- */

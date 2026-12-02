@@ -10,6 +10,7 @@ const GENAI_URL = 'https://cdn.jsdelivr.net/npm/@google/genai@2.31.0/+esm';   //
 const SEND_CHUNK = 1280;
 const TOTAL = 10;
 const PRE_SECONDS = 10;                  // contagem grande antes da pergunta 1
+const STALL_RESEND = 8000, STALL_RESEND2 = 18000, STALL_RECONNECT = 30000, STALL_GIVEUP = 55000;   // Narrador mudo depois de um comando
 const VAD_T = 0.02, VAD_FRAMES = 60;     // detector de "começou a falar" (~160 ms de voz)
 const VAD_CFG = { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 120, silenceDurationMs: 800 } };
 
@@ -182,6 +183,7 @@ function newAdv(ctx, A, sdk, lv) {
     session: null, handle: null, reconnects: 0, gotMsg: false, liveMs: 0, connected: false, finished: false, closing: false,
     phase: 'intro', n: 0, correct: 0, answers: [], reportedN: 0,
     spoke: false, turnDone: true, lastTurnAt: 0, lastAudioAt: 0, toolBusy: false, noteAt: Date.now(), resent: false,
+    stage: 0, stalled: false, msgCount: 0, streaming: false,
     cdEnd: 0, heardAt: 0, timeoutAt: 0, avaliei: 0, reportAt: 0, endAt: 0, preT: 0, vadN: 0,
     hiddenAt: 0, masterBuf: '', youBuf: '', newTurn: true, hist: [], pendingAudio: [], timer: null, raf: null, wake: null, rec: null,
   };
@@ -249,7 +251,7 @@ async function connectLive(isRetry) {
       onopen: () => {},
       onmessage: (m) => {
         if (!adv.gotMsg) { adv.gotMsg = true; adv.liveMs = Date.now(); callFn({ action: 'live', slot_id: adv.slotId }).catch(() => {}); }
-        adv.reconnects = 0;
+        adv.reconnects = 0; adv.msgCount = (adv.msgCount || 0) + 1;
         onLiveMessage(m).catch((e) => console.error('[licoes] msg:', e));
       },
       onerror: (e) => { adv.lastErr = `${e?.type || 'error'}: ${String(e?.message || e?.error?.message || 'erro de conexão')}`; },
@@ -261,6 +263,7 @@ async function connectLive(isRetry) {
     const buf = adv.pendingAudio.splice(0);
     if (buf.some((c) => c.loud)) buf.forEach((c) => { try { adv.session.sendRealtimeInput({ audio: { data: c.b64, mimeType: 'audio/pcm;rate=16000' } }); } catch (_) {} });
     sendNote(recapText(adv), false);
+    if (['intro', 'asking', 'feedback', 'ending'].includes(adv.phase)) { adv.spoke = false; adv.turnDone = false; adv.noteAt = Date.now() - 25000; adv.stage = 3; adv.stalled = true; }   // dá mais 30 s à sessão renovada
   } else {
     sendNote(`[SISTEMA] INICIAR. Participante: ${adv.name}${adv.treat ? ' (' + adv.treat + ')' : ''}. Nível escolhido: ${adv.L.nome}, com ${adv.L.seg} segundos para começar a responder e ${adv.L.pts} pontos por resposta certa. Faça a ABERTURA.`, true);
   }
@@ -285,7 +288,7 @@ function sendText(text) {
 // envia uma mensagem do app ao Narrador; "expectSpeech" marca que agora esperamos ouvir a fala dele
 function sendNote(text, expectSpeech) {
   const a = S.adv; if (!a) return;
-  if (expectSpeech) { a.spoke = false; a.turnDone = false; a.noteAt = Date.now(); a.resent = false; a.lastNote = text; }
+  if (expectSpeech) { a.spoke = false; a.turnDone = false; a.noteAt = Date.now(); a.resent = false; a.stage = 0; a.stalled = false; a.lastNote = text; }
   sendText(text);
 }
 function chunkLoud(b64) { try { const bin = atob(b64); let sum = 0, n = 0; for (let i = 0; i + 1 < bin.length; i += 8) { let v = bin.charCodeAt(i) | (bin.charCodeAt(i + 1) << 8); if (v > 32767) v -= 65536; sum += v * v; n++; } return n > 0 && Math.sqrt(sum / n) > 700; } catch (_) { return false; } }
@@ -319,7 +322,7 @@ async function onLiveMessage(msg) {
   if (sc) {
     if (sc.interrupted) { flushPlayback(adv.A); adv.newTurn = true; adv.turnDone = true; adv.lastTurnAt = Date.now(); }
     for (const p of sc.modelTurn?.parts || []) {
-      if (p.inlineData?.data && String(p.inlineData.mimeType || '').startsWith('audio')) { adv.turnDone = false; adv.spoke = true; adv.lastAudioAt = Date.now(); playPcm24(adv.A, p.inlineData.data); }
+      if (p.inlineData?.data && String(p.inlineData.mimeType || '').startsWith('audio')) { adv.turnDone = false; adv.spoke = true; adv.stalled = false; adv.lastAudioAt = Date.now(); playPcm24(adv.A, p.inlineData.data); }
     }
     if (sc.outputTranscription?.text) {
       if (adv.newTurn) { adv.masterBuf = ''; adv.youBuf = ''; g$('#lcYou').textContent = ''; adv.newTurn = false; }
@@ -358,7 +361,8 @@ async function onToolCall(calls) {
     try {
       if (c.name === 'report_answer') {
         const ok = !!(c.args && (c.args.correct === true || String(c.args.correct) === 'true'));
-        if (!['answering', 'heard', 'timeout', 'asking'].includes(a.phase) || a.reportedN === a.n || !a.n) out = { ok: true, aviso: 'Resposta já registrada. Dê só o feedback, se ainda não deu, e CALE-SE.' };
+        if (a.phase === 'asking' && a.reportedN !== a.n) out = { ok: true, aviso: 'Ainda não é hora de avaliar: termine a pergunta e aguarde a resposta falada da pessoa.' };
+        else if (!['answering', 'heard', 'timeout'].includes(a.phase) || a.reportedN === a.n || !a.n) out = { ok: true, aviso: 'Resposta já registrada. Dê só o feedback, se ainda não deu, e CALE-SE.' };
         else { registerAnswer(ok); out = { ok: true, instrucao: ok ? 'Registrado: CERTA. Diga com alegria que a pessoa acertou (até 2 frases) e CALE-SE. Não faça a próxima pergunta.' : 'Registrado: ERRADA. Diga com gentileza "Não foi dessa vez" e revele a resposta certa com a referência (até 3 frases) e CALE-SE. Não faça a próxima pergunta.' }; }
       } else out = { ok: false, erro: 'Ferramenta desconhecida.' };
     } catch (e) { out = { ok: false, erro: String(e.message || e) }; }
@@ -407,6 +411,11 @@ function enterStage() {
     if (!open) { adv.vadN = 0; return; }
     let s2 = 0; for (let i = 0; i < f.length; i += 4) s2 += f[i] * f[i];            // detector de "começou a falar"
     if (Math.sqrt(s2 / (f.length / 4)) > VAD_T) { if (++adv.vadN >= VAD_FRAMES) onUserSpeech(); } else adv.vadN = Math.max(0, adv.vadN - 2);
+    // o áudio só vai à IA quando se espera a RESPOSTA (ou quando ela está muda e precisa ouvir a pessoa): nos demais momentos
+    // o fluxo fica parado e os comandos [SISTEMA] chegam com a sessão "quieta", como na abertura.
+    const want = adv.phase === 'answering' || adv.phase === 'heard' || adv.stalled;
+    if (!want) { if (adv.streaming) { adv.streaming = false; A.acc.length = 0; try { adv.session.sendRealtimeInput({ audioStreamEnd: true }); } catch (_) {} } return; }
+    adv.streaming = true;
     const outLen = Math.floor(f.length / ratio);
     for (let i = 0; i < outLen; i++) { const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio)); let sum = 0; for (let j = a; j < b && j < f.length; j++) sum += f[j]; A.acc.push(sum / (b - a)); }
     while (A.acc.length >= SEND_CHUNK) sendAudio(b64FromFloats(A.acc.splice(0, SEND_CHUNK)));
@@ -506,8 +515,17 @@ function tick() {
   }
 }
 function stallCheck(a, silentFor) {
-  if (silentFor > 20000 && !a.resent && a.lastNote) { a.resent = true; sendText(a.lastNote); }
-  else if (silentFor > 50000) { toast('O Narrador não respondeu. A lição foi encerrada.'); finishLesson('stalled'); }
+  if (!a.lastNote) return;
+  if (a.stage < 1 && silentFor > STALL_RESEND) {                     // 1) repete o comando (e passa a ouvir a pessoa)
+    a.stage = 1; a.stalled = true; setOrb('thinking', 'Chamando o Narrador…');
+    sendText(a.lastNote + ' (Repetindo o comando: responda AGORA, em voz.)');
+  } else if (a.stage < 2 && silentFor > STALL_RESEND2) {             // 2) repete de novo, com mais ênfase
+    a.stage = 2; a.stalled = true;
+    sendText('[SISTEMA] ATENÇÃO: o aplicativo está esperando você falar. ' + a.lastNote.replace('[SISTEMA] ', '') + ' Responda agora, em voz.');
+  } else if (a.stage < 3 && silentFor > STALL_RECONNECT) {           // 3) renova a sessão com o Narrador (o recap diz de onde continuar)
+    a.stage = 3; a.stalled = true;
+    try { a.session.close(); } catch (_) {}
+  } else if (silentFor > STALL_GIVEUP) { toast('O Narrador não respondeu.'); finishLesson('stalled'); }
 }
 function nextStep() {
   const a = S.adv; if (!a) return;
@@ -566,8 +584,24 @@ function teardown() {
   try { adv.wake?.release(); } catch (_) {}
   window.removeEventListener('beforeunload', guardUnload); document.removeEventListener('visibilitychange', onVis);
 }
+const diag = (a) => `fase ${a.phase} · pergunta ${a.n || 0} · mensagens ${a.msgCount || 0}${a.lastClose ? ' · ' + a.lastClose : ''}${a.lastErr ? ' · ' + a.lastErr : ''}`.slice(0, 220);
+async function cancelLesson(a, reason) {
+  a.finished = true;
+  const info = diag(a), slot = a.slotId;
+  if (a.rec) { try { await stopRecorder(a.rec); } catch (_) {} }
+  teardown(); S.adv = null; closeStage();
+  callOut(() => discardRecording(slot));
+  const r = await callOut(() => callFn({ action: 'cancel_licao', slot_id: slot }));
+  window.__cenaStatus = null;
+  if (r && r.cancelled) {
+    try { window.Emaus?.unmarkDone?.('licao'); } catch (_) {}
+    modal('O Narrador não respondeu', 'Houve uma falha com o Narrador (IA) antes de a primeira pergunta ser respondida. Sua lição de hoje NÃO foi gasta: tente novamente em instantes.\n\n(' + info + ')', [['Ok', 1]], 'err');
+    await renderHub(true);
+  } else await submitFinish({ slot_id: slot, lv: a.lv, correct: 0, client_seconds: a.liveMs ? Math.round((Date.now() - a.liveMs) / 1000) : null, reason, name: a.name, treat: a.treat });
+}
 async function finishLesson(reason) {
   const a = S.adv; if (!a || a.finished) return;
+  if ((reason === 'stalled' || reason === 'connection') && a.answers.filter((x) => x !== undefined).length === 0) { await cancelLesson(a, reason); return; }
   a.finished = true;
   if (reason === 'done') { a.A.endMute = true; }
   let recRes = null;

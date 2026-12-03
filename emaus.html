@@ -636,6 +636,7 @@ raf=requestAnimationFrame(frame);
 <link rel="stylesheet" href="/emaus_cenarios.css">
 <link rel="stylesheet" href="/emaus_fx.css">
 <link rel="stylesheet" href="/emaus_reunioes.css">
+<link rel="stylesheet" href="/emaus_pontos.css">
 <script>window.EmausFX=window.EmausFX||{q:[],setTop(t){this.q.push(['setTop',[t]])},scan(){}}</script>
 </head>
 <body class="onhome needinstall needlogin">
@@ -833,6 +834,12 @@ raf=requestAnimationFrame(frame);
   <div class="pht"><span>Molduras</span><button id="frClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
   <p class="frs" id="frNote"></p>
   <div class="frgrid" id="frGrid"></div>
+</div></div>
+
+<!-- Meus pontos (extrato + crônica) -->
+<div class="ov" id="pts"><div class="frw">
+  <div class="pht"><span>Meus pontos</span><button id="ptsClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+  <div id="ptsBody"></div>
 </div></div>
 
 <!-- LIÇÕES (hub: 3 níveis) -->
@@ -1273,6 +1280,7 @@ const OVS=[
   {id:'ntfSend',el:$('#ntfSend'),open:clsOpen,close:()=>$('#nsX').click()},
   {id:'shp',el:$('#shp'),open:clsOpen,close:()=>$('#shClose').click()},
   {id:'frm',el:$('#frm'),open:clsOpen,close:()=>$('#frClose').click()},
+  {id:'pts',el:$('#pts'),open:clsOpen,close:()=>$('#ptsClose').click()},
   {id:'md',el:$('#md'),open:e=>!e.hidden&&$('#mdbt').children.length>0,close:dismissMd}
 ];
 const ovStack=[];let quiet=0;
@@ -1384,7 +1392,52 @@ $('#pfAvWrap').addEventListener('click',()=>{
   if(!P)return;
   if(P.is_me){pick('avatar')}else if(P.avatar_url)openViewer([P.avatar_url],0);
 });
-$('#pcPts').addEventListener('click',()=>{if(!P)return;const n=Number(P.month_points)||0;
+/* ---------- MEUS PONTOS: extrato por origem + crônica do último Cenário da Fé (só no próprio perfil) ---------- */
+let PTS=null;
+const PT_SRC=[
+  {k:'checkin',n:'Check-in de presença',c:'#5fd39a',d:'Reuniões de terça',i:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0112 2.5a7 7 0 017 7C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.6"/>'},
+  {k:'licao',n:'Lições',c:'#5aa8ff',d:'Quiz bíblico por voz',i:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 21V5M9 8h6"/>'},
+  {k:'cenario',n:'Cenários da Fé',c:'#f0b43c',d:'Reviver e Debate',i:'<path d="M3 9l9-6 9 6v2H3zM5 11v8M10 11v8M14 11v8M19 11v8M3 21h18"/>'}];
+const PT_OUT={vitoria:'Vitória',vitoria_parcial:'Vitória parcial',fuga:'Sessão interrompida',derrota:'Derrota'};
+const PT_CRIT=[['courage','Coragem'],['creativity','Criatividade'],['resolution','Resolução'],['roleplay','Interpretação']];
+const ptDate=t=>{try{return new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'long',year:'numeric',timeZone:'America/Sao_Paulo'})}catch(e){return''}};
+function renderPts(){
+  const d=PTS||{},src=d.src||{},mp=Number(d.month_points)||0;
+  let tracked=0,trackedM=0;PT_SRC.forEach(x=>{const r=src[x.k]||{};tracked+=+r.total||0;trackedM+=+r.month||0});
+  const other=Math.max(0,mp-trackedM),max=Math.max(1,...PT_SRC.map(x=>+(src[x.k]||{}).total||0));
+  let h='<div class="ptsh"><small>Neste mês</small><span class="big">'+mp+'</span><div class="sub">'+(mp===1?'ponto':'pontos')+' no ranking · '+esc(P&&P.name||'')+'</div></div>';
+  h+='<div class="ptsec">De onde vieram</div><div class="ptsm">Total acumulado desde que o extrato foi ativado, com o que valeu neste mês ao lado.</div><div class="ptlist">';
+  PT_SRC.forEach((x,i)=>{const r=src[x.k]||{},t=+r.total||0,m=+r.month||0,n=+r.cnt||0;
+    h+='<div class="ptr" style="--i:'+i+';--c:'+x.c+'"><div class="pti"><svg viewBox="0 0 24 24">'+x.i+'</svg></div><div><div class="ptn">'+x.n+'</div><div class="ptd">'+(n?n+(n===1?' vez':' vezes')+' · ':'')+x.d+'</div><div class="ptbar"><i data-w="'+Math.round(t/max*100)+'"></i></div></div><div class="ptv">'+t+'<small>'+m+' no mês</small></div></div>'});
+  h+='<div class="ptr tot" style="--i:3"><div><div class="ptn">Total registrado</div><div class="ptd">Check-in + Lições + Cenários</div></div><div class="ptv">'+tracked+'<small>'+trackedM+' no mês</small></div></div></div>';
+  if(other>0)h+='<div class="ptsm" style="margin-top:10px">Mais '+other+' ponto'+(other===1?'':'s')+' deste mês vêm de dias anteriores à ativação do extrato ou de ajustes da equipe. Compras na Loja descontam do saldo do mês.</div>';
+  const c=d.cena;
+  h+='<div class="ptsec">Último Cenário da Fé</div>';
+  if(c&&c.chronicle){
+    const at=c.mode==='ateu',det=c.detail||{};
+    h+='<div class="ptcr"><span class="tag'+(at?' ateu':'')+'">'+(at?'Debate':'Reviver')+'</span><h4>'+esc(c.title||(at?'Debate com o ateu':'Episódio bíblico'))+'</h4><div class="met">'+esc(ptDate(c.at))+' · '+esc(PT_OUT[c.outcome]||'')+' · <b>+'+(+c.points||0)+' pts</b>'+(c.score!=null?' · nota '+c.score+'/100':'')+'</div>';
+    if(PT_CRIT.some(x=>det[x[0]]!=null))h+='<div class="crit">'+PT_CRIT.map(x=>'<span>'+x[1]+'<b>'+(det[x[0]]!=null?det[x[0]]:0)+'/25</b></span>').join('')+'</div>';
+    h+='<p>'+esc(c.chronicle)+'</p></div>';
+  }else h+='<div class="ptnone">Você ainda não concluiu um Cenário da Fé com crônica.<br>Viva um episódio ou enfrente um debate para ver sua história aqui.</div>';
+  h+='<div class="ptgo"><button class="btn sec" id="ptGoC">Cenários da Fé</button><button class="btn sec" id="ptGoL">Lições</button></div>';
+  $('#ptsBody').innerHTML=h;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('#ptsBody .ptbar i').forEach(e=>e.style.width=e.dataset.w+'%')));
+}
+async function openPts(){
+  if(!P||!P.is_me)return;
+  if(!PTS){const c=cget('pts');if(c&&c.d)PTS=c.d}
+  if(!PTS)PTS={month_points:Number(P.month_points)||0,src:{},cena:null};
+  renderPts();$('#pts').classList.add('open');$('#pts').scrollTop=0;
+  if(!navigator.onLine)return;
+  try{const s=me();const r=await rpc('emaus_points_info',{p_id:s.id,p_token:s.token});
+    if(r&&r.ok){PTS=r;cput('pts',r);if($('#pts').classList.contains('open'))renderPts()}}
+  catch(e){if(forbidden(e))return relogin()}
+}
+$('#ptsClose').addEventListener('click',()=>$('#pts').classList.remove('open'));
+$('#ptsBody').addEventListener('click',e=>{const g=e.target.closest('#ptGoC,#ptGoL');if(!g)return;$('#pts').classList.remove('open');setTimeout(()=>go(g.id==='ptGoC'?'cenarios':'licoes'),60)});
+$('#pcPts').addEventListener('click',()=>{if(!P)return;
+  if(P.is_me)return openPts();
+  const n=Number(P.month_points)||0;
   modal('Pontos do mês',P.name+' adquiriu '+n+' '+(n===1?'ponto':'pontos')+' neste mês!',[['Fechar',1]])});
 
 
@@ -1425,7 +1478,7 @@ const pfAll=()=>{const c=cget('pf');return c&&c.d&&typeof c.d==='object'?c.d:{}}
 function pfPut(id,r){const a=pfAll();a[id]={t:Date.now(),d:r};const ks=Object.keys(a);if(ks.length>40)ks.sort((x,y)=>a[x].t-a[y].t).slice(0,ks.length-40).forEach(k=>delete a[k]);cput('pf',a)}
 let pfDirty=false;
 let topT=0;
-const dropCaches=()=>{rkT=0;memT=0;topT=0;pfDirty=true};   /* pontos mudaram: marca como "velho" (atualiza na próxima abertura COM internet) sem apagar o que está salvo */
+const dropCaches=()=>{rkT=0;memT=0;topT=0;pfDirty=true;PTS=null;try{LS.del('emaus.c.pts')}catch(e){}};   /* pontos mudaram: marca como "velho" (atualiza na próxima abertura COM internet) sem apagar o que está salvo */
 async function fetchMem(){const s=me();const r=await rpc('emaus_members_list',{p_id:s.id,p_token:s.token});MEM=Array.isArray(r)?r:[];memT=Date.now();cput('mem2',MEM)}
 async function fetchRk(){const s=me();const r=await rpc('emaus_ranking',{p_id:s.id,p_token:s.token});RK=r;rkT=Date.now();cput('rk',r);ensureTop(true)}
 /* ---------- TOP 3: efeito do nome e moldura do avatar (1º ouro · 2º prata · 3º bronze). 1 chamada minúscula, guardada 1 h no aparelho ---------- */

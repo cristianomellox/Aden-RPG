@@ -111,12 +111,13 @@
 .vp:-webkit-full-screen{border-radius:0;border:0;aspect-ratio:auto;width:100vw;height:100vh;margin:0}
 .vp iframe,.vp #vpYT{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
 .vpclick{position:absolute;inset:0;z-index:2;cursor:pointer}
-.vpbig{position:absolute;left:50%;top:50%;z-index:3;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;display:grid;place-items:center;padding:0;pointer-events:none;
+.vpbig{position:absolute;left:50%;top:50%;z-index:3;width:76px;height:76px;margin:-38px 0 0 -38px;border:0;border-radius:50%;display:grid;place-items:center;padding:0;pointer-events:auto;
   background:linear-gradient(180deg,rgba(236,202,120,.95),rgba(200,159,72,.95));color:#1a1405;box-shadow:0 0 34px rgba(240,213,138,.6),0 8px 24px rgba(0,0,0,.6);transition:opacity .25s,transform .25s}
 .vpbig svg{width:34px;height:34px;fill:currentColor;stroke:none;margin-left:4px}
-.vp.playing .vpbig{opacity:0;transform:scale(.7)}
+.vp.hide.playing .vpbig{opacity:0;transform:scale(.7);pointer-events:none}
+.vpbig .i-pause{display:none;margin-left:0}.vp.playing .vpbig .i-pause{display:block}.vp.playing .vpbig .i-play{display:none}
 .vpspin{position:absolute;left:50%;top:50%;z-index:3;width:46px;height:46px;margin:-23px 0 0 -23px;border:4px solid rgba(240,213,138,.25);border-top-color:var(--gold2);border-radius:50%;animation:sp .9s linear infinite;pointer-events:none;opacity:0;transition:opacity .2s}
-.vp.buf .vpspin{opacity:1}.vp.buf .vpbig{opacity:0}
+.vp.buf .vpspin{opacity:1}.vp.buf .vpbig{opacity:0;pointer-events:none}
 .vpbar{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:34px 12px 10px;background:linear-gradient(to top,rgba(0,0,0,.92),rgba(0,0,0,.55) 55%,transparent);transition:opacity .3s}
 .vp.hide.playing .vpbar{opacity:0;pointer-events:none}
 .vp.hide.playing .vpclick{cursor:none}
@@ -125,11 +126,6 @@
 .vpprog .vptrack{right:0;background:rgba(255,255,255,.2)}
 .vpprog .vpbuf{background:rgba(255,255,255,.3);width:0}
 .vpprog .vpfill{background:linear-gradient(90deg,#c89f48,#f0d58a);width:0;box-shadow:0 0 10px rgba(240,213,138,.6)}
-.vpprog input[type=range]{position:absolute;left:-6px;right:-6px;width:calc(100% + 12px);height:22px;margin:0;padding:0;background:none!important;border:0!important;box-shadow:none!important;-webkit-appearance:none;appearance:none;cursor:pointer;z-index:2}
-.vpprog input[type=range]::-webkit-slider-runnable-track{height:22px;background:transparent}
-.vpprog input[type=range]::-moz-range-track{height:22px;background:transparent}
-.vpprog input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:3px;border-radius:50%;background:#f0d58a;border:2px solid #1a1405;box-shadow:0 0 10px rgba(240,213,138,.8)}
-.vpprog input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#f0d58a;border:2px solid #1a1405}
 .vpctl{display:flex;align-items:center;gap:4px;margin-top:2px}
 .vpctl button{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;padding:0;background:none;border:0;color:#f6f0df}
 .vpctl button svg{width:22px;height:22px;stroke-width:2.1}
@@ -149,3 +145,18 @@
 .vpps .i-pause{display:none}.vp.playing .vpps .i-pause{display:block}.vp.playing .vpps .i-play{display:none}
 .vpmu .i-off{display:none}.vpmu.off .i-off{display:block}.vpmu.off .i-on{display:none}
 .vpfs[hidden]{display:none!important}
+
+/* barra de progresso própria (arrastar funciona com a tela girada) */
+.vpprog{touch-action:none;cursor:pointer}
+.vpthumb{position:absolute;left:0;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:#f0d58a;border:2px solid #1a1405;box-shadow:0 0 10px rgba(240,213,138,.8);pointer-events:none}
+
+/* TELA CHEIA: mesma lógica do Estúdio das cifras — em retrato o player ocupa a tela e gira 90° por CSS (vale mesmo com o app travado em retrato);
+   com o aparelho realmente em paisagem não há giro. A largura/altura/transform vêm do JS (vpFrame). */
+.vp.full{position:fixed;left:0;top:0;z-index:20;margin:0;border:0;border-radius:0;aspect-ratio:auto;transform-origin:0 0;box-shadow:none;background:#000}
+.vptop{display:none;position:absolute;left:0;right:0;top:0;z-index:4;align-items:center;gap:10px;padding:10px 14px 30px;background:linear-gradient(to bottom,rgba(0,0,0,.85),transparent);transition:opacity .3s}
+.vp.full .vptop{display:flex}
+.vp.hide.playing .vptop{opacity:0;pointer-events:none}
+.vptop button{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;padding:0;background:rgba(6,6,11,.6);border:1px solid var(--ln);color:var(--gold2)}
+.vptop button svg{width:20px;height:20px;stroke-width:2.3}
+.vptop span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--serif);font-weight:700;color:#fff;text-shadow:0 1px 6px #000}
+.vprot[hidden]{display:none!important}

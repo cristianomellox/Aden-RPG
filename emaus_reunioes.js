@@ -76,12 +76,15 @@ function merge(day, r) {           // resposta do servidor → aparelho
     lsSave(day, d, true);
     return { d, fin: true };
   }
-  const d = { theme: r.theme || null, theme_name: r.theme_name || null, video: r.video || null, pedidos: r.pedidos || [] };
+  const keep = r.theme_same && had && had.d.theme;          // tema não mudou: usa a cópia do aparelho (não baixa de novo)
+  const d = { theme: keep ? had.d.theme : (r.theme || null), theme_name: r.theme_name || null, ver: r.ver || null, video: r.video || null, pedidos: r.pedidos || [] };
   lsSave(day, d, false);
   return { d, fin: false };
 }
 async function fetchDay(day) {
-  const r = await rpc('emaus_reuniao_get', callArgs({ p_day: day }));
+  const had = lsGet(day), args = { p_day: day };
+  if (had && !had.fin && had.d.theme && had.d.ver) args.p_ver = had.d.ver;      // só baixa o tema se ele mudou
+  const r = await rpc('emaus_reuniao_get', callArgs(args));
   return merge(day, r || {});
 }
 const onForbidden = (e) => { if (H().forbidden && H().forbidden(e)) { H().relogin(); return true; } return false; };
@@ -386,7 +389,7 @@ q('#rnPdf').addEventListener('change', async (e) => {
     const r = await rpc('emaus_reuniao_set_theme', callArgs({ p_day: day, p_name: name, p_theme: blocks }));
     hideMd();
     if (r && r.status === 'finished') return modal('Reunião finalizada', 'Esta reunião já foi finalizada: não dá mais para enviar o tema.', [['Ok', 1]], 'err');
-    if (R.day === day) { R.d.theme = blocks; R.d.theme_name = name; lsSave(day, R.d, false); paintMeet(); }
+    if (R.day === day) { R.d.theme = blocks; R.d.theme_name = name; R.d.ver = (r && r.ver) || null; lsSave(day, R.d, false); paintMeet(); }
     await modal('Tema enviado!', 'O texto foi extraído e já está disponível para todos.', [['Ver agora', 1]], 'ok');
     if (R.day === day) viewTheme();
   } catch (err) {
@@ -505,7 +508,20 @@ q('#lnkYes').addEventListener('click', async () => {
 });
 
 /* ---- player próprio (YouTube IFrame API com controles do Emaús) ---- */
-let ytLoading = null, yt = null, ytTimer = 0, hideT = 0, drag = false, ytCur = '';
+let ytLoading = null, yt = null, ytTimer = 0, hideT = 0, drag = false, ytCur = '', seekT = 0;
+/* tela cheia no estilo do Estúdio (cifras): em retrato gira 90° por CSS; em paisagem real não gira */
+const VF = { full: true, k: 'N', rot: (() => { try { return localStorage.getItem('emaus.vp.rot') === 'R' ? 'R' : 'L'; } catch (_) { return 'L'; } })() };
+function vpFrame() {
+  const v = q('#vp'); if (!v) return;
+  if (!VF.full || !q('#rnVid').classList.contains('open')) { v.classList.remove('full'); v.style.cssText = ''; VF.k = 'N'; q('#vpRot').hidden = true; return; }
+  const w = innerWidth, h = innerHeight; v.classList.add('full');
+  if (matchMedia('(orientation:landscape)').matches) { VF.k = 'N'; v.style.cssText = 'width:' + w + 'px;height:' + h + 'px;transform:none'; }
+  else if (VF.rot === 'L') { VF.k = 'L'; v.style.cssText = 'width:' + h + 'px;height:' + w + 'px;transform:translateX(' + w + 'px) rotate(90deg)'; }
+  else { VF.k = 'R'; v.style.cssText = 'width:' + h + 'px;height:' + w + 'px;transform:translateY(' + h + 'px) rotate(-90deg)'; }
+  q('#vpRot').hidden = VF.k === 'N';
+}
+addEventListener('resize', vpFrame);
+addEventListener('orientationchange', () => setTimeout(vpFrame, 120));
 function loadYT() {
   if (window.YT && window.YT.Player) return Promise.resolve();
   if (ytLoading) return ytLoading;
@@ -532,11 +548,10 @@ function showBar() {
 }
 function tick() {
   if (!yt || !yt.getCurrentTime) return;
-  const cur = yt.getCurrentTime() || 0, dur = yt.getDuration() || 0, r = q('#vpSeek');
-  if (!drag) { r.max = dur || 0; r.value = cur; }
-  q('#vpFill').style.width = (dur ? Math.min(100, (drag ? +r.value : cur) / dur * 100) : 0) + '%';
+  const cur = yt.getCurrentTime() || 0, dur = yt.getDuration() || 0, shown = drag ? seekT : cur, pct = dur ? Math.min(100, shown / dur * 100) : 0;
+  q('#vpFill').style.width = pct + '%'; q('#vpThumb').style.left = pct + '%';
   q('#vpBuf').style.width = Math.min(100, (yt.getVideoLoadedFraction ? yt.getVideoLoadedFraction() : 0) * 100) + '%';
-  q('#vpTime').textContent = fmtT(drag ? +r.value : cur) + ' / ' + fmtT(dur);
+  q('#vpTime').textContent = fmtT(shown) + ' / ' + fmtT(dur);
   q('#vpMute').classList.toggle('off', !!yt.isMuted());
   q('#vpMute').setAttribute('aria-label', yt.isMuted() ? 'Ativar som' : 'Silenciar');
 }
@@ -577,9 +592,8 @@ async function openVideo() {
   q('#vpSub').textContent = wd(R.day) + ' · ' + fmtBR(R.day);
   v.className = 'vp'; q('#vpStage').innerHTML = '<div id="vpYT"></div>';
   q('#vperr').classList.remove('on'); q('#vpsw').classList.remove('on');
-  q('#vpSeek').value = 0; q('#vpFill').style.width = '0'; q('#vpBuf').style.width = '0'; q('#vpTime').textContent = '0:00 / 0:00'; q('#vpSpd').textContent = '1x';
-  q('#vpFs').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-  ov.classList.add('open'); showBar();
+  VF.full = true; q('#vpTopT').textContent = 'Resumo da reunião · ' + fmtBR(R.day); q('#vpThumb').style.left = '0'; q('#vpFill').style.width = '0'; q('#vpBuf').style.width = '0'; q('#vpTime').textContent = '0:00 / 0:00'; q('#vpSpd').textContent = '1x';
+  ov.classList.add('open'); vpFrame(); showBar();
   try { await loadYT(); } catch (_) { return vpError('Não foi possível carregar o player do YouTube. Verifique sua conexão.', id); }
   if (!ov.classList.contains('open')) return;
   buildPlayer(id);
@@ -588,19 +602,35 @@ function stopVideo(keepOpen) {
   clearInterval(ytTimer); clearTimeout(hideT);
   try { if (yt && yt.destroy) yt.destroy(); } catch (_) {}
   yt = null;
-  try { const fe = document.fullscreenElement || document.webkitFullscreenElement; if (fe) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (_) {}
-  if (!keepOpen) { q('#rnVid').classList.remove('open'); q('#vpStage').innerHTML = ''; }
+  if (!keepOpen) { q('#rnVid').classList.remove('open'); q('#vpStage').innerHTML = ''; vpFrame(); }
 }
 q('#vpClose').onclick = () => stopVideo(false);
 
 const toggle = () => { if (!yt || !yt.getPlayerState) return; const s = yt.getPlayerState(); if (s === 1 || s === 3) yt.pauseVideo(); else { if (s === 0) yt.seekTo(0, true); yt.playVideo(); } showBar(); };
-q('#vpClick').addEventListener('click', toggle);
+q('#vpCenter').addEventListener('click', toggle);          // pausar/retomar: SÓ o botão central e o play da barra
 q('#vpPlay').addEventListener('click', toggle);
-q('#vp').addEventListener('pointermove', showBar);
+let lastPT = 'touch';
+q('#vpClick').addEventListener('pointerdown', (e) => { lastPT = e.pointerType; });
+q('#vpClick').addEventListener('click', () => {              // qualquer outro toque só mostra os botões (como no YouTube)
+  const v = vp();
+  if (lastPT !== 'mouse' && !v.classList.contains('hide') && v.classList.contains('playing')) { v.classList.add('hide'); clearTimeout(hideT); }
+  else showBar();
+});
+q('#vp').addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') showBar(); });
+q('#vpX').addEventListener('click', () => q('#vpClose').click());
+q('#vpRot').addEventListener('click', () => { VF.rot = VF.rot === 'L' ? 'R' : 'L'; try { localStorage.setItem('emaus.vp.rot', VF.rot); } catch (_) {} vpFrame(); showBar(); });
 q('#vpBack').addEventListener('click', () => { if (yt) { yt.seekTo(Math.max(0, yt.getCurrentTime() - 10), true); showBar(); } });
 q('#vpFwd').addEventListener('click', () => { if (yt) { yt.seekTo(yt.getCurrentTime() + 10, true); showBar(); } });
-q('#vpSeek').addEventListener('input', () => { drag = true; tick(); showBar(); });
-q('#vpSeek').addEventListener('change', () => { if (yt) yt.seekTo(+q('#vpSeek').value, true); drag = false; tick(); });
+const prog = q('#vpProg');
+function seekFrac(e) {       // posição do dedo ao longo da barra, considerando a tela girada
+  const r = prog.getBoundingClientRect();
+  const f = VF.full && VF.k === 'L' ? (e.clientY - r.top) / r.height : VF.full && VF.k === 'R' ? (r.bottom - e.clientY) / r.height : (e.clientX - r.left) / r.width;
+  return Math.max(0, Math.min(1, f));
+}
+prog.addEventListener('pointerdown', (e) => { if (!yt) return; drag = true; try { prog.setPointerCapture(e.pointerId); } catch (_) {} seekT = seekFrac(e) * (yt.getDuration() || 0); tick(); showBar(); e.preventDefault(); });
+prog.addEventListener('pointermove', (e) => { if (!drag || !yt) return; seekT = seekFrac(e) * (yt.getDuration() || 0); tick(); showBar(); });
+const seekEnd = () => { if (!drag) return; drag = false; if (yt) yt.seekTo(seekT, true); tick(); };
+prog.addEventListener('pointerup', seekEnd); prog.addEventListener('pointercancel', seekEnd);
 q('#vpMute').addEventListener('click', () => { if (!yt) return; if (yt.isMuted()) { yt.unMute(); yt.setVolume(100); q('#vpsw').classList.remove('on'); } else yt.mute(); tick(); showBar(); });
 q('#vpsw button').addEventListener('click', () => { if (yt) { yt.unMute(); yt.setVolume(100); } q('#vpsw').classList.remove('on'); tick(); });
 q('#vpSpd').addEventListener('click', () => {
@@ -609,13 +639,7 @@ q('#vpSpd').addEventListener('click', () => {
   const cur = yt.getPlaybackRate(), nx = seq[(seq.indexOf(cur) + 1) % seq.length] || 1;
   yt.setPlaybackRate(nx); q('#vpSpd').textContent = nx + 'x'; showBar();
 });
-q('#vpFs').addEventListener('click', () => {
-  const e = vp();
-  try {
-    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else (e.requestFullscreen || e.webkitRequestFullscreen).call(e);
-  } catch (_) {}
-});
+q('#vpFs').addEventListener('click', () => { VF.full = !VF.full; vpFrame(); showBar(); });
 
 /* =====================================================================
    FINALIZAR (só editor): limpa o banco e deixa a cópia no aparelho

@@ -861,7 +861,21 @@ $('#hud').onclick=()=>document.body.classList.toggle('hud-hidden');
     }
     const fx=/Firefox/i.test(UA),an=/Android/i.test(UA),d=await diag();
     const p=tut('Instalar o app',fx&&!an?['O Firefox para computador não instala aplicativos web.','Abra esta página no <b>Chrome</b> ou no <b>Edge</b> e instale por lá.']:fx?['Abra o menu do Firefox (⋮).','Toque em <b>“Instalar”</b> (ou “Adicionar à tela de início”).']:['Abra o menu do navegador (⋮).','Toque em <b>“Instalar app”</b> ou <b>“Adicionar à tela inicial”</b>.','Se já instalou, abra pelo ícone <b>Emaús</b>.'],'O navegador não ofereceu a instalação automática. Faça manualmente:');
-    $('#mdx').insertAdjacentHTML('beforeend',d);await p;
+    $('#mdx').insertAdjacentHTML('beforeend',d);
+    const cb=el('button','btn');cb.textContent='Limpar dados do Emaús e tentar de novo';cb.style.cssText='background:transparent;border:1px solid var(--ln);color:#d8d2c2;margin-top:10px';
+    cb.onclick=cleanEmaus;$('#mdbt').append(cb);await p;
+  }
+  /* limpa SÓ o que é do Emaús (login, fila de check-in, caches e service worker) e recarrega; o jogo Aden não perde dados */
+  async function cleanEmaus(){
+    const go=await modal('Limpar dados do Emaús','Isso apaga os dados do Emaús neste navegador (login, check-ins pendentes, cache e atualizações guardadas) e recarrega a página. Você precisará entrar de novo no Emaús. Não apaga os dados do jogo.',[['Limpar agora',1],['Cancelar',0,'ghost']]);
+    if(go!==1)return;
+    modal('Limpando…','Aguarde um instante.',[],'spin');
+    try{Object.keys(localStorage).filter(k=>/^emaus/i.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}
+    try{Object.keys(sessionStorage).filter(k=>/^emaus/i.test(k)).forEach(k=>sessionStorage.removeItem(k))}catch(e){}
+    try{if(indexedDB.deleteDatabase)indexedDB.deleteDatabase('emaus')}catch(e){}
+    try{const ks=await caches.keys();await Promise.all(ks.filter(k=>/^emaus|^aden-rpg-assets/i.test(k)).map(k=>caches.delete(k)))}catch(e){}
+    try{const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.unregister()))}catch(e){}
+    location.replace(location.pathname+'?v='+Date.now());
   }
   gateBtn.onclick=install;
 

@@ -4,7 +4,7 @@
   "short_name": "Emaús",
   "description": "Aplicativo exclusivo do grupo Emaús: reuniões, membros, lições, ranking e a jornada Reviver na Fé.",
   "start_url": "/emaus.html?source=pwa",
-  "scope": "/",
+  "scope": "/emaus",
   "display": "standalone",
   "launch_handler": {
     "client_mode": "navigate-existing"

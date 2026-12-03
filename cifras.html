@@ -1590,6 +1590,10 @@ const F=window.CifrasForge={
       <svg viewBox="0 0 64 64"><path d="M8 44a24 24 0 0148 0"/><path d="M32 44L42 20"/><circle cx="32" cy="44" r="3"/><path d="M32 8v6M14 16l4 4M50 16l-4 4"/></svg>
       Afinador
     </button>
+    <button class="card wide" id="pwBtn" type="button">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="22" cy="32" r="10"/><path d="M32 32h24M48 32v10M40 32v7"/></svg>
+      Alterar senha
+    </button>
     <button class="card wide" data-go="tut">
       <svg viewBox="0 0 64 64"><path d="M8 12h18a6 6 0 016 6v34a5 5 0 00-5-5H8zM56 12H38a6 6 0 00-6 6v34a5 5 0 015-5h19z"/></svg>
       Tutorial
@@ -1663,36 +1667,36 @@ const F=window.CifrasForge={
 
 <section class="screen" id="tut">
   <div class="top"><button class="ib" data-go="home" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Tutorial</h1></div>
-  <details open><summary>Visão geral</summary><div class="tx">Esta ferramenta guarda <b>letras, cifras e partituras</b> da banda. <b>Todos</b> podem ver as músicas e executar as setlists. <b>Adicionar e editar</b> exige o <b>código da banda</b>, que é pedido <b>uma vez por sessão</b> (vale por 30 minutos e é esquecido ao fechar a página ou o app). Funciona sem internet: o que já foi carregado fica salvo no aparelho.</div></details>
-  <details><summary>Tela inicial</summary><div class="tx"><ul><li><b>Setlist &amp; Playlist:</b> abre as setlists (aba padrão) e as músicas.</li><li><b>Adicionar:</b> cria uma música nova (pede o código).</li><li><b>Afinador:</b> afina violão, guitarra e baixo pelo microfone.</li><li><b>Tutorial:</b> esta tela.</li><li>A imagem de fundo gira sozinha. Arraste o dedo fora dos botões para olhar ao redor.</li><li>O botão com seta no topo esconde a interface para você ver só o fundo. Toque de novo para mostrar.</li></ul></div></details>
-  <details><summary>Avisos e notificações</summary><div class="tx"><ul><li>Instale o app e toque em <b>Ativar notificações</b> na tela inicial para receber avisos de músicas, setlists e outros recados.</li><li>O <b>sino</b> (canto superior direito) mostra os avisos; o número vermelho indica os que você ainda não viu.</li><li>Para publicar um aviso, abra o sino e toque em <b>Criar aviso</b> (pede o código da banda).</li></ul></div></details>
-  <details><summary>Estúdio (Beta)</summary><div class="tx"><ul><li><b>Camada vazia e instrumentos:</b> em <b>+ Camada</b> você pode criar uma camada vazia ou <b>Adicionar instrumento</b>: sons internos ou um arquivo <b>.sf2</b> (SoundFont, até 15 MB) ou <b>.wav</b>. O <b>teclado</b> fica embaixo: a setinha o esconde/mostra, e <b>dois dedos afastando</b> aumentam a largura das teclas. O botão ● do teclado grava só o instrumento da camada selecionada.</li><li><b>Metrônomo e compasso:</b> o botão com BPM abre o ajuste de andamento e compasso (4/4, 3/4, 6/8…). O clique não entra no mix nem na gravação do teclado. Na gravação por microfone, use fones.</li><li><b>Piano roll:</b> toque duas vezes na linha de uma camada de instrumento (ou num clipe MIDI) para editar as notas: toque para criar, arraste para mover, puxe a ponta para alongar. Pince com dois dedos para ampliar/reduzir (a abertura na horizontal muda o tempo; na vertical, a altura das notas) arraste o dedo na régua para escolher onde começa a tocar e, para selecionar várias notas, segure o dedo numa área vazia e arraste (ou ligue <b>Selecionar</b>): dá para mover e apagar em grupo. Uma nota não pode ficar dentro de outra da mesma altura. Ao tocar, a tela acompanha o cursor.</li><li><b>Colaborar:</b> o dono toca no ícone de pessoas e liga <b>Projeto público</b>; a banda vê o projeto em “Colaborativos” e edita junto. Só o dono renomeia, exclui e desliga.</li><li>Toque em <b>Estúdio</b> (pede o código) e crie um projeto. <b>Cada projeto fica disponível por 7 dias</b> para editar — o contador aparece no topo. <b>Exporte o mix (WAV ou MP3) antes de acabar</b>; depois tudo é apagado automaticamente.</li><li><b>+ Camada</b>: grave pelo microfone (use fones) ou importe um áudio. Escolha o tipo (voz, guitarra, baixo…) para já vir com efeitos prontos.</li><li><b>Arrastar</b> o clipe move no tempo (ou muda de camada, arrastando para cima/baixo). As <b>barras brancas</b> nas pontas cortam. <b>Dividir</b> e <b>Cortar início/fim aqui</b> usam a linha vermelha (toque na régua para posicionar). Aperte com dois dedos para dar zoom.</li><li>Use <b>↶ ↷</b> para desfazer/refazer e <b>♩</b> para o metrônomo (andamento, contagem antes de gravar, ímã nas batidas). O editor abre em tela cheia e <b>gira sozinho para paisagem</b>; o botão de girar no topo troca o lado.</li><li><b>Mix</b>: volume, pan, mudo e solo. <b>Efeitos</b>: presets e ajustes de graves/médios/agudos, compressor, amp/distorção, chorus, delay e reverb. <b>Clipe</b>: ajuste fino de atraso (−400 a +400 ms) para alinhar a gravação com a base.</li><li>Limites: até 8 camadas, 8 min por camada e 5 projetos ativos por pessoa.</li></ul></div></details>
+  <details open><summary>Visão geral</summary><div class="tx">Esta ferramenta guarda <b>letras, cifras e partituras</b> da banda. <b>Todos</b> podem ver as músicas e executar as setlists. <b>Adicionar e editar</b> exige a permissão de <b>editor</b> na sua conta (quem libera é o responsável); não há código para digitar. Funciona sem internet: o que já foi carregado fica salvo no aparelho.</div></details>
+  <details><summary>Tela inicial</summary><div class="tx"><ul><li><b>Setlist &amp; Playlist:</b> abre as setlists (aba padrão) e as músicas.</li><li><b>Adicionar:</b> cria uma música nova (só para editores).</li><li><b>Afinador:</b> afina violão, guitarra e baixo pelo microfone.</li><li><b>Tutorial:</b> esta tela.</li><li>A imagem de fundo gira sozinha. Arraste o dedo fora dos botões para olhar ao redor.</li><li>O botão com seta no topo esconde a interface para você ver só o fundo. Toque de novo para mostrar.</li></ul></div></details>
+  <details><summary>Avisos e notificações</summary><div class="tx"><ul><li>Instale o app e toque em <b>Ativar notificações</b> na tela inicial para receber avisos de músicas, setlists e outros recados.</li><li>O <b>sino</b> (canto superior direito) mostra os avisos; o número vermelho indica os que você ainda não viu.</li><li>Para publicar um aviso, abra o sino e toque em <b>Criar aviso</b> (só para editores).</li></ul></div></details>
+  <details><summary>Estúdio (Beta)</summary><div class="tx"><ul><li><b>Camada vazia e instrumentos:</b> em <b>+ Camada</b> você pode criar uma camada vazia ou <b>Adicionar instrumento</b>: sons internos ou um arquivo <b>.sf2</b> (SoundFont, até 15 MB) ou <b>.wav</b>. O <b>teclado</b> fica embaixo: a setinha o esconde/mostra, e <b>dois dedos afastando</b> aumentam a largura das teclas. O botão ● do teclado grava só o instrumento da camada selecionada.</li><li><b>Metrônomo e compasso:</b> o botão com BPM abre o ajuste de andamento e compasso (4/4, 3/4, 6/8…). O clique não entra no mix nem na gravação do teclado. Na gravação por microfone, use fones.</li><li><b>Piano roll:</b> toque duas vezes na linha de uma camada de instrumento (ou num clipe MIDI) para editar as notas: toque para criar, arraste para mover, puxe a ponta para alongar. Pince com dois dedos para ampliar/reduzir (a abertura na horizontal muda o tempo; na vertical, a altura das notas) arraste o dedo na régua para escolher onde começa a tocar e, para selecionar várias notas, segure o dedo numa área vazia e arraste (ou ligue <b>Selecionar</b>): dá para mover e apagar em grupo. Uma nota não pode ficar dentro de outra da mesma altura. Ao tocar, a tela acompanha o cursor.</li><li><b>Colaborar:</b> o dono toca no ícone de pessoas e liga <b>Projeto público</b>; a banda vê o projeto em “Colaborativos” e edita junto. Só o dono renomeia, exclui e desliga.</li><li>Toque em <b>Estúdio</b> (só para editores) e crie um projeto. <b>Cada projeto fica disponível por 7 dias</b> para editar — o contador aparece no topo. <b>Exporte o mix (WAV ou MP3) antes de acabar</b>; depois tudo é apagado automaticamente.</li><li><b>+ Camada</b>: grave pelo microfone (use fones) ou importe um áudio. Escolha o tipo (voz, guitarra, baixo…) para já vir com efeitos prontos.</li><li><b>Arrastar</b> o clipe move no tempo (ou muda de camada, arrastando para cima/baixo). As <b>barras brancas</b> nas pontas cortam. <b>Dividir</b> e <b>Cortar início/fim aqui</b> usam a linha vermelha (toque na régua para posicionar). Aperte com dois dedos para dar zoom.</li><li>Use <b>↶ ↷</b> para desfazer/refazer e <b>♩</b> para o metrônomo (andamento, contagem antes de gravar, ímã nas batidas). O editor abre em tela cheia e <b>gira sozinho para paisagem</b>; o botão de girar no topo troca o lado.</li><li><b>Mix</b>: volume, pan, mudo e solo. <b>Efeitos</b>: presets e ajustes de graves/médios/agudos, compressor, amp/distorção, chorus, delay e reverb. <b>Clipe</b>: ajuste fino de atraso (−400 a +400 ms) para alinhar a gravação com a base.</li><li>Limites: até 8 camadas, 8 min por camada e 5 projetos ativos por pessoa.</li></ul></div></details>
   <details><summary>Afinador</summary><div class="tx"><ul><li>Toque em <b>Ativar microfone</b> e permita o acesso. Escolha <b>Violão / Guitarra</b>, <b>Baixo 4</b>, <b>Baixo 5</b> ou <b>Cromático</b>.</li><li>Toque uma corda: o app detecta a nota sozinho (<b>Auto</b>) e o <b>ponteiro deve ficar no meio</b>. Azul = grave (aperte), vermelho = agudo (afrouxe), verde = afinado.</li><li>Toque numa corda (E, A, D…) para fixá-la; toque de novo ou em <b>Auto</b> para soltar.</li><li><b>Dica:</b> uma corda por vez, solta, microfone perto e sem barulho ao redor. No baixo, aguarde 1–2 s.</li></ul></div></details>
   <details><summary>Playlist e busca</summary><div class="tx"><ul><li>A aba <b>Músicas</b> lista tudo em ordem alfabética. Toque numa música para abri-la.</li><li>O campo de <b>busca</b> entende título incompleto, sem acento e com pequenos erros de digitação. Sem resultado, aparece "Nenhum resultado".</li><li>A linha abaixo da busca mostra se está tudo sincronizado ou se há alterações aguardando envio.</li></ul></div></details>
   <details><summary>Tela da música: botões do rodapé</summary><div class="tx"><ul>
     <li><b>A − / A +:</b> diminui ou aumenta o tamanho da letra e das cifras.</li>
     <li><b>Ícone de rolagem (retângulo com seta):</b> liga e desliga a rolagem automática, como um teleprompter. O <b>−</b> e o <b>+</b> ao lado mudam a velocidade (1 a 10, o número aparece ao lado). Ela para sozinha no fim da música.</li>
-    <li><b>Lápis:</b> edita a música (pede o código).</li>
+    <li><b>Lápis:</b> edita a música (só para editores).</li>
     <li><b>Seta de sair:</b> volta para o início (ou para a setlist, se você estiver tocando uma).</li>
     <li><b>♭ Tom ♯:</b> sobe ou desce meio tom e muda todas as cifras. "Tom 0" é o original. O tom escolhido fica salvo só no seu aparelho.</li>
     <li><b>Ícone de lista:</b> aparece quando a música tem seções e leva direto até uma delas.</li>
     <li><b>‹ 2/8 ›:</b> aparece ao executar uma setlist e passa para a música anterior ou seguinte.</li>
     <li><b>Cifra | Partitura:</b> aparece no topo quando a música tem partitura; escolha o que quer ver.</li>
     <li>A tela fica ligada enquanto você está na música.</li></ul></div></details>
-  <details><summary>Diagramas de acordes</summary><div class="tx">Toque numa cifra dourada para ver o desenho do braço do violão/guitarra: bolinhas nos dedos, <b>×</b> nas cordas que não tocam, <b>○</b> nas soltas e a pestana como barra. As setas ‹ › mostram outras posições do mesmo acorde. O botão <b>Editar diagrama</b> (pede o código) abre o editor: toque acima da corda para alternar × e ○, toque no traste para pôr ou tirar o dedo, use <b>Pestana</b> e arraste só pelas cordas que ela cobre, e ajuste a <b>Casa no traste</b> com − e +. O desenho editado vale para essa cifra naquela música, para toda a banda, e <b>acompanha a transposição</b>: ao mudar o tom, o desenho sobe pelo braço (cordas soltas viram pestana, como Am solto → Bm com pestana), e o botão <b>Padrão</b> volta ao automático. O diagrama acompanha o tom transposto. Para acordes com baixo (como D/F#), mostra o acorde base e avisa o baixo.</div></details>
+  <details><summary>Diagramas de acordes</summary><div class="tx">Toque numa cifra dourada para ver o desenho do braço do violão/guitarra: bolinhas nos dedos, <b>×</b> nas cordas que não tocam, <b>○</b> nas soltas e a pestana como barra. As setas ‹ › mostram outras posições do mesmo acorde. O botão <b>Editar diagrama</b> (só para editores) abre o editor: toque acima da corda para alternar × e ○, toque no traste para pôr ou tirar o dedo, use <b>Pestana</b> e arraste só pelas cordas que ela cobre, e ajuste a <b>Casa no traste</b> com − e +. O desenho editado vale para essa cifra naquela música, para toda a banda, e <b>acompanha a transposição</b>: ao mudar o tom, o desenho sobe pelo braço (cordas soltas viram pestana, como Am solto → Bm com pestana), e o botão <b>Padrão</b> volta ao automático. O diagrama acompanha o tom transposto. Para acordes com baixo (como D/F#), mostra o acorde base e avisa o baixo.</div></details>
   <details><summary>Desfazer e refazer</summary><div class="tx">Nas telas de adicionar/editar música (letra, cifras, posições e partitura) e na edição de setlist, os botões de <b>seta curva</b> no canto superior direito desfazem e refazem as ações, uma por uma, em sequência. O histórico vale enquanto você está editando; ao salvar ou sair, ele recomeça.</div></details>
-  <details><summary>Conta, nome e senha</summary><div class="tx">Ao abrir o app você entra com <b>nome e senha</b>. A <b>senha é a sua chave</b>: em outro aparelho (ou depois de limpar os dados), digite a mesma senha e você entra na sua conta, mesmo que o nome saia um pouco diferente. No primeiro acesso, escolha uma senha com pelo menos 6 caracteres e guarde-a: duas pessoas não podem ter a mesma senha. Quem já usava o app com um nome só precisa <b>criar a senha</b> na primeira abertura, mantendo o mesmo nome. Esqueceu a senha? Peça ao responsável para definir uma nova.</div></details>
-  <details><summary>Quem criou e quem editou</summary><div class="tx">Na tela da música, no canto direito do título, aparece <b>Criado por</b> (quem cadastrou) e <b>Última edição</b> (quem alterou por último). Um <b>+</b> depois do nome indica que outras pessoas também já editaram. O nome é pedido <b>uma única vez</b>, ao abrir o app instalado, e <b>não pode ser alterado</b> depois. Ele aparece (só para leitura) quando você entra com o código da banda.</div></details>
+  <details><summary>Conta, nome e senha</summary><div class="tx">Ao abrir o app você entra com <b>nome e senha</b>. A <b>senha é a sua chave</b>: em outro aparelho (ou depois de limpar os dados), digite a mesma senha e você entra na sua conta, mesmo que o nome saia um pouco diferente. No primeiro acesso, escolha uma senha com pelo menos 6 caracteres e guarde-a: duas pessoas não podem ter a mesma senha. Quem já usava o app com um nome só precisa <b>criar a senha</b> na primeira abertura, mantendo o mesmo nome. Para trocar a sua senha, use o menu <b>Alterar senha</b> na tela inicial (senha atual, nova e confirmação). Esqueceu a senha? Peça ao responsável para definir uma nova.</div></details>
+  <details><summary>Quem criou e quem editou</summary><div class="tx">Na tela da música, no canto direito do título, aparece <b>Criado por</b> (quem cadastrou) e <b>Última edição</b> (quem alterou por último). Um <b>+</b> depois do nome indica que outras pessoas também já editaram. O nome é o da sua conta (você entra com nome e senha ao abrir o app) e só o responsável pode alterá-lo.</div></details>
   <details><summary>Adicionar música — passo 1</summary><div class="tx"><ul><li><b>Título</b> é obrigatório.</li><li><b>Letra</b> é opcional (até 10 mil caracteres).</li><li><b>Cifras:</b> escreva separadas por vírgula, por exemplo: <b>C, G, Am, F</b>.</li><li>Toque em <b>Próximo</b> para posicionar as cifras.</li></ul></div></details>
   <details><summary>Seções</summary><div class="tx">Escreva <b>[Refrão]</b> sozinho numa linha, ou use <b>Parte 1:</b>, <b>Verso:</b>, <b>Ponte:</b> etc., e a linha vira um título dourado de seção. Abaixo do campo da letra há botões de atalho (<b>Intro, Verso, Refrão, Ponte, Solo, Parte 1 a 4, Final</b>) que inserem a seção onde está o cursor. Na tela da música, o ícone de lista leva a cada seção.</div></details>
   <details><summary>Colar cifra pronta</summary><div class="tx">Cole no campo da letra uma cifra copiada de um site, com os acordes numa linha acima de cada verso. O texto é alinhado à esquerda automaticamente. Ao tocar em <b>Próximo</b>, os acordes são reconhecidos, posicionados sobre a letra e adicionados à lista de cifras. A posição é aproximada: se precisar, arraste o acorde para ajustar.</div></details>
   <details><summary>Posicionar cifras — passo 2</summary><div class="tx"><ul><li>Na aba <b>Cifras</b>, <b>segure e arraste</b> uma cifra da barra de baixo até a linha da letra e solte no ponto exato.</li><li>A mesma cifra pode ser usada várias vezes.</li><li>Outra forma: <b>segure um espaço vazio</b> acima da letra (ou numa linha sem letra) e toque na cifra desejada no card que abre. Para mover, arraste a cifra já posicionada. Para remover, arraste para fora das linhas.</li><li>Sem letra, você ganha linhas vazias para montar só as cifras. O botão <b>+ Linha</b> acrescenta mais.</li><li>Toque em <b>Salvar</b> para guardar e enviar para a banda.</li></ul></div></details>
   <details><summary>Partitura</summary><div class="tx"><ul><li>Na aba <b>Partitura</b>, arraste <b>Semibreve, Mínima, Semínima, Colcheia, Pausa</b> ou <b>Compasso</b> até a pauta. A altura onde você solta define a nota.</li><li>Enquanto arrasta, um <b>guia dourado</b> mostra a linha ou o espaço exato, e o item aparece acima do dedo.</li><li>Toque em <b>♯</b>, <b>♭</b> ou <b>♮</b> antes de soltar para usar acidente. Toque de novo para desligar.</li><li>Arraste uma nota para mover; arraste para fora para apagar.</li><li><b>+ Pauta</b> cria outra pauta e o <b>×</b> remove a pauta. Há semicolcheias, notas pontuadas, ligaduras, fermata, acordes, ritornelos, armadura e compasso (escolha nas listas acima da pauta). Notas curtas vizinhas são ligadas por barra automaticamente. <b>Importar MusicXML / PDF</b>: um arquivo MusicXML (.musicxml, .xml, .mxl) preenche a pauta; um PDF (até 10 MB) fica na aba <b>PDF</b> da música.</li></ul></div></details>
-  <details><summary>Setlists</summary><div class="tx"><ul><li>Na Playlist, abra a aba <b>Setlists</b>. Todos veem e executam.</li><li><b>Ordem:</b> automática, por data (a mais próxima primeiro); na mesma data, a de dia vem antes da de noite.</li><li><b>Editar</b>: permite mudar a data/período e cadastrar os músicos (nome e instrumento) que aparecem no topo da setlist. As mudanças ficam só neste aparelho até você tocar em <b>Salvar</b>; aí tudo é enviado de uma vez e a banda recebe um único aviso.</li><li><b>Criar</b>: escolha a data e se a setlist é de <b>dia</b> ou de <b>noite</b> e toque em Criar (pede o código). Não pode haver duas setlists na mesma data e período. Toque no título para ver o período.</li><li><b>Executar</b> abre a primeira música; use ‹ › no rodapé para avançar.</li><li><b>Editar</b> (pede o código) mostra ↑ ↓ para ordenar, × para remover, a lista para adicionar músicas e o botão para excluir a setlist.</li></ul></div></details>
+  <details><summary>Setlists</summary><div class="tx"><ul><li>Na Playlist, abra a aba <b>Setlists</b>. Todos veem e executam.</li><li><b>Ordem:</b> automática, por data (a mais próxima primeiro); na mesma data, a de dia vem antes da de noite.</li><li><b>Editar</b>: permite mudar a data/período e cadastrar os músicos (nome e instrumento) que aparecem no topo da setlist. As mudanças ficam só neste aparelho até você tocar em <b>Salvar</b>; aí tudo é enviado de uma vez e a banda recebe um único aviso.</li><li><b>Criar</b>: escolha a data e se a setlist é de <b>dia</b> ou de <b>noite</b> e toque em Criar (só para editores). Não pode haver duas setlists na mesma data e período. Toque no título para ver o período.</li><li><b>Executar</b> abre a primeira música; use ‹ › no rodapé para avançar.</li><li><b>Editar</b> (só para editores) mostra ↑ ↓ para ordenar, × para remover, a lista para adicionar músicas e o botão para excluir a setlist.</li></ul></div></details>
   <details><summary>Áudio do YouTube</summary><div class="tx"><ul><li>Ao criar ou editar uma música, cole o <b>link do YouTube</b> abaixo do título (vale link comprido, curto youtu.be ou de playlist com <b>v=</b>).</li><li>Na tela da música aparece um botão redondo no canto superior direito: toque para <b>tocar/pausar</b>. O anel dourado vai diminuindo conforme a música passa.</li><li>Só o áudio toca. Se o YouTube exibir um <b>anúncio</b>, aparece um mini vídeo para você tocar em <b>Pular</b>; ele some sozinho quando a música começa.</li><li>Precisa de internet. Ao sair da música, o áudio para.</li></ul></div></details>
-  <details><summary>Áudio próprio e Ensaio &amp; Notas</summary><div class="tx"><ul><li>Ao criar ou editar uma música, você pode anexar um <b>MP3 ou M4A</b>. Com arquivo, ele toca no lugar do YouTube.</li><li>Ao tocar pela primeira vez, o áudio é <b>baixado em segundo plano</b> e fica salvo no aparelho (aparece um ✓ no botão), então toca <b>offline</b>.</li><li>Na setlist, <b>Ensaio &amp; Notas</b> abre duas áreas: <b>Base Vocal</b> (um áudio de referência para Soprano, Contralto, Tenor e Baixo; card colorido = tem áudio) e <b>Notas</b> (chat da banda com texto e áudios de até 3 minutos).</li><li>Enviar, trocar ou remover um áudio da Base Vocal pede o código da banda. Nas Notas, <b>segure</b> uma mensagem sua para apagar.</li><li><b>Stems da música:</b> além do áudio completo, ao criar ou editar uma música você pode anexar um arquivo por instrumento (bateria, baixo, guitarra/violão, teclado e vocais). Com stems, o play abre uma escolha: <b>Tudo</b> ou só alguns instrumentos (cards que ligam e desligam), e depois o botão <b>Tocar</b>.</li><li><b>Separar instrumentos (Beta):</b> na tela inicial, separa uma música em instrumentos direto no aparelho. Toque nos instrumentos para ouvir o mix que quiser e use a seta para baixar cada um.</li><li>Cada setlist tem a sua própria Base Vocal e o seu próprio chat, que são apagados junto com ela.</li></ul></div></details>
+  <details><summary>Áudio próprio e Ensaio &amp; Notas</summary><div class="tx"><ul><li>Ao criar ou editar uma música, você pode anexar um <b>MP3 ou M4A</b>. Com arquivo, ele toca no lugar do YouTube.</li><li>Ao tocar pela primeira vez, o áudio é <b>baixado em segundo plano</b> e fica salvo no aparelho (aparece um ✓ no botão), então toca <b>offline</b>.</li><li>Na setlist, <b>Ensaio &amp; Notas</b> abre duas áreas: <b>Base Vocal</b> (um áudio de referência para Soprano, Contralto, Tenor e Baixo; card colorido = tem áudio) e <b>Notas</b> (chat da banda com texto e áudios de até 3 minutos).</li><li>Enviar, trocar ou remover um áudio da Base Vocal é só para editores. Nas Notas, <b>segure</b> uma mensagem sua para apagar.</li><li><b>Stems da música:</b> além do áudio completo, ao criar ou editar uma música você pode anexar um arquivo por instrumento (bateria, baixo, guitarra/violão, teclado e vocais). Com stems, o play abre uma escolha: <b>Tudo</b> ou só alguns instrumentos (cards que ligam e desligam), e depois o botão <b>Tocar</b>.</li><li><b>Separar instrumentos (Beta):</b> na tela inicial, separa uma música em instrumentos direto no aparelho. Toque nos instrumentos para ouvir o mix que quiser e use a seta para baixar cada um.</li><li>Cada setlist tem a sua própria Base Vocal e o seu próprio chat, que são apagados junto com ela.</li></ul></div></details>
   <details><summary>Setlist encerrada</summary><div class="tx"><ul><li><b>Encerrar setlist:</b> em Editar, o botão <b>Encerrar setlist</b> apaga do servidor a setlist, o chat, a base vocal, os áudios (música e stems) e o PDF da partitura das músicas dela que não estejam em outra setlist. Letras, cifras, partituras e links do YouTube continuam salvos. Neste aparelho a setlist fica em cinza, no fim da lista, por 3 dias; nos outros aparelhos ela some na próxima sincronização.</li></ul></div></details>
-  <details><summary>Código da banda, sincronização e offline</summary><div class="tx"><ul><li>O código é pedido <b>uma vez</b> ao tocar em Adicionar, no lápis, em Criar setlist ou em Editar setlist, e vale por <b>30 minutos</b>. Depois disso, ou ao fechar a página ou o app, ele é pedido de novo.</li><li>Ao salvar ou excluir, aparece um modal de sincronização e depois a confirmação.</li><li>Sem internet você continua vendo e tocando as músicas já carregadas, mas <b>adicionar, editar e alterar setlists exigem conexão</b>.</li><li>Quem não tem o código só consegue ler e tocar. O que a banda altera chega sozinho.</li></ul></div></details>
+  <details><summary>Permissão de editor, sincronização e offline</summary><div class="tx"><ul><li>Quem tem a permissão de <b>editor</b> usa Adicionar, o lápis, Criar setlist, Editar setlist e o Estúdio sem digitar código nenhum. Para quem não é editor, essas ações mostram o aviso <b>Sem permissão</b>; o responsável libera o acesso.</li><li>Ao salvar ou excluir, aparece um modal de sincronização e depois a confirmação.</li><li>Sem internet você continua vendo e tocando as músicas já carregadas, mas <b>adicionar, editar e alterar setlists exigem conexão</b>.</li><li>Quem não é editor só consegue ler e tocar. O que a banda altera chega sozinho.</li></ul></div></details>
   <details><summary>Dicas para tocar</summary><div class="tx"><ul><li>Ajuste a fonte e a velocidade antes de começar e deixe a rolagem ligada.</li><li>Use o tom para adaptar à voz do cantor sem reescrever a música.</li><li>Monte a setlist do dia com antecedência para passar de uma música à outra com ‹ ›.</li></ul></div></details>
 </section>
 
@@ -1722,7 +1726,7 @@ const F=window.CifrasForge={
     <button class="ecard off" type="button" data-v="tenor" style="--vc:#4aa3ff;--vg:74,163,255"><span class="ck" aria-label="Salvo no aparelho">✓</span><span class="eic" data-k="tenor" data-on="0"></span><span class="et">Tenor</span><span class="es">Sem áudio</span></button>
     <button class="ecard off" type="button" data-v="baixo" style="--vc:#3ecf8e;--vg:62,207,142"><span class="ck" aria-label="Salvo no aparelho">✓</span><span class="eic" data-k="baixo" data-on="0"></span><span class="et">Baixo</span><span class="es">Sem áudio</span></button>
   </div>
-  <p class="sub" style="margin-top:14px;line-height:1.45">Cards coloridos já têm áudio de referência. Toque em um card para ouvir. Para enviar ou trocar o áudio (MP3 ou M4A, até 15 MB) é preciso o código da banda.</p>
+  <p class="sub" style="margin-top:14px;line-height:1.45">Cards coloridos já têm áudio de referência. Toque em um card para ouvir. Para enviar ou trocar o áudio (MP3 ou M4A, até 15 MB) é preciso ser editor.</p>
   <input type="file" id="vfile" accept=".mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a" hidden>
 </section>
 
@@ -1869,6 +1873,7 @@ function show(n){
   if(n==='list'){$('#q').value='';renderList()}
   if(n==='notices'&&window.CifrasNt)CifrasNt.open();
 }
+$('#pwBtn').onclick=()=>changePassword();
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>b.dataset.go==='studio'?unlock().then(ok=>{if(ok){show('studio');window.Studio&&Studio.open()}}):b.dataset.go==='add'?unlock().then(ok=>ok&&newDraft()):b.dataset.go==='list'&&b.closest('#home')?(show('list'),tab(true)):show(b.dataset.go));
 
 /* busca inteligente */
@@ -1969,11 +1974,11 @@ $('#save').onclick=async()=>{
   const sid=draft.id||uid(),oldP=draft.au&&draft.au.p||null,oldPdf=draft.pdf&&draft.pdf.p||null,oldSt=draft.st||{},stF=draft.stFiles||{},newSt={};
   let au=draft.auDel?null:(draft.au||null),pdf=draft.pdfDel?null:(draft.pdf||null);
   if(draft.auFile||draft.pdfFile||Object.keys(stF).length){
-    if(!memCode&&!await unlock('Para enviar os arquivos, informe o código da banda.'))return;
+    if(!memCode&&!await unlock('Para enviar os arquivos, é preciso ter permissão de editor.'))return;
     modal('Enviando arquivos…','Aguarde, enviando para a banda.',[],'spin');
     try{if(draft.pdfFile)pdf=await pdfUpload(sid,draft.pdfFile);if(draft.auFile)au=await auUpload(sid,draft.auFile);for(const k of Object.keys(stF))newSt[k]=await auUpload(sid,stF[k]);$('#md').hidden=true}
     catch(e){$('#md').hidden=true;if(/forbidden|42501|403|row-level|policy|unauthorized/i.test(e.message))memCode='';
-      await modal('Não foi possível enviar os arquivos',/mime|415|not supported/i.test(e.message)?'O servidor ainda não aceita este tipo de arquivo. Rode o script cifras_pdf.sql no Supabase e tente de novo. A música ainda não foi salva.':'Verifique a conexão e o código da banda e tente de novo. A música ainda não foi salva.',[['OK',1]],'err');return}
+      await modal('Não foi possível enviar os arquivos',/mime|415|not supported/i.test(e.message)?'O servidor ainda não aceita este tipo de arquivo. Rode o script cifras_pdf.sql no Supabase e tente de novo. A música ainda não foi salva.':'Verifique a conexão e tente de novo. Se continuar, sua conta pode ter perdido a permissão de editor. A música ainda não foi salva.',[['OK',1]],'err');return}
   }
   const st={};ST_K.forEach(([k])=>{if(newSt[k])st[k]=newSt[k];else if(!(draft.stDel&&draft.stDel[k])&&oldSt[k])st[k]=oldSt[k]});
   const s={id:sid,title:draft.title,lyrics:draft.lyrics,chordsText:draft.chordsText,lines:draft.lines,placed:draft.placed,score:(draft.score||[]).filter(x=>x.n.length),pdf:pdf||null,yt:draft.yt||null,au:au||undefined,st:Object.keys(st).length?st:undefined,tr:draft.tr||0,u:draft.u,cd:draft.cd,cb:draft.cb||(draft.id?undefined:(cfg().name||'Anônimo')),eds:edsNew(draft.eds)};
@@ -2978,16 +2983,16 @@ $('#mst').onclick=()=>{const f=draft.score[0]||{};draft.score.push({n:[],k:f.k||
 const SB='https://lqzlblvmkuwedcofmgfb.supabase.co',SBK='sb_publishable_le96thktqRYsYPeK4laasQ_xDmMAgPx';
 const SBH={apikey:SBK,Authorization:'Bearer '+SBK,'Content-Type':'application/json'};
 const UU=/^[0-9a-f]{8}-[0-9a-f]{4}-/i;let syncing=false,pushing=false,unl=false;
-/* código da banda: fica só na memória (some ao fechar a página ou o app) e vale 30 minutos desde que foi informado */
-let _mc='',_mcAt=0;const MC_TTL=30*60*1000;
-Object.defineProperty(window,'memCode',{configurable:true,get(){if(_mc&&Date.now()-_mcAt>=MC_TTL){_mc='';_mcAt=0}return _mc},set(v){_mc=v||'';_mcAt=_mc?Date.now():0}});
+/* credencial de EDITOR: vem da conta logada ('id.token') e só existe se a conta tiver editor = true. Não existe mais código da banda.
+   (Quando o servidor recusa, o código antigo fazia memCode=''; agora isso marca "não é editor" até a próxima conferência.) */
+Object.defineProperty(window,'memCode',{configurable:true,get(){const s=sess();return s&&s.editor?s.id+'.'+s.token:''},set(v){if(!v){const s=sess();if(s&&s.editor){s.editor=false;saveSess(s)}}}});
 function uid(){return crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:r&3|8).toString(16)})}
 function loadQ(){try{return JSON.parse(localStorage.getItem('cifras.q'))||[]}catch(e){return []}}
 function pqSave(){try{localStorage.setItem('cifras.q',JSON.stringify(pq))}catch(e){}}
 /* contas: o nome vem da SESSÃO (login com senha). 'cifras.cfg' é só o nome antigo, usado para convidar a criar a senha. */
 const SESS_K='cifras.sess';
 function sess(){try{const s=JSON.parse(localStorage.getItem(SESS_K));return s&&s.id&&s.token&&s.name?s:null}catch(e){return null}}
-function saveSess(s){try{localStorage.setItem(SESS_K,JSON.stringify({id:s.id,token:s.token,name:s.name}))}catch(e){}}
+function saveSess(s){try{localStorage.setItem(SESS_K,JSON.stringify({id:s.id,token:s.token,name:s.name,editor:!!s.editor}))}catch(e){}}
 function clearSess(){try{localStorage.removeItem(SESS_K)}catch(e){}}
 function legacyName(){try{return String((JSON.parse(localStorage.getItem('cifras.cfg'))||{}).name||'').trim()}catch(e){return ''}}
 function cfg(){const s=sess();return {name:s?s.name:'',code:memCode}}
@@ -3054,46 +3059,65 @@ async function sync(push){
     if($('#list').classList.contains('active'))renderList();
   }catch(e){res=/forbidden|42501/.test(e.message)?'code':'net';if(res==='code'){memCode='';}}
   syncing=false;pushing=false;
-  setSt(res==='net'?'Sem conexão com o servidor — usando a cópia salva.':res==='code'?'Código da banda inválido.':'');return res;
+  setSt(res==='net'?'Sem conexão com o servidor — usando a cópia salva.':res==='code'?'Sem permissão de editor.':'');return res;
 }
 async function saveSync(){
   if(!navigator.onLine){await modal('Salvo neste aparelho','Sem internet agora. A alteração será enviada para a banda automaticamente quando a conexão voltar.',[['OK',1]],'ok');return}
   if(pq.length&&!memCode){
-    const ok=await unlock('Por segurança o código vale por 30 minutos. Informe o código da banda para enviar sua alteração.');
-    if(!ok){await modal('Salvo neste aparelho','A alteração ficou salva neste aparelho, mas não foi enviada. Informe o código da banda ao tocar em Adicionar ou no lápis para enviar.',[['OK',1]],'err');return}
+    const ok=await unlock('Para enviar a sua alteração, é preciso ter permissão de editor.');
+    if(!ok){await modal('Salvo neste aparelho','A alteração ficou salva neste aparelho, mas não foi enviada porque sua conta não tem permissão de editor.',[['OK',1]],'err');return}
   }
   modal('Sincronizando…','Enviando para a banda.',[],'spin');
   const t0=Date.now();let r;do{r=await sync(true);if(r==='busy')await new Promise(z=>setTimeout(z,400))}while(r==='busy');
   const w=800-(Date.now()-t0);if(w>0)await new Promise(z=>setTimeout(z,w));
   if(r==='dup')modal('Data já usada','Já existe uma setlist nesse dia e período, então esta alteração não foi salva. Escolha outra data ou o outro período.',[['OK',1]],'err');
   else if(r==='ok')modal('Sincronizado!','Suas alterações já estão disponíveis para toda a banda.',[['OK',1]],'ok');
-  else if(r==='code')modal('Código inválido','A alteração ficou salva neste aparelho, mas não foi enviada. Informe o código correto ao tocar em Adicionar ou no lápis.',[['OK',1]],'err');
+  else if(r==='code')modal('Sem permissão','A alteração ficou salva neste aparelho, mas não foi enviada: sua conta não tem (ou deixou de ter) permissão de editor. Peça ao responsável para liberar o acesso.',[['OK',1]],'err');
   else modal('Salvo neste aparelho','Não foi possível falar com o servidor agora. A alteração será enviada automaticamente quando houver conexão.',[['OK',1]],'err');
 }
 async function needOnline(){
   if(navigator.onLine)return true;
   await modal('Sem conexão','Para adicionar, editar ou alterar algo é preciso estar conectado à internet. Conecte-se e tente novamente.',[['OK',1]],'err');return false;
 }
+/* Sem permissão: a conta não é editor. O servidor também recusa; este aviso evita tentar. */
+function noPerm(msg){return modal('Sem permissão',(msg||'Esta ação é só para editores.')+' Sua conta ainda não foi liberada: peça ao responsável para dar a você o acesso de editor.',[['OK',1]],'err')}
+/* ===== Alterar senha (menu da tela inicial): senha atual + nova + confirmação ===== */
+async function changePassword(){
+  if(!navigator.onLine)return needOnline();
+  let s=sess();if(!s){s=await bootAuth(true);if(!s)return}
+  return new Promise(res=>{
+    modal('Alterar senha','Digite sua senha atual e escolha a nova senha (mínimo 6 caracteres). Nos outros aparelhos você precisará entrar de novo com a senha nova.',[]);
+    $('#mdf').innerHTML='<input id="pw0" type="password" placeholder="Senha atual" autocomplete="current-password" maxlength="72" aria-label="Senha atual"><input id="pw1" type="password" placeholder="Nova senha" autocomplete="new-password" maxlength="72" aria-label="Nova senha" style="margin-top:8px"><input id="pw2" type="password" placeholder="Confirmar nova senha" autocomplete="new-password" maxlength="72" aria-label="Confirmar nova senha" style="margin-top:8px"><button type="button" id="pwv" style="margin-top:8px;background:none;border:0;color:var(--gold);font:700 .8rem system-ui;padding:6px 0;cursor:pointer">Mostrar senhas</button>';
+    const b=$('#mdbt'),no=el('button','btn sec'),ok=el('button','btn'),err=$('#mdx');b.innerHTML='';no.type=ok.type='button';no.textContent='Cancelar';ok.textContent='Salvar senha';
+    const say=t=>{err.textContent=t;err.style.color='#e57373'};
+    $('#pwv').onclick=()=>{const show=$('#pw0').type==='password';['#pw0','#pw1','#pw2'].forEach(i=>{$(i).type=show?'text':'password'});$('#pwv').textContent=show?'Ocultar senhas':'Mostrar senhas'};
+    no.onclick=()=>{$('#md').hidden=true;res(false)};
+    const go=async()=>{
+      const v0=$('#pw0').value,v1=$('#pw1').value,v2=$('#pw2').value;err.textContent='';
+      if(!v0){say('Digite a senha atual.');$('#pw0').focus();return}
+      if(v1.trim().length<6){say('A nova senha precisa ter pelo menos 6 caracteres.');$('#pw1').focus();return}
+      if(v1!==v2){say('A confirmação não confere com a nova senha.');$('#pw2').focus();return}
+      if(v1===v0){say('A nova senha precisa ser diferente da atual.');$('#pw1').focus();return}
+      if(!navigator.onLine){say('Sem internet. Conecte-se para alterar a senha.');return}
+      ok.disabled=true;let r;
+      try{r=await rpc('cifras_change_password',{p_device:cifrasDevId(),p_id:s.id,p_token:s.token,p_old:v0,p_new:v1})}
+      catch(e){ok.disabled=false;say(authMsg(e));return}
+      ok.disabled=false;const st=r&&r.status;
+      if(st==='ok'){s.token=r.token;saveSess(s);res(true);modal('Senha alterada!','Use a nova senha para entrar em outros aparelhos. Neles, você precisará entrar de novo.',[['OK',1]],'ok');return}
+      if(st==='session'){$('#md').hidden=true;clearSess();res(false);await modal('Sessão expirada','Sua sessão não vale mais (a senha pode ter sido trocada em outro aparelho). Entre de novo.',[['OK',1]],'err');bootAuth(true);return}
+      say({wrong_old:'Senha atual incorreta.',weak:'A nova senha precisa ter pelo menos 6 caracteres.',same:'A nova senha precisa ser diferente da atual.',
+        pass_in_use:'Essa senha já está em uso por outra pessoa. Escolha outra.',throttled:'Muitas tentativas. Aguarde alguns minutos e tente de novo.'}[st]||'Não foi possível alterar a senha agora.')};
+    ok.onclick=go;[ '#pw0','#pw1','#pw2'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go()}}));
+    b.append(no,ok);setTimeout(()=>$('#pw0').focus(),60)})}
 async function unlock(msg){
   if(!navigator.onLine)return needOnline();
-  if(memCode&&sess())return true;
-  if(!sess()){const s=await bootAuth(true);if(!s)return false}        /* sem login: pede nome e senha primeiro (pode cancelar) */
-  if(memCode)return true;
-  return new Promise(res=>{
-    modal('Acesso restrito',msg||'Para adicionar ou editar músicas, informe o código da banda.',[]);
-    $('#mdf').innerHTML='<input id="mc" type="password" placeholder="Código da banda" autocomplete="off">';
-    const b=$('#mdbt'),no=el('button','btn sec'),ok=el('button','btn');b.innerHTML='';no.textContent='Cancelar';ok.textContent='Entrar';
-    no.onclick=()=>{$('#md').hidden=true;res(false)};
-    ok.onclick=async()=>{
-      const code=$('#mc').value.trim();if(!code){$('#mc').focus();return}
-      ok.classList.add('busy');let valid=true;
-      try{valid=(await rpc('cifras_verify',{p_code:code}))===true}catch(e){valid=true}
-      ok.classList.remove('busy');
-      if(!valid){$('#mdx').textContent='Código incorreto. Tente novamente.';$('#mdx').style.color='#e57373';$('#mc').select();return}
-      memCode=code;$('#md').hidden=true;res(true);sync(true)};
-    b.append(no,ok);setTimeout(()=>$('#mc').focus(),60);
-  });
-}
+  let s=sess();
+  if(!s){s=await bootAuth(true);if(!s)return false}             /* sem login: pede nome e senha primeiro (pode cancelar) */
+  if(memCode)return true;                                        /* conta de editor: acesso liberado, sem digitar nada */
+  try{const r=await rpc('cifras_me',{p_id:s.id,p_token:s.token}); /* pode ter sido liberado há pouco: confere no servidor antes de negar */
+    if(r&&r.ok){s.name=r.name||s.name;s.editor=!!r.editor;saveSess(s);if(s.editor){if(pq.length)sync(true);return true}}
+    else{clearSess();return unlock(msg)}}catch(e){}
+  await noPerm(msg);return false}
 
 /* ===== áudio próprio (mp3/m4a): toca do arquivo, baixa em segundo plano e guarda para uso offline ===== */
 var AU={on:false,p:null,a:null,url:null,dl:{},tm:0};
@@ -3145,7 +3169,7 @@ function auStop(){
   if(AU.url){URL.revokeObjectURL(AU.url);AU.url=null}
   if(YA&&YA.w){YA.w.hidden=true;YA.ad.classList.add('hid');YA.b.classList.remove('on');YA.pg.style.strokeDashoffset=0;auSaved(false)}}
 
-/* envio / exclusão no Storage (o código da banda vai no cabeçalho x-band-code) */
+/* envio / exclusão no Storage (a credencial de editor vai no cabeçalho x-band-code) */
 async function stUp(p,body,type){
   const r=await fetch(SB+'/storage/v1/object/cifras-audio/'+p,{method:'POST',headers:{apikey:SBK,Authorization:'Bearer '+SBK,'Content-Type':type,'x-band-code':memCode},body});
   if(!r.ok)throw new Error(r.status+' '+await r.text())}
@@ -3293,17 +3317,17 @@ function nHold(b,m){
   b.addEventListener('contextmenu',e=>{e.preventDefault();ask()})}
 async function nDelete(m){
   if(!await needOnline())return;
-  if(!memCode&&!await unlock('Para apagar mensagens, informe o código da banda.'))return;
+  if(!memCode&&!await unlock('Para apagar mensagens, é preciso ter permissão de editor.'))return;
   try{
     await rpc('cifras_note_del',{p_code:memCode,p_set:NT.id,p_id:m.id});
     NT.msgs=NT.msgs.filter(x=>x.id!==m.id);nSave();nRender(false);
     if(m.a)auDelete(m.a);
-  }catch(e){if(/forbidden|42501/i.test(e.message))memCode='';modal('Não foi possível apagar','Verifique a conexão e o código da banda e tente de novo.',[['OK',1]],'err')}}
+  }catch(e){if(/forbidden|42501/i.test(e.message))memCode='';modal('Não foi possível apagar','Verifique a conexão e tente de novo. Se continuar, sua conta pode ter perdido a permissão de editor.',[['OK',1]],'err')}}
 
 /* envio */
 async function nReady(){
   if(!await needOnline())return false;
-  if(!memCode||!(cfg().name||'').trim()){if(!await unlock('Para enviar mensagens, informe o código da banda.'))return false}
+  if(!memCode||!(cfg().name||'').trim()){if(!await unlock('Para enviar mensagens, é preciso ter permissão de editor.'))return false}
   return !!(cfg().name||'').trim()}
 async function nPost(m,blob,type){
   const sid=NT.id;m.pend=true;m.err=false;
@@ -3404,7 +3428,7 @@ function askLogin(o){if(authP)return authP;o=o||{};
     const bold=n=>{const b=el('b');b.textContent=n;return b};
     const mk=(t,c,f)=>{const b=el('button','btn'+(c?' '+c:''));b.type='button';b.textContent=t;b.onclick=f;return b};
     const setBusy=v=>{busy=v;bt.querySelectorAll('button').forEach(b=>{b.disabled=v})};
-    const finish=async(r,welcome)=>{saveSess({id:r.id,token:r.token,name:r.name});A.remove();authP=null;
+    const finish=async(r,welcome)=>{saveSess({id:r.id,token:r.token,name:r.name,editor:!!r.editor});A.remove();authP=null;
       if(welcome)await modal(r.claimed?'Senha criada!':'Conta criada!','Pronto, '+r.name+'. Para entrar em outro aparelho, use a mesma senha (o nome é preenchido sozinho).',[['Continuar',1]],'ok');res(sess())};
     const view=(m,msg)=>{mode=m;er.textContent=msg||'';tx.textContent='';nm.readOnly=false;bt.innerHTML='';alt.hidden=true;
       if(m==='claim'){ct.textContent='Crie sua senha';tx.append('Olá, ',bold(legacy),'! Agora o Cifras usa senha para identificar você em qualquer aparelho. Crie uma senha com pelo menos 6 caracteres e guarde-a: ela é a sua chave de acesso.');
@@ -3435,7 +3459,7 @@ function askLogin(o){if(authP)return authP;o=o||{};
 /* sessão válida? (a senha pode ter sido trocada pelo banco); senão abre a tela de entrada */
 async function bootAuth(cancel){
   let s=sess();
-  if(s&&navigator.onLine){try{const r=await rpc('cifras_me',{p_id:s.id,p_token:s.token});if(r&&r.ok===false){clearSess();s=null}else if(r&&r.ok&&r.name&&r.name!==s.name){s.name=r.name;saveSess(s)}}catch(e){}}
+  if(s&&navigator.onLine){try{const r=await rpc('cifras_me',{p_id:s.id,p_token:s.token});if(r&&r.ok===false){clearSess();s=null}else if(r&&r.ok){s.name=r.name||s.name;s.editor=!!r.editor;saveSess(s)}}catch(e){}}
   if(s)return s;
   if(!navigator.onLine)return null;
   return askLogin({legacy:legacyName(),cancel:!!cancel})}
@@ -3509,7 +3533,7 @@ async function vFetch(){
     if(JSON.stringify(nd)!==JSON.stringify(VC.data)){VC.data=nd;vSave();vRender();vPruneCache()}
   }catch(e){}finally{VC.busy=false}}
 
-/* card de cada voz: ouvir (sem código) ou enviar/trocar/remover (com código) */
+/* card de cada voz: ouvir (qualquer um) ou enviar/trocar/remover (só editores) */
 function vPlayer(d){
   const w=el('div','na'),bt=el('button'),bar=el('div','nbar'),fl=el('i'),tm=el('span','nd2');
   bt.type='button';bt.setAttribute('aria-label','Tocar ou pausar');bt.innerHTML=NI.play;bar.append(fl);tm.textContent='0:00';tm.style.minWidth='78px';w.append(bt,bar,tm);
@@ -3531,7 +3555,7 @@ function vOpen(k,pick){
   const close=()=>{vPause();$('#md').hidden=true};
   const up=()=>{
     if(pick||(memCode&&(cfg().name||'').trim())){vPick(k);return}
-    unlock('Para enviar o áudio de '+name+', informe o código da banda.').then(ok=>{if(ok)vOpen(k,true)})};
+    unlock('Para enviar o áudio de '+name+', é preciso ter permissão de editor.').then(ok=>{if(ok)vOpen(k,true)})};
   const ro=clsd(VC.id);
   if(!d){if(!ro)btn(pick?'Escolher arquivo':'Fazer upload','',up);btn('Fechar','sec',close)}
   else{if(!ro){btn(pick?'Escolher arquivo':'Trocar áudio','sec',up);btn('Remover','del',()=>vRemove(k))}btn('Fechar','sec',close)}}
@@ -3557,18 +3581,18 @@ async function vUp(k,f){
     if(/forbidden|42501|403|row-level|policy|unauthorized/i.test(e.message))memCode='';
     if(sent)stDel(p);
     $('#md').hidden=true;
-    modal('Não foi possível enviar','Verifique a conexão e o código da banda e tente de novo.',[['OK',1]],'err')}}
+    modal('Não foi possível enviar','Verifique a conexão e tente de novo. Se continuar, sua conta pode ter perdido a permissão de editor.',[['OK',1]],'err')}}
 async function vRemove(k){
   $('#md').hidden=true;vPause();
   rmCard('Remover o áudio de '+vName(k)+'?',async()=>{
     if(!await needOnline())return;
-    if(!memCode&&!await unlock('Para remover o áudio, informe o código da banda.'))return;
+    if(!memCode&&!await unlock('Para remover o áudio, é preciso ter permissão de editor.'))return;
     const sid=VC.id;
     try{
       const r=await rpc('cifras_vocal_clear',{p_code:memCode,p_set:sid,p_voice:k});
       if(r&&r.old)auDelete(r.old);
       if(VC.id===sid){delete VC.data[k];vSave();vRender()}
-    }catch(e){if(/forbidden|42501/i.test(e.message))memCode='';modal('Não foi possível remover','Verifique a conexão e o código da banda e tente de novo.',[['OK',1]],'err')}})}
+    }catch(e){if(/forbidden|42501/i.test(e.message))memCode='';modal('Não foi possível remover','Verifique a conexão e tente de novo. Se continuar, sua conta pode ter perdido a permissão de editor.',[['OK',1]],'err')}})}
 
 /* ±10 s no áudio próprio ou no YouTube (botões « e » logo abaixo do play) */
 function mediaSkip(dt){
@@ -3980,7 +4004,7 @@ $('#sclose').onclick=async()=>{
   const ok=await modal('Encerrar setlist?','Isso apaga do servidor, para todos: a setlist, o chat, a base vocal, os áudios (música e stems) e o PDF da partitura das músicas dela que não estejam em outra setlist. Letras, cifras, partituras e links do YouTube continuam salvos. Só este aparelho guarda uma cópia cinza da setlist por 3 dias; nos outros ela some. Não dá para desfazer.',[['Cancelar',0,'sec'],['Encerrar',1,'del']]);
   if(ok!==1)return;
   if(!await needOnline())return;
-  if(!memCode&&!await unlock('Para encerrar a setlist, informe o código da banda.'))return;
+  if(!memCode&&!await unlock('Para encerrar a setlist, é preciso ter permissão de editor.'))return;
   const id=curSet.id;
   if(pq.some(p=>p.id===id)){await modal('Envie as alterações primeiro','Esta setlist ainda tem alterações que não foram enviadas. Salve e sincronize antes de encerrar.',[['OK',1]],'err');return}
   modal('Encerrando…','Apagando os dados e os arquivos da setlist do servidor.',[],'spin');
@@ -4003,7 +4027,7 @@ $('#sclose').onclick=async()=>{
   }catch(e){
     if(/forbidden|42501/i.test(e.message))memCode='';
     $('#md').hidden=true;
-    modal('Não foi possível encerrar',/notfound/.test(e.message)?'Esta setlist não existe mais no servidor.':'Verifique a conexão e o código da banda e tente de novo.',[['OK',1]],'err')}};
+    modal('Não foi possível encerrar',/notfound/.test(e.message)?'Esta setlist não existe mais no servidor.':'Verifique a conexão e tente de novo. Se continuar, sua conta pode ter perdido a permissão de editor.',[['OK',1]],'err')}};
 clExpire();
 setInterval(()=>{const l=document.querySelectorAll('.cld');if(!l.length)return;const n=Date.now();let ex=false;
   l.forEach(e=>{const r=+e.dataset.end-n;if(r<=0)ex=true;else e.textContent=cdFmt(r)});
@@ -4203,7 +4227,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
   const TRASH='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
   async function del(n){
     if(!navigator.onLine){modal('Sem internet','Conecte-se para excluir um aviso.',[['OK',1]]);return}
-    if(!memCode){const ok=await unlock('Para excluir um aviso, informe o código da banda.');if(!ok)return}
+    if(!memCode){const ok=await unlock('Para excluir um aviso, é preciso ter permissão de editor.');if(!ok)return}
     const go=await modal('Excluir aviso?','"'+n.title+'" será apagado para todos e não poderá ser recuperado.',[['Cancelar',0,'sec'],['Excluir',1]]);
     if(!go)return;
     modal('Excluindo...','',[],'spin');
@@ -4213,7 +4237,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
       $('#md').hidden=true;bell();openN(false);load();
     }catch(e){
       if(/forbidden|42501/.test(e.message))memCode='';
-      modal('Erro','Não foi possível excluir o aviso. Verifique a conexão e o código da banda.',[['OK',1]],'err');
+      modal('Erro','Não foi possível excluir o aviso. Verifique a conexão e se sua conta ainda é de editor.',[['OK',1]],'err');
     }
   }
   async function load(){
@@ -4225,7 +4249,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
   }
   async function create(){
     if(!navigator.onLine){modal('Sem internet','Conecte-se para criar um aviso.',[['OK',1]]);return}
-    if(!memCode){const ok=await unlock('Para criar um aviso, informe o código da banda.');if(!ok)return}
+    if(!memCode){const ok=await unlock('Para criar um aviso, é preciso ter permissão de editor.');if(!ok)return}
     modal('Novo aviso','',[]);
     $('#mdf').innerHTML='<input id="nt1" maxlength="80" placeholder="Título"><textarea id="nt2" rows="4" maxlength="400" placeholder="Texto do aviso" style="margin-top:8px"></textarea><select id="nt3" style="margin-top:8px"><option value="/cifras.html#avisos">Ao tocar, abrir: Avisos</option><option value="/cifras.html#playlist">Ao tocar, abrir: Playlist</option><option value="/cifras.html#setlists">Ao tocar, abrir: Setlists</option><option value="/cifras.html">Ao tocar, abrir: Tela inicial</option></select>';
     const b=$('#mdbt'),no=el('button','btn sec'),ok=el('button','btn');b.innerHTML='';no.textContent='Cancelar';ok.textContent='Enviar aviso';
@@ -4234,7 +4258,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
       const t=$('#nt1').value.trim(),x=$('#nt2').value.trim();if(!t||!x){(t?$('#nt2'):$('#nt1')).focus();return}
       ok.classList.add('busy');
       try{await rpc('cifras_notice_save',{p_code:memCode,p_title:t,p_body:x,p_author:cfg().name||null,p_url:$('#nt3').value});$('#md').hidden=true;load()}
-      catch(e){ok.classList.remove('busy');if(/forbidden|42501/.test(e.message))memCode='';$('#mdx').textContent='Não foi possível enviar o aviso. Verifique a conexão e o código da banda.';$('#mdx').style.color='#e57373'}
+      catch(e){ok.classList.remove('busy');if(/forbidden|42501/.test(e.message))memCode='';$('#mdx').textContent='Não foi possível enviar o aviso. Verifique a conexão e se sua conta ainda é de editor.';$('#mdx').style.color='#e57373'}
     };
     b.append(no,ok);setTimeout(()=>$('#nt1').focus(),60);
   }
@@ -4848,7 +4872,7 @@ function sl(lab,min,max,st,val,f,fn,dbl){
     if(o.m!==2){fn(v,true);pushH(pre)}pre=null};
   return r}
 function errMsg(e){const m=e&&e.message||'';
-  if(/forbidden|42501|403|row-level|policy|unauthorized/i.test(m)){memCode='';return['Código da banda','O código não foi aceito. Abra o Estúdio de novo e informe o código.']}
+  if(/forbidden|42501|403|row-level|policy|unauthorized/i.test(m)){memCode='';return['Sem permissão','Sua conta não tem permissão de editor para usar o Estúdio. Peça ao responsável para liberar o seu acesso.']}
   if(/expired/.test(m))return['Projeto expirado','Este projeto passou dos 7 dias e foi removido.'];
   if(/limit/.test(m))return['Limite de projetos','Você já tem 5 projetos ativos. Exclua um para criar outro.'];
   if(m==='long')return['Áudio longo demais','Cada camada pode ter até 8 minutos.'];
@@ -4927,7 +4951,7 @@ function updCol(){const b=$('#stCol');if(!S.p||!b)return;b.classList.toggle('on'
 function colSheet(){const o=isOwner(),n=[];
   if(o){const r=el('div','stchips'),draw=()=>{r.innerHTML='';r.append(btn('Projeto público: '+(S.p.pub?'ligado':'desligado'),'stchip'+(S.p.pub?' on':''),async()=>{
       if(!await online())return;const v=!S.p.pub;
-      if(v&&await smodal('Tornar público?','Qualquer pessoa da banda com o código poderá ver este projeto na lista “Colaborativos” e editar camadas, clipes e notas até ele expirar. Só você pode renomear, excluir e desligar o modo público.',[['Cancelar',0,'sec'],['Tornar público',1]])!==1)return;
+      if(v&&await smodal('Tornar público?','Qualquer editor da banda poderá ver este projeto na lista “Colaborativos” e editar camadas, clipes e notas até ele expirar. Só você pode renomear, excluir e desligar o modo público.',[['Cancelar',0,'sec'],['Tornar público',1]])!==1)return;
       if(!v&&await smodal('Tirar do público?','Os colaboradores deixam de ver e de editar o projeto. O que eles já salvaram continua nele.',[['Cancelar',0,'sec'],['Tirar do público',1]])!==1)return;
       try{S.dirty=true;await saveNow();await rpc('cifras_studio_pub',{p_code:memCode,p_id:S.p.id,p_owner:cfg().name,p_pub:v});S.p.pub=v;updCol();if(v)pollStart();else clearTimeout(S.poll);draw()}catch(e){fail(e)}}))};draw();
     n.push(sub('Ligue para outras pessoas da banda editarem este projeto junto com você, ao mesmo tempo. As edições aparecem para todos em poucos segundos; se duas pessoas mexerem no mesmo clipe, vale a edição de quem salvou por último.'),r)}

@@ -68,8 +68,6 @@ const ASSETS_TO_PRECACHE = [
     '/emaus_fx.js',
     '/emaus_fx.css',
     '/emaus_fx_frames.js',
-    '/emaus_licoes.js',
-    '/emaus_rec.js',
     '/assets/emauslogo.png',
     '/assets/emaussky.png',
     '/assets/emaus-icon-192.png',
@@ -295,7 +293,7 @@ self.addEventListener('fetch', event => {
     }
 
     // Skybox das cifras: JS próprio (rede primeiro, cache offline) e three.js do CDN (cache primeiro)
-    if (url.origin === self.location.origin && (url.pathname === '/cifras_skybox.js' || url.pathname === '/emaus_skybox.js' || url.pathname === '/emaus_skyfx.js' || url.pathname === '/emaus_cenarios.js' || url.pathname === '/emaus_cenarios.css' || url.pathname === '/emaus_fx.js' || url.pathname === '/emaus_fx.css' || url.pathname === '/emaus_fx_frames.js' || url.pathname === '/emaus_licoes.js' || url.pathname === '/emaus_rec.js' || url.pathname === '/postfx.js' || url.pathname === '/demucs-core.js')) {
+    if (url.origin === self.location.origin && (url.pathname === '/cifras_skybox.js' || url.pathname === '/emaus_skybox.js' || url.pathname === '/emaus_skyfx.js' || url.pathname === '/emaus_cenarios.js' || url.pathname === '/emaus_cenarios.css' || url.pathname === '/emaus_fx.js' || url.pathname === '/emaus_fx.css' || url.pathname === '/emaus_fx_frames.js' || url.pathname === '/postfx.js' || url.pathname === '/demucs-core.js')) {
         event.respondWith(fetch(request).then(r => {
             if (r && r.status === 200) { const c = r.clone(); caches.open(CACHE_NAME).then(ch => ch.put(request, c)); }
             return r;

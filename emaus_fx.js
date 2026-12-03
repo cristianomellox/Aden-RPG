@@ -20,6 +20,8 @@ const MAXPX = 1024;
 let TOP = {};
 let THREE = null, TWEEN = null, shopMod = null, R = null, scene = null, cam = null, mesh = null, matName = null, matFrame = null;
 const shopMats = {};
+const badStyle = {};          // estilos cujo shader não compilou (usam a moldura simples no lugar)
+let curStyle = 0, QUAL = 1, slowSince = 0;   // QUAL: qualidade adaptativa (1 = cheia)
 const items = new Map();               // elemento -> item
 let raf = 0, last = 0, scanQ = 0;
 
@@ -159,101 +161,19 @@ void main(){
 // ---------------------------------------------------------------------
 // MOTOR
 // ---------------------------------------------------------------------
-// ---------- explosão de ACERTO / ERRO (Lições): desenhada num canvas temporário, ~1,9 s ----------
-const FS_BURST = `
-precision highp float;
-varying vec2 vUv; uniform float uK, uKind;
-const float TAU = 6.28318530718, PI = 3.14159265359;
-float h(float n){ return fract(sin(n * 91.345) * 47453.5453); }
-vec3 hsv(float hh, float s, float v){ vec3 c = clamp(abs(mod(hh * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); return v * mix(vec3(1.), c, s); }
-mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
-float star4(vec2 d, float k){ return exp(-dot(d, d) * k) + (exp(-abs(d.x) * k * .064) * exp(-abs(d.y) * k * .007) + exp(-abs(d.y) * k * .064) * exp(-abs(d.x) * k * .007)) * .5; }
-void main(){
-  vec2 p = (vUv - .5) * 2.; float r = length(p), an = atan(p.y, p.x), k = uK;
-  float e = 1. - pow(1. - k, 3.);
-  vec3 col = vec3(0.); float al = 0.;
-  if(uKind < 1.5){
-    // ACERTO: ondas de luz, clarão, faíscas e confete
-    float w1 = exp(-pow((r - e * .95) * 13., 2.)) * (1. - k);
-    float w2 = exp(-pow((r - e * .62) * 16., 2.)) * (1. - k) * .8;
-    col += vec3(1., .88, .45) * w1 + vec3(.45, 1., .6) * w2; al = max(al, max(w1, w2));
-    float fl = exp(-r * r * 8.) * (1. - smoothstep(0., .4, k)) * 1.2;
-    col += vec3(1., .97, .8) * fl; al = max(al, fl);
-    float st = star4(p, 900.) * (1. - smoothstep(0., .55, k));
-    col += vec3(1., .95, .7) * st; al = max(al, st);
-    for(int i = 0; i < 40; i++){
-      float fi = float(i), a = h(fi) * TAU, sp = .3 + .6 * h(fi + 11.);
-      vec2 pos = vec2(cos(a), sin(a)) * sp * e + vec2(0., -.2 * k * k);
-      vec2 d = p - pos;
-      float s = exp(-dot(d, d) * (2400. + h(fi + 5.) * 3200.)) * (1. - k * .9);
-      col += hsv(.09 + h(fi + 2.) * .14, .55, 1.) * s * 1.5; al = max(al, s);
-    }
-    for(int j = 0; j < 26; j++){
-      float fj = float(j);
-      vec2 pos = vec2((h(fj + 30.) - .5) * 1.7 + sin(k * 8. + fj) * .05, .98 - k * 1.95 * (.55 + h(fj + 40.) * .6));
-      vec2 d = rot(k * 9. + fj) * (p - pos);
-      float m = (1. - smoothstep(.014, .02, abs(d.x))) * (1. - smoothstep(.007, .011, abs(d.y))) * (1. - smoothstep(.72, 1., k));
-      col += hsv(h(fj + 60.), .75, 1.) * m; al = max(al, m);
-    }
-  } else {
-    // ERRO: clarão vermelho, rachaduras e estilhaços que caem
-    float fl = exp(-r * r * 3.) * (1. - smoothstep(0., .3, k));
-    col += vec3(1., .12, .08) * fl * .8; al = max(al, fl * .7);
-    for(int i = 0; i < 9; i++){
-      float fi = float(i), a0 = h(fi) * TAU;
-      float jag = (sin(r * 38. + fi * 3.) * .5 + sin(r * 71. + fi) * .25) * .07;
-      float d = abs(mod(an - a0 + jag + PI, TAU) - PI);
-      float cr = exp(-pow(d * r * 60., 2.)) * step(r, e * .92) * (1. - k) * smoothstep(0., .05, r);
-      col += vec3(1., .32, .18) * cr * 1.3; al = max(al, cr);
-    }
-    for(int j = 0; j < 20; j++){
-      float fj = float(j), a = h(fj) * TAU;
-      vec2 pos = vec2(cos(a), sin(a)) * (.08 + e * .55 * h(fj + 3.)) + vec2(0., -k * k * .95 * (.5 + h(fj + 9.)));
-      vec2 d = rot(k * 7. * (h(fj + 7.) - .5) * 2.) * (p - pos);
-      float m = (1. - smoothstep(.8, 1., abs(d.x) / .032 + abs(d.y) / .055)) * (1. - smoothstep(.65, 1., k));
-      col += mix(vec3(.45, .08, .08), vec3(.95, .3, .2), h(fj + 15.)) * m; al = max(al, m);
-    }
-  }
-  float fade = 1. - smoothstep(.86, .99, r);
-  col *= fade; al *= fade;
-  float A = clamp(max(al, max(col.r, max(col.g, col.b))), 0., 1.);
-  gl_FragColor = vec4(min(col, vec3(A)), A);
-}`;
-const bursts = [];
-let matBurst = null;
-function drawBurst(b, now) {
-  const k = Math.min(1, (now - b.born) / b.dur);
-  if (k >= 1 || !b.cv.isConnected) { b.cv.remove(); const i = bursts.indexOf(b); if (i >= 0) bursts.splice(i, 1); return; }
-  mesh.material = matBurst; matBurst.uniforms.uK.value = k; matBurst.uniforms.uKind.value = b.kind === 'bad' ? 2 : 1;
-  R.setScissorTest(true); R.setViewport(0, 0, b.w, b.w); R.setScissor(0, 0, b.w, b.w);
-  R.clear(); R.render(scene, cam);
-  b.ctx.clearRect(0, 0, b.w, b.w);
-  b.ctx.drawImage(R.domElement, 0, MAXPX - b.w, b.w, b.w, 0, 0, b.w, b.w);
-}
-function startBurst(kind, host, dur) {
-  if (!R || !host) return false;
-  const sz = Math.max(80, Math.min(host.clientWidth || 300, host.clientHeight || 300));
-  const sc = Math.min(Math.min(window.devicePixelRatio || 1, 2.5), MAXPX / sz);
-  const cv = document.createElement('canvas'); cv.className = 'fxb'; cv.setAttribute('aria-hidden', 'true');
-  cv.width = cv.height = Math.round(sz * sc); cv.style.width = cv.style.height = sz + 'px';
-  host.appendChild(cv);
-  bursts.push({ kind, cv, ctx: cv.getContext('2d'), w: cv.width, born: performance.now(), dur: dur || 1900 });
-  kick(); return true;
-}
-
 async function initGL() {
   try {
     THREE = await import('three');
     try { TWEEN = await import('@tweenjs/tween.js'); } catch (_) { TWEEN = null; }
     import('/emaus_fx_frames.js').then((m) => { shopMod = m; }).catch(() => {});
     R = new THREE.WebGLRenderer({ alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: 'low-power' });
+    try { R.debug.onShaderError = (gl, program, vs, fs) => { if (curStyle) badStyle[curStyle] = true; try { console.warn('[emaus_fx] shader da moldura', curStyle, 'falhou; usando moldura simples'); } catch (_) {} }; } catch (_) {}
     R.setPixelRatio(1); R.setSize(MAXPX, MAXPX, false); R.setClearColor(0x000000, 0); R.autoClear = false;
     scene = new THREE.Scene();
     cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const mk = (fs, uni) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: uni, transparent: false, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
     matName = mk(FS_NAME, { uTex: { value: null }, uT: { value: 0 }, uTier: { value: 1 }, uPx: { value: new THREE.Vector2(1, 1) } });
     matFrame = mk(FS_FRAME, { uT: { value: 0 }, uTier: { value: 1 }, uRin: { value: .6 }, uRout: { value: .7 }, uIn: { value: 1 } });
-    matBurst = mk(FS_BURST, { uK: { value: 0 }, uKind: { value: 1 } });
     mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), matName); mesh.frustumCulled = false; scene.add(mesh);
   } catch (e) { R = null; }
 }
@@ -374,7 +294,7 @@ function layout(it) {
     return true;
   }
   const D = el.offsetWidth; if (!D) return false;
-  const S = Math.round(D * (it.style ? 1.8 : 1.5)), sc = Math.min(dpr, MAXPX / S);
+  const S = Math.round(D * (it.style ? 2.2 : 1.5)), sc = Math.min(it.style ? Math.min(dpr, 2) * QUAL : dpr, MAXPX / S);
   const key = [D, S, sc, it.style].join('|');
   if (key !== it.key) {
     it.key = key;
@@ -402,10 +322,14 @@ function drawItem(it, t) {
   if (it.kind === 'n') {
     mesh.material = matName; const u = matName.uniforms;
     u.uTex.value = it.tex; u.uT.value = t; u.uTier.value = it.tier; u.uPx.value.set(w, h);
-  } else if (it.style) {
+  } else if (it.style && !badStyle[it.style]) {
     const m = shopMat(it.style); if (!m) return;
+    curStyle = it.style;
     mesh.material = m; const u = m.uniforms;
     u.uT.value = t + it.style * 1.3; u.uRin.value = it.rin; u.uRout.value = it.rout; u.uIn.value = Math.min(inV, 1);
+  } else if (it.style) {
+    mesh.material = matFrame; const u = matFrame.uniforms;
+    u.uT.value = t + it.style * 1.3; u.uTier.value = 2; u.uRin.value = it.rin; u.uRout.value = it.rout; u.uIn.value = Math.min(inV, 1);
   } else {
     mesh.material = matFrame; const u = matFrame.uniforms;
     u.uT.value = t + it.tier * 1.7; u.uTier.value = it.tier; u.uRin.value = it.rin; u.uRout.value = it.rout; u.uIn.value = Math.min(inV, 1);
@@ -418,15 +342,17 @@ function drawItem(it, t) {
 
 function loop(ts) {
   raf = requestAnimationFrame(loop);
-  if (document.hidden || !R || (!items.size && !bursts.length)) return;
+  if (document.hidden || !R || !items.size) return;
   if (ts - last < (REDUCED ? 500 : 33)) return;     // ~30 quadros/s (economiza bateria)
-  last = ts;
+  const dtf = ts - last; last = ts;
+  if (!REDUCED && QUAL > .5) {
+    if (dtf > 60) { if (!slowSince) slowSince = ts; else if (ts - slowSince > 2500) { QUAL = Math.max(.5, QUAL * .8); slowSince = 0; items.forEach((x) => { x.key = ''; }); } } else slowSince = 0;
+  }
   if (TWEEN) TWEEN.update(ts);
   const t = REDUCED ? 3.2 : ts / 1000;
   items.forEach((it) => { if (it.cv && it.el.isConnected && visible(it.el)) drawItem(it, t); });
-  for (const b of bursts.slice()) drawBurst(b, performance.now());
 }
-function kick() { if (R && (items.size || bursts.length) && !raf) raf = requestAnimationFrame(loop); if (!items.size && !bursts.length && raf) { cancelAnimationFrame(raf); raf = 0; } }
+function kick() { if (R && items.size && !raf) raf = requestAnimationFrame(loop); if (!items.size && raf) { cancelAnimationFrame(raf); raf = 0; } }
 
 // ---------------------------------------------------------------------
 // API
@@ -435,7 +361,6 @@ const api = {
   engine: false,
   setTop(top) { TOP = top && typeof top === 'object' ? top : {}; scheduleScan(); },
   scan() { scheduleScan(); },
-  burst(kind, host, ms) { return startBurst(kind, host, ms); },      // 'ok' | 'bad'
 };
 
 (async () => {

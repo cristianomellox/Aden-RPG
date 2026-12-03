@@ -387,6 +387,12 @@ video(){ /* tela dourada com botão de play e barra de progresso */
   const bar=me(BX(1,.05,.03),mat(0xf0c850,.6,.3,{emissive:0xffc94a,emissiveIntensity:.7}),0,-.33,.1);bar.geometry.translate(.5,0,0);bar.position.x=-.5;sc.add(bar);
   g.add(sc,me(CY(.07,.07,.3,14),BRONZE,0,-.52,0),me(CY(.4,.46,.08,32),GOLD,0,-.72,0));
   return{g,fit:.92,tick(t){g.rotation.y=Math.sin(t*.8)*.5;g.rotation.x=-.06;play.scale.setScalar(1+.1*Math.sin(t*3));bar.scale.x=Math.max(.02,(t*.3)%1)}}},
+eventos(){ /* megafone dourado com ondas de som */
+  const g=new T.Group(),m=new T.Group();g.add(m);
+  m.add(me(CY(.2,.2,.5,24),BRONZE,-.55,0,0,0,0,-Math.PI/2),me(CY(.68,.22,.8,36),GOLD,.1,0,0,0,0,-Math.PI/2),me(new T.TorusGeometry(.68,.05,12,40),PEARL,.5,0,0,0,Math.PI/2,0),me(BX(.17,.5,.17),DARK,-.32,-.42,0,0,0,.25));
+  const waves=[0,1,2].map(i=>{const wm=mat(0xf0c850,.5,.3,{emissive:0xffc94a,emissiveIntensity:0});const w=me(new T.TorusGeometry(.5+i*.26,.03,8,40,1.1),wm,.55,0,0,0,0,-.55);m.add(w);return{w,wm}});
+  m.rotation.z=.12;
+  return{g,fit:.82,tick(t){g.rotation.y=Math.sin(t*.8)*.45;g.rotation.x=-.08;waves.forEach((o,i)=>{const a=Math.max(0,Math.sin(t*3-i*.9));o.wm.emissiveIntensity=a*1.1;o.w.scale.setScalar(1+a*.06)})}}},
 loja(){ /* pilha de moedas com uma moeda em pé com a cruz */
   const g=new T.Group();
   [0,1,2].forEach(i=>g.add(me(CY(.62,.62,.13,40),GOLD,0,-.7+i*.15,0)));
@@ -636,6 +642,7 @@ raf=requestAnimationFrame(frame);
 <link rel="stylesheet" href="/emaus_cenarios.css">
 <link rel="stylesheet" href="/emaus_fx.css">
 <link rel="stylesheet" href="/emaus_reunioes.css">
+<link rel="stylesheet" href="/emaus_eventos.css">
 <link rel="stylesheet" href="/emaus_pontos.css">
 <script>window.EmausFX=window.EmausFX||{q:[],setTop(t){this.q.push(['setTop',[t]])},scan(){}}</script>
 </head>
@@ -712,15 +719,16 @@ raf=requestAnimationFrame(frame);
   <button class="bk" data-back aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button>
   <div class="mh"><div class="mt">Reuniões</div><div class="ms">Terças · 19h às 22h</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
   <div class="pfcards" style="margin-top:22px">
-    <button class="pc" id="rnEntrar"><span class="ic3" data-i3="entrar"><svg viewBox="0 0 64 64"><path d="M14 58V26a18 18 0 0136 0v32M8 58h48"/><path d="M24 58V30a8 8 0 0116 0v28"/></svg></span><span class="pcn">Entrar</span><span class="pcs">Escolher a reunião</span></button>
+    <button class="pc" id="rnEntrar"><span class="ic3" data-i3="entrar"><svg viewBox="0 0 64 64"><path d="M14 58V26a18 18 0 0136 0v32M8 58h48"/><path d="M24 58V30a8 8 0 0116 0v28"/></svg></span><span class="pcn">Reunião</span><span class="pcs">Escolher a reunião</span></button>
     <button class="pc dim" id="rnCk"><span class="ic3" data-i3="checkin"><svg viewBox="0 0 64 64"><path d="M32 58s18-15 18-30a18 18 0 10-36 0c0 15 18 30 18 30z"/><path d="M24 28l6 6 11-12"/></svg></span><span class="pcn">Check-in de Presença</span><span class="pcs" id="rnSt">Terças, 19h às 22h</span></button>
+    <button class="pc" id="rnEv"><span class="ic3" data-i3="eventos"><svg viewBox="0 0 64 64"><path d="M8 26v12a2 2 0 002 2h8l16 12V12L18 24h-8a2 2 0 00-2 2zM44 24a12 12 0 010 16M50 17a21 21 0 010 30"/></svg></span><span class="pcn">Eventos &amp; Evangelismo</span><span class="pcs">Próximos eventos</span></button>
   </div>
 </section>
 
-<!-- REUNIÕES · lista (Entrar) -->
+<!-- REUNIÕES · lista (card Reunião) -->
 <section class="pg" id="rnLista">
   <button class="bk" data-back aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button>
-  <div class="mh"><div class="mt">Entrar</div><div class="ms">Escolha a reunião</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
+  <div class="mh"><div class="mt">Reunião</div><div class="ms">Escolha a reunião</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
   <div class="rvlist" id="rvList"></div>
 </section>
 
@@ -734,6 +742,21 @@ raf=requestAnimationFrame(frame);
     <button class="pc" id="rmVid"><span class="ic3" data-i3="video"><svg viewBox="0 0 64 64"><rect x="6" y="12" width="52" height="38" rx="6"/><path d="M26 22l16 9-16 9zM20 58h24"/></svg></span><span class="pcn">Resumo em Vídeo</span><span class="pcs" id="rmVidSt">&nbsp;</span></button>
   </div>
   <div class="rmfin"><button class="btn sec" id="rmFinish" hidden>Finalizar reunião</button></div>
+</section>
+
+<!-- EVENTOS & EVANGELISMO · lista -->
+<section class="pg" id="rnEvLista">
+  <button class="bk" data-back aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button>
+  <div class="mh"><div class="mt">Eventos &amp; Evangelismo</div><div class="ms">Escolha o evento</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
+  <div class="orc" id="evAddW" hidden><button class="btn" id="evAdd"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Adicionar evento</button></div>
+  <div class="rvlist" id="evItems"></div>
+</section>
+
+<!-- EVENTOS & EVANGELISMO · tela do evento (vídeo + descrição) -->
+<section class="pg" id="rnEvento">
+  <button class="bk" data-back aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button>
+  <div class="mh rmhead"><div class="mt" id="evTitle">Evento</div><div class="ms" id="evWhen">&nbsp;</div><span class="rmchip" id="evChip" hidden></span><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
+  <div class="evwrap" id="evBody"></div>
 </section>
 
 <!-- NOTIFICAÇÕES -->
@@ -916,6 +939,19 @@ raf=requestAnimationFrame(frame);
   <button id="lnkX" hidden></button>
 </div></div>
 
+<div class="ov" id="evForm"><div class="rnbox">
+  <div class="ct" id="evfT">Novo evento</div>
+  <label for="evfTitle">Título</label><input id="evfTitle" type="text" maxlength="120" autocomplete="off" placeholder="Ex.: Evangelismo na praça">
+  <div class="evrow"><div><label for="evfDay">Data</label><input id="evfDay" type="date"></div><div><label for="evfTime">Hora (opcional)</label><input id="evfTime" type="time"></div></div>
+  <label for="evfVid">Vídeo do YouTube (opcional)</label><input id="evfVid" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="youtube.com/watch?v=… ou youtu.be/…">
+  <div class="evhint">O vídeo não começa sozinho: quem abrir o evento toca quando quiser.</div>
+  <label for="evfDesc">Descrição</label><textarea id="evfDesc" maxlength="4000" placeholder="Local, horário de saída, o que levar…"></textarea>
+  <div class="rncnt"><span></span><span id="evfCnt">0/4000</span></div>
+  <div class="rnerr" id="evfErr" role="alert"></div>
+  <div class="row-btns"><button class="btn sec" id="evfNo">Cancelar</button><button class="btn" id="evfOk">Salvar</button></div>
+  <button id="evfX" hidden></button>
+</div></div>
+
 <div class="ov" id="rnVid"><div class="vpw">
   <div class="pht"><span>&nbsp;</span><button id="vpClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
   <div class="vptt"><b id="vpTitle">Resumo da reunião</b><span id="vpSub"></span></div>
@@ -973,6 +1009,7 @@ raf=requestAnimationFrame(frame);
 <script type="module" src="/emaus_licoes.js"></script>
 <script type="module" src="/emaus_fx.js"></script>
 <script type="module" src="/emaus_reunioes.js"></script>
+<script type="module" src="/emaus_eventos.js"></script>
 <script type="module" src="/emaus_notif.js"></script>
 
 <script>
@@ -1224,13 +1261,14 @@ const forbidden=e=>/42501|forbidden/i.test(String(e&&e.message||e));
 function relogin(){LS.del('emaus.sess');try{Object.keys(localStorage).filter(k=>k.indexOf('emaus.c.')===0).forEach(k=>localStorage.removeItem(k))}catch(e){}location.hash='';location.reload()}
 
 /* ---------- rotas ---------- */
-function parse(){const h=location.hash.replace(/^#/,'');if(h==='membros')return{s:'membros'};if(h==='ranking')return{s:'ranking'};if(h==='reunioes')return{s:'reunioes'};if(h==='reunioes-entrar')return{s:'rlist'};{const mr=h.match(/^reuniao-(\d{4}-\d{2}-\d{2})$/);if(mr)return{s:'rmeet',day:mr[1]}}if(h==='cenarios')return{s:'cenarios'};if(h==='licoes')return{s:'licoes'};if(h==='cenarios-biblico')return{s:'cena',m:'biblico'};if(h==='cenarios-ateu')return{s:'cena',m:'ateu'};if(h==='perfil')return{s:'perfil',id:null};
+function parse(){const h=location.hash.replace(/^#/,'');if(h==='membros')return{s:'membros'};if(h==='ranking')return{s:'ranking'};if(h==='reunioes')return{s:'reunioes'};if(h==='reunioes-entrar')return{s:'rlist'};if(h==='reunioes-eventos')return{s:'evlist'};{const me2=h.match(/^evento-([0-9a-f-]{36})$/i);if(me2)return{s:'evento',id:me2[1].toLowerCase()}}{const mr=h.match(/^reuniao-(\d{4}-\d{2}-\d{2})$/);if(mr)return{s:'rmeet',day:mr[1]}}if(h==='cenarios')return{s:'cenarios'};if(h==='licoes')return{s:'licoes'};if(h==='cenarios-biblico')return{s:'cena',m:'biblico'};if(h==='cenarios-ateu')return{s:'cena',m:'ateu'};if(h==='perfil')return{s:'perfil',id:null};
   const m=h.match(/^perfil-([0-9a-f-]{36})$/i);return m?{s:'perfil',id:m[1].toLowerCase()}:{s:'home'}}
-function show(n){const ID={cena:'cenaLobby',rlist:'rnLista',rmeet:'rnMeet'};['membros','perfil','ranking','reunioes','cenarios','cenaLobby','licoes','rnLista','rnMeet'].forEach(x=>$('#'+x).classList.toggle('open',x===(ID[n]||n)));
+function show(n){const ID={cena:'cenaLobby',rlist:'rnLista',rmeet:'rnMeet',evlist:'rnEvLista',evento:'rnEvento'};['membros','perfil','ranking','reunioes','cenarios','cenaLobby','licoes','rnLista','rnMeet','rnEvLista','rnEvento'].forEach(x=>$('#'+x).classList.toggle('open',x===(ID[n]||n)));
   if(window.EmausPodium){if(n==='ranking')EmausPodium.start();else EmausPodium.stop()}B.classList.toggle('onhome',!n);if(n!=='perfil')stopCover($('#pfCover'));
   const keep=n==='cenarios'||n==='cena'||n==='licoes';B.classList.toggle('skyon',keep);   /* cenários: o MESMO skybox da tela inicial continua girando */
   const sky=window.EmausSkybox;if(sky&&sky.pause){if(n&&!keep)sky.pause();else sky.resume()}}
 const licao=(fn,...a)=>{const C=window.EmausLicao;if(C&&C[fn])C[fn](...a);else(window.EmausLicao=C||{q:[]}).q.push([fn,a])};
+const ev=(fn,...a)=>{const C=window.EmausEv;if(C&&C[fn])C[fn](...a);else(window.EmausEv=C||{q:[]}).q.push([fn,a])};
 const reun=(fn,...a)=>{const C=window.EmausReun;if(C&&C[fn])C[fn](...a);else(window.EmausReun=C||{q:[]}).q.push([fn,a])};
 const ntf=(fn,...a)=>{const C=window.EmausNotif;if(C&&C[fn])C[fn](...a);else(window.EmausNotif=C||{q:[]}).q.push([fn,a])};
 const cena=(fn,...a)=>{const C=window.EmausCena;if(C&&C[fn])C[fn](...a);else(window.EmausCena=C||{q:[]}).q.push([fn,a])};
@@ -1242,6 +1280,8 @@ function route(){
   else if(r.s==='reunioes'){show('reunioes');ckPaint();reun('warm')}
   else if(r.s==='rlist'){show('rlist');reun('openList')}
   else if(r.s==='rmeet'){show('rmeet');reun('openMeet',r.day)}
+  else if(r.s==='evlist'){show('evlist');ev('openList')}
+  else if(r.s==='evento'){show('evento');ev('openEvent',r.id)}
   else if(r.s==='cenarios'){show('cenarios');cena('openHub')}
   else if(r.s==='licoes'){show('licoes');licao('openHub')}
   else if(r.s==='cena'){show('cena');cena('openLobby',r.m)}
@@ -1270,6 +1310,7 @@ const OVS=[
   {id:'cenaRes',el:$('#cenaRes'),open:clsOpen,close:()=>{const b=$('#rsBack');if(b)b.click()}},
   {id:'licPalco',el:$('#licPalco'),open:clsOpen,close:()=>{},guard:()=>{const C=window.EmausLicao;return C&&C.confirmExit?C.confirmExit():Promise.resolve(true)}},
   {id:'licRes',el:$('#licRes'),open:clsOpen,close:()=>{const b=$('#lrBack');if(b)b.click()}},
+  {id:'evForm',el:$('#evForm'),open:clsOpen,close:()=>$('#evfX').click()},
   {id:'rnLink',el:$('#rnLink'),open:clsOpen,close:()=>$('#lnkX').click()},
   {id:'rnPed',el:$('#rnPed'),open:clsOpen,close:()=>$('#pedX').click()},
   {id:'rnMini',el:$('#rnMini'),open:clsOpen,close:()=>$('#rnMiniX').click()},

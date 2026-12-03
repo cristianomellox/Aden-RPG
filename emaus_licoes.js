@@ -566,9 +566,22 @@ function nextStep() {
 // ---------------------------------------------------------------------
 const ICO_OK = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><polyline points="18 33 28 43 47 22"/></svg>';
 const ICO_BAD = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><line x1="21" y1="21" x2="43" y2="43"/><line x1="43" y1="21" x2="21" y2="43"/></svg>';
+// Reserva (sem WebGL): clarão em CSS na tela inteira
+function cssFlash(ok, host) {
+  const f = document.createElement('div'); f.className = 'lc-flash ' + (ok ? 'ok' : 'bad');
+  host.insertBefore(f, host.firstChild); setTimeout(() => f.remove(), 1700);
+}
+// Efeito de TELA CHEIA (three.js, em emaus_fx.js). Retorna true se o WebGL desenhou.
+function fullBurst(kind, host, ms) {
+  let ok = false;
+  try { ok = !!(window.EmausFX && window.EmausFX.burst && window.EmausFX.burst(kind, host, ms)); } catch (_) {}
+  if (!ok) cssFlash(kind === 'ok', host);
+  return ok;
+}
 function playResultFx(ok) {
   const host = g$('#lcFx'); host.innerHTML = '';
-  try { if (window.EmausFX && window.EmausFX.burst) window.EmausFX.burst(ok ? 'ok' : 'bad', host, 1900); } catch (_) {}
+  try { if (navigator.vibrate) navigator.vibrate(ok ? [40, 50, 40, 50, 90] : [160, 70, 160]); } catch (_) {}
+  fullBurst(ok ? 'ok' : 'bad', host, ok ? 2800 : 2500);
   const ico = document.createElement('div'); ico.className = 'lc-ico ' + (ok ? 'ok' : 'bad'); ico.innerHTML = (ok ? ICO_OK : ICO_BAD) + `<b>${ok ? 'Certo!' : 'Errou'}</b>`;
   host.appendChild(ico);
   const T = S.TWEEN;
@@ -576,11 +589,12 @@ function playResultFx(ok) {
     const o = { s: 0.2, r: ok ? -25 : 25, a: 0, y: 24 };
     const apply = () => { ico.style.opacity = o.a; ico.style.transform = `translate(-50%,-50%) translateY(${o.y}px) scale(${o.s}) rotate(${o.r}deg)`; };
     apply();
-    const tin = new T.Tween(o).to({ s: 1, r: 0, a: 1, y: 0 }, 520).easing(ok ? T.Easing.Back.Out : T.Easing.Elastic.Out).onUpdate(apply);
-    const tout = new T.Tween(o).to({ a: 0, s: 1.15, y: -18 }, 420).delay(1000).easing(T.Easing.Quadratic.In).onUpdate(apply).onComplete(() => { ico.remove(); stop = true; });
-    tin.chain(tout).start();
+    const tin = new T.Tween(o).to({ s: 1.12, r: 0, a: 1, y: 0 }, 560).easing(ok ? T.Easing.Back.Out : T.Easing.Elastic.Out).onUpdate(apply);
+    const pulse = new T.Tween(o).to({ s: 1 }, 260).easing(T.Easing.Quadratic.Out).onUpdate(apply);
+    const tout = new T.Tween(o).to({ a: 0, s: 1.25, y: -22 }, 460).delay(1250).easing(T.Easing.Quadratic.In).onUpdate(apply).onComplete(() => { ico.remove(); stop = true; });
+    tin.chain(pulse); pulse.chain(tout); tin.start();
     let stop = false; const loop = (t) => { T.update(t); if (!stop) requestAnimationFrame(loop); }; requestAnimationFrame(loop);
-  } else { ico.classList.add('css'); setTimeout(() => ico.remove(), 1800); }
+  } else { ico.classList.add('css'); setTimeout(() => ico.remove(), 2000); }
 }
 
 // ---------------------------------------------------------------------
@@ -677,7 +691,11 @@ function showResult(r, p) {
   requestAnimationFrame(() => setTimeout(() => {
     g$('#lrArc').style.strokeDashoffset = String(C * (1 - clamp(c / TOTAL, 0, 1)));
     countUp(g$('#lrNum'), c, 1400); countUp(g$('#lrPts'), r.points || 0, 1700);
-    try { if (c >= 7 && window.EmausFX?.burst) window.EmausFX.burst('ok', g$('#lrFx'), 2200); } catch (_) {}
+    if (c >= 7) {
+      let fx = g$('#lrFx');
+      if (!fx) { fx = document.createElement('div'); fx.id = 'lrFx'; fx.className = 'lc-fx'; g$('#licRes').appendChild(fx); }
+      fullBurst('ok', fx, c === 10 ? 4200 : 3200);
+    }
   }, 250));
 }
 function closeResult() { g$('#licRes').classList.remove('open'); window.__cenaStatus = null; renderHub(true); }

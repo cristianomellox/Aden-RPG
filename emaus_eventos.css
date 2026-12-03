@@ -1,0 +1,30 @@
+/* Emaús · EVENTOS & EVANGELISMO (lista, tela do evento com player + descrição, janela do editor) */
+#rnEvLista .mt,#rnEvento .mt{overflow-wrap:anywhere}
+#evItems.rvlist{margin-top:18px}
+.rvc.ev .evt{display:block;width:100%;font-family:var(--serif);font-weight:700;font-size:1.05rem;color:#fff;line-height:1.3;overflow-wrap:anywhere}
+.rvc.ev.past .evt{color:#c9c3d4}
+.rvc.ev .evv{display:inline-flex;align-items:center;gap:5px;font-size:.72rem;color:var(--gold2)}
+.rvc.ev .evv svg{width:13px;height:13px;fill:currentColor;stroke:none}
+.evempty{padding:46px 18px;text-align:center;color:var(--mut);line-height:1.6;font-size:.92rem}
+#evAddW{margin-top:16px}
+/* tela do evento */
+.evwrap{width:100%;max-width:720px;margin:0 auto;padding:6px 16px calc(34px + env(safe-area-inset-bottom,0px))}
+.evpl{margin-top:16px}
+.evpl .vp{margin-top:0}
+#rnEvento.evfull{z-index:355}
+.evdesc{margin:18px 0 0;padding:16px 16px 18px;border-radius:18px;border:1px solid var(--ln);background:linear-gradient(160deg,rgba(40,32,54,.8),rgba(10,10,16,.92));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 24px rgba(0,0,0,.5);color:#e9e3d2;font-size:1rem;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.evdesc a{color:var(--gold2);text-decoration:underline;text-underline-offset:2px}
+.evdesc.none{color:var(--mut);text-align:center;white-space:normal}
+.evact{display:flex;gap:10px;margin-top:16px}
+.evact .btn{flex:1;margin:0}
+.evact .btn.dg{border-color:rgba(230,120,110,.55);color:#f2a49c}
+/* janela do editor */
+#evForm{z-index:357;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.8);overflow-y:auto}
+#evForm .rnbox{max-height:100%;overflow-y:auto}
+#evForm label{display:block;margin:12px 2px 5px;font-size:.78rem;letter-spacing:.06em;color:var(--mut);text-align:left}
+#evForm input{width:100%;background:#0b0a11;color:#fff;border:1px solid #2c2838;border-radius:14px;padding:12px 14px;font:inherit;font-size:16px;line-height:1.45;outline:none;transition:border-color .2s,box-shadow .2s;color-scheme:dark}
+#evForm textarea{min-height:140px}
+#evForm input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,180,90,.16)}
+#evForm .evrow{display:flex;gap:10px}#evForm .evrow>div{flex:1;min-width:0}
+#evForm .evhint{margin:5px 2px 0;font-size:.74rem;color:var(--mut);line-height:1.4;text-align:left}
+#evForm .busy{opacity:.6;pointer-events:none}

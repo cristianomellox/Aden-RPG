@@ -1,6 +1,7 @@
 // =====================================================================
 // emaus_fx.js — Efeitos do TOP 3 do ranking (three.js)
 //   • NOME: letras metálicas animadas (ouro 1º · prata 2º · bronze 3º), com brilho que varre, faíscas e aura.
+//   • BURST: efeito de tela cheia de acerto/erro das Lições (EmausFX.burst('ok'|'bad', host, ms)).
 //   • MOLDURA do avatar: anel metálico animado com arco de luz, aura pulsante, raios, cometa, estrelinhas e faíscas.
 // Como funciona: UM renderer WebGL compartilhado (sem canvas/contexto por elemento) desenha cada efeito e o copia
 // para um <canvas> 2D colocado sobre o nome / o avatar. Só desenha o que está visível na tela.
@@ -355,12 +356,237 @@ function loop(ts) {
 function kick() { if (R && items.size && !raf) raf = requestAnimationFrame(loop); if (!items.size && raf) { cancelAnimationFrame(raf); raf = 0; } }
 
 // ---------------------------------------------------------------------
+// BURST — efeito de TELA CHEIA para acerto / erro das Lições (three.js)
+//   'ok'  : clarão verde-dourado, ondas de choque, raios de luz, estrelas e confete de 3 canhões (cantos + centro).
+//   'bad' : clarão vermelho, tela que trinca (vidro estilhaçado), bordas pulsando, tremor e cacos caindo.
+// Usa um renderer PRÓPRIO (cobre a tela inteira, em proporção real), criado só na primeira vez e reaproveitado.
+// burst(kind, host, ms) → true se desenhou; false se não há WebGL (quem chamou usa o clarão em CSS).
+// ---------------------------------------------------------------------
+const FS_BURST = `
+precision highp float;
+varying vec2 vUv; uniform float uT, uKind, uAsp, uDur;
+const float TAU = 6.28318530718;
+float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+vec2 h22(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+void main(){
+  vec2 p = (vUv - .5) * 2.; p.x *= uAsp;                       // altura vai de -1 a 1; largura acompanha a tela
+  vec2 q = p - vec2(0., .12);                                  // centro do efeito = onde fica o ícone
+  float t = uT, len = length(q), an = atan(q.y, q.x);
+  float e = length((vUv - .5) * 2.);
+  float edge = smoothstep(.4, 1.3, e);
+  float outF = 1. - smoothstep(uDur - .6, uDur, t);
+  vec3 rgb = vec3(0.); float da = 0.;
+
+  if(uKind > .5){
+    rgb += vec3(.55, 1., .7) * exp(-t * 4.5) * .55;                                              // clarão
+    float pulse = .5 + .5 * sin(t * 10. - 1.2);
+    rgb += vec3(.25, 1., .5) * pow(edge, 1.6) * (.45 + .55 * pulse) * exp(-t * 1.0) * 1.3;       // moldura verde pulsando
+    rgb += vec3(1., .85, .3) * pow(edge, 3.) * exp(-t * 1.6) * .7;                                // e dourada
+    for(int i = 0; i < 4; i++){                                                                   // ondas de choque
+      float fi = float(i), tt = t - fi * .13;
+      float r = tt * 2.6;
+      float w = exp(-pow((len - r) * (10. + fi * 3.), 2.)) * step(0., tt) * exp(-max(tt, 0.) * 1.4);
+      rgb += mix(vec3(.4, 1., .6), vec3(1., .9, .4), fi / 3.) * w * (1.1 - fi * .15);
+    }
+    float rays = pow(.5 + .5 * sin(an * 12. + t * 1.2 + sin(an * 3.) * 1.5), 5.) * exp(-len * 1.3) * exp(-t * 1.4) * smoothstep(0., .15, t);
+    rgb += vec3(1., .9, .45) * rays * .85;                                                        // raios de luz
+    rgb += vec3(.9, 1., .8) * exp(-len * 4.5) * exp(-t * 3.2) * 1.2;                              // núcleo
+    vec2 g = p * 7.; vec2 id = floor(g); vec2 f = fract(g) - .5; float hh = h21(id);              // estrelas piscando
+    float tw = pow(.5 + .5 * sin(t * (3. + hh * 6.) + hh * 40.), 10.);
+    float st = step(.8, hh) * tw * (exp(-dot(f, f) * 90.) + (exp(-abs(f.x) * 40.) * exp(-abs(f.y) * 5.) + exp(-abs(f.y) * 40.) * exp(-abs(f.x) * 5.)) * .7);
+    rgb += vec3(1., .95, .7) * st * exp(-t * .45) * smoothstep(.1, .4, t);
+  } else {
+    rgb += vec3(1., .1, .08) * exp(-t * 6.) * .7;                                                 // clarão vermelho
+    float beat = .5 + .5 * sin(t * 13.);
+    rgb += vec3(1., .08, .06) * pow(edge, 1.3) * (.6 + .4 * beat) * exp(-t * .9) * 1.25;          // bordas pulsando
+    da += edge * .5 * (1. - smoothstep(.4, uDur, t));                                             // escurece as bordas
+    float r1 = max(0., 1.8 - t * 3.2);                                                            // onda que entra...
+    float ring1 = exp(-pow((len - r1) * 12., 2.)) * step(t, .55);
+    float ring2 = exp(-pow((len - t * 3.) * 11., 2.)) * exp(-t * 2.5);                            // ...e onda que sai
+    rgb += vec3(1., .25, .2) * (ring1 * .8 + ring2 * 1.1);
+    rgb += vec3(1., .75, .7) * exp(-len * 5.) * exp(-t * 5.) * 1.2;                               // impacto
+    // vidro trincado: voronoi com células menores perto do impacto; a trinca se espalha rápido
+    float reveal = step(len, t * 3.6 + .02) * smoothstep(0., .04, t);
+    vec2 w2 = q * 5.5 / (len + .6); vec2 ip = floor(w2), fp = fract(w2); float F1 = 8., F2 = 8.;
+    for(int j = -1; j <= 1; j++){ for(int i = -1; i <= 1; i++){
+      vec2 gg = vec2(float(i), float(j)); vec2 o = h22(ip + gg); vec2 d = gg + o - fp; float dd = dot(d, d);
+      if(dd < F1){ F2 = F1; F1 = dd; } else if(dd < F2){ F2 = dd; }
+    } }
+    float ed = sqrt(F2) - sqrt(F1);
+    float ck = reveal * (1. - smoothstep(uDur - 1., uDur, t));
+    rgb += vec3(1., .88, .88) * (1. - smoothstep(0., .07, ed)) * ck * .9;
+    rgb += vec3(1., .2, .15) * exp(-ed * 14.) * ck * .35;
+  }
+  rgb *= outF; da *= outF;
+  rgb = min(rgb, vec3(3.));
+  float A = clamp(max(da, max(rgb.r, max(rgb.g, rgb.b))), 0., 1.);
+  gl_FragColor = vec4(min(rgb, vec3(A)), A);
+}`;
+
+const VS_PTS = `
+attribute vec4 aR; attribute vec2 aS;
+uniform float uT, uKind, uAsp, uPx, uDur;
+varying vec3 vCol; varying float vA, vShape, vRot, vFlip;
+void main(){
+  float k = aS.x;
+  float dly = uKind > .5 ? aR.w * .18 : (k < .45 ? aR.w * .08 : .15 + aR.w * .7);
+  float t = uT - dly;
+  vA = 0.; vCol = vec3(1.); vShape = 0.; vRot = 0.; vFlip = 1.;
+  if(t < 0.){ gl_Position = vec4(3., 3., 0., 1.); gl_PointSize = 0.; return; }
+  vec2 c = vec2(0., .12), p; float sz = 10. + aR.y * 12.;
+  float ci = floor(aS.y * 6.);
+  if(uKind > .5){
+    if(k < .6){                                                  // dois canhões nos cantos de baixo
+      float side = k < .3 ? -1. : 1.;
+      vec2 o = vec2(side * (uAsp + .05), -1.05);
+      float ang = radians(52. + aR.x * 26.);
+      float sp = 2.6 + aR.y * 2.2;
+      vec2 v = vec2(-side * cos(ang), sin(ang)) * sp;
+      float dr = 1.1;
+      p = o + v * ((1. - exp(-dr * t)) / dr) - vec2(0., 1.) * 1.9 * t * t * .5;
+    } else {                                                     // explosão no centro
+      float ang = aR.x * 6.28318;
+      float sp = .5 + aR.y * 2.2;
+      p = c + vec2(cos(ang), sin(ang)) * sp * ((1. - exp(-2.2 * t)) / 2.2) - vec2(0., 1.) * .6 * t * t * .5;
+    }
+    p.x += sin(t * 5. + aR.x * 30.) * .02 * min(t, 1.5);
+    vShape = floor(aR.z * 3.);
+    if(ci < 1.) vCol = vec3(1., .82, .25); else if(ci < 2.) vCol = vec3(.3, 1., .55); else if(ci < 3.) vCol = vec3(1., .98, .85);
+    else if(ci < 4.) vCol = vec3(.4, .9, 1.); else if(ci < 5.) vCol = vec3(1., .45, .7); else vCol = vec3(.7, 1., .3);
+  } else {
+    if(k < .45){                                                 // estilhaços saindo do impacto
+      float ang = aR.x * 6.28318;
+      float sp = .8 + aR.y * 2.8;
+      p = c + vec2(cos(ang), sin(ang)) * sp * ((1. - exp(-3. * t)) / 3.) - vec2(0., 1.) * 1.8 * t * t * .5;
+      vShape = aR.z < .6 ? 2. : 1.;
+      if(ci < 2.) vCol = vec3(1., .2, .15); else if(ci < 4.) vCol = vec3(1., .55, .15); else if(ci < 5.) vCol = vec3(1., .8, .8); else vCol = vec3(.6, .05, .05);
+    } else {                                                     // cacos de vidro caindo de cima
+      vec2 o = vec2((aR.x * 2. - 1.) * uAsp, 1.1 + aR.z * .3);
+      p = o - vec2(0., 1.) * ((.3 + aR.y * .7) * t + 1.3 * t * t * .5);
+      p.x += sin(t * 3. + aR.x * 20.) * .05;
+      vShape = 2.; sz *= 1.2;
+      vCol = ci < 3. ? vec3(.82, .9, 1.) : vec3(1., .3, .28);
+    }
+  }
+  float life = t / (uDur * .9);
+  vA = (1. - smoothstep(.7, 1., life)) * step(life, 1.);
+  vRot = aR.x * 6.28318 + t * (2. + aR.z * 4.) * (aR.y < .5 ? 1. : -1.);
+  vFlip = cos(t * (6. + aR.y * 8.) + aR.x * 20.);
+  gl_Position = vec4(p.x / uAsp, p.y, 0., 1.);
+  gl_PointSize = min(sz * uPx * (uKind > .5 ? 1. : .9), 60.);
+}`;
+
+const FS_PTS = `
+precision highp float;
+varying vec3 vCol; varying float vA, vShape, vRot, vFlip;
+void main(){
+  vec2 c = gl_PointCoord - .5;
+  float s = sin(vRot), co = cos(vRot);
+  c = mat2(co, -s, s, co) * c;
+  float a; vec3 col = vCol;
+  if(vShape < .5){                                              // confete retangular que vira no ar
+    c.x /= max(abs(vFlip), .14);
+    a = (1. - smoothstep(.17, .2, abs(c.x))) * (1. - smoothstep(.31, .34, abs(c.y)));
+    col *= .65 + .35 * vFlip;
+  } else if(vShape < 1.5){                                      // faísca redonda e brilhante
+    float d = dot(c, c);
+    a = exp(-d * 22.); col = mix(col, vec3(1.), exp(-d * 70.));
+  } else {                                                      // caco / losango
+    a = 1. - smoothstep(.3, .38, abs(c.x) * 1.8 + abs(c.y) * .8);
+    col *= .8 + .2 * c.y * 2.;
+  }
+  a *= vA;
+  if(a < .01) discard;
+  gl_FragColor = vec4(col * a, a);
+}`;
+
+let BX = null, bRun = null;
+const BN = 230;
+function burstInit() {
+  if (BX) return BX;
+  if (!THREE) return null;
+  const T = THREE;
+  const r = new T.WebGLRenderer({ alpha: true, antialias: false, premultipliedAlpha: true });
+  r.setClearColor(0x000000, 0);
+  const cv = r.domElement; cv.className = 'fxb'; cv.setAttribute('aria-hidden', 'true');
+  cv.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); BX = null; stopBurst(); });
+  const uni = { uT: { value: 0 }, uKind: { value: 1 }, uAsp: { value: 1 }, uDur: { value: 2.4 }, uPx: { value: 1 } };
+  const blend = { transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor };
+  const scene = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial(Object.assign({ vertexShader: VS, fragmentShader: FS_BURST, uniforms: uni }, blend)));
+  quad.frustumCulled = false; quad.renderOrder = 0; scene.add(quad);
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(BN * 3), 3));
+  const aR = new T.BufferAttribute(new Float32Array(BN * 4), 4), aS = new T.BufferAttribute(new Float32Array(BN * 2), 2);
+  g.setAttribute('aR', aR); g.setAttribute('aS', aS);
+  const pts = new T.Points(g, new T.ShaderMaterial(Object.assign({ vertexShader: VS_PTS, fragmentShader: FS_PTS, uniforms: uni }, blend)));
+  pts.frustumCulled = false; pts.renderOrder = 1; scene.add(pts);
+  BX = { r, cv, uni, scene, cam, aR, aS };
+  return BX;
+}
+
+function stopBurst() {
+  if (!bRun) return;
+  cancelAnimationFrame(bRun.raf);
+  try { if (bRun.cv.parentNode) bRun.cv.remove(); bRun.cv.style.transform = ''; } catch (_) {}
+  if (bRun.own && bRun.host.parentNode) bRun.host.remove();
+  bRun = null;
+}
+
+function burst(kind, host, ms) {
+  try {
+    if (!THREE) return false;
+    const B = burstInit(); if (!B) return false;
+    stopBurst();
+    const ok = kind === 'ok';
+    let own = false;
+    if (!host || !host.isConnected) {
+      host = document.createElement('div'); host.style.cssText = 'position:fixed;inset:0;z-index:2147483000;pointer-events:none';
+      document.body.appendChild(host); own = true;
+    } else {           // o contêiner passa a cobrir a tela inteira (o ícone fica centralizado por CSS)
+      Object.assign(host.style, { position: 'fixed', left: '0', top: '0', width: '100%', height: '100%', transform: 'none', aspectRatio: 'auto', pointerEvents: 'none' });
+    }
+    const rc = host.getBoundingClientRect(), cw = Math.max(2, rc.width), ch = Math.max(2, rc.height);
+    const sc = Math.min(Math.min(window.devicePixelRatio || 1, 2), Math.sqrt(1.4e6 / (cw * ch)));
+    B.r.setSize(Math.round(cw * sc), Math.round(ch * sc), false);
+    Object.assign(B.cv.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', transform: 'none', pointerEvents: 'none', display: 'block' });
+    host.insertBefore(B.cv, host.firstChild);
+    // novos números aleatórios a cada disparo (cada resposta tem um confete diferente)
+    for (let i = 0; i < BN; i++) {
+      B.aR.setXYZW(i, Math.random(), Math.random(), Math.random(), Math.random());
+      B.aS.setXY(i, Math.random(), Math.random());
+    }
+    B.aR.needsUpdate = true; B.aS.needsUpdate = true;
+    const dur = Math.max(1.4, (ms || 2400) / 1000) * (REDUCED ? .7 : 1);
+    const u = B.uni;
+    u.uKind.value = ok ? 1 : 0; u.uAsp.value = cw / ch; u.uDur.value = dur; u.uPx.value = Math.max(.6, B.r.domElement.height / 800);
+    const t0 = performance.now();
+    bRun = { raf: 0, cv: B.cv, host, own };
+    const step = (now) => {
+      if (!bRun) return;
+      const t = (now - t0) / 1000;
+      if (t >= dur) { stopBurst(); return; }
+      u.uT.value = t;
+      if (!ok && !REDUCED && t < .7) {          // tremor da tela no erro
+        const a = 20 * Math.exp(-t * 5);
+        B.cv.style.transform = 'translate(' + ((Math.random() - .5) * a).toFixed(1) + 'px,' + ((Math.random() - .5) * a).toFixed(1) + 'px) scale(1.05)';
+      } else if (B.cv.style.transform !== 'none') B.cv.style.transform = 'none';
+      B.r.render(B.scene, B.cam);
+      bRun.raf = requestAnimationFrame(step);
+    };
+    bRun.raf = requestAnimationFrame(step);
+    return true;
+  } catch (e) { try { console.warn('[emaus_fx] burst', e); } catch (_) {} stopBurst(); return false; }
+}
+
+// ---------------------------------------------------------------------
 // API
 // ---------------------------------------------------------------------
 const api = {
   engine: false,
   setTop(top) { TOP = top && typeof top === 'object' ? top : {}; scheduleScan(); },
   scan() { scheduleScan(); },
+  burst,
 };
 
 (async () => {

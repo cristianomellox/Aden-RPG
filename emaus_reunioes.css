@@ -160,3 +160,9 @@
 .vptop button svg{width:20px;height:20px;stroke-width:2.3}
 .vptop span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--serif);font-weight:700;color:#fff;text-shadow:0 1px 6px #000}
 .vprot[hidden]{display:none!important}
+
+/* ---------- mural: perfil ao tocar no avatar/nome + botão de editar ---------- */
+.prav[data-prof],.prn[data-prof]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.prav[data-prof]:active{transform:scale(.94)}
+.prx.pre{border-color:rgba(217,180,90,.55);color:var(--gold2)}
+.prh .prx+.prx{margin-left:-3px}

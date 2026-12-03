@@ -436,6 +436,7 @@ q('#rnPdf').addEventListener('change', async (e) => {
    PEDIDOS DE ORAÇÃO — mural
    ===================================================================== */
 const canPost = () => !R.fin && !ended(R.day);
+const PEN = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
 const TRASH = '<svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>';
 function paintMural() {
   if (!R.day) return;
@@ -445,9 +446,11 @@ function paintMural() {
   q('#orGrid').innerHTML = ps.length ? ps.map((p, i) => {
     const mine = p.member_id === me, when = new Date(+p.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const del = !R.fin && (mine || R.editor) ? `<button class="prx" data-del="${esc(p.id)}" aria-label="Apagar pedido">${TRASH}</button>` : '';
+    const edt = !R.fin && mine ? `<button class="prx pre" data-edit="${esc(p.id)}" aria-label="Editar pedido">${PEN}</button>` : '';
+    const vis = p.membro === false;
     return `<article class="pr${mine ? ' mine' : ''}" style="--i:${Math.min(i, 14)}"><div class="prh">
-      <span class="prav" data-fu="${esc(p.member_id)}">${h.avHTML(p.name, p.avatar_url, 100)}</span>
-      <span class="prm"><span class="prn" data-fn="${esc(p.member_id)}">${esc(p.name)}</span><span class="prt">${when}</span></span>${del}</div>
+      <span class="prav" data-fu="${esc(p.member_id)}" data-prof="${esc(p.member_id)}" role="link" tabindex="0" aria-label="Ver perfil de ${esc(p.name)}">${h.avHTML(p.name, p.avatar_url, 100)}</span>
+      <span class="prm"><span class="prn" data-fn="${esc(p.member_id)}" data-prof="${esc(p.member_id)}" role="link">${esc(p.name)}</span><span class="rl prr ${vis ? 'vis' : 'mem'}">${vis ? 'Visitante' : 'Membro do Emaús'}</span><span class="prt">${when}</span></span>${edt}${del}</div>
       <p class="prb">${esc(p.body)}</p></article>`;
   }).join('') : `<div class="orempty">${SV.candle}${R.fin ? 'Não há pedidos salvos neste aparelho para esta reunião.' : 'Ainda não há pedidos de oração.<br>Seja o primeiro a compartilhar o seu.'}</div>`;
 }
@@ -455,7 +458,26 @@ function openMural() { paintMural(); q('#rnOra').classList.add('open'); q('#rnOr
 q('#rmOra').addEventListener('click', openMural);
 q('#orClose').onclick = () => q('#rnOra').classList.remove('open');
 
+/* abrir o perfil ao tocar no avatar ou no nome: fecha o mural (o "voltar" do aparelho trata janelas por popstate) e só então navega */
+function openProfileFromMural(id) {
+  let done = false;
+  const go = () => { if (done) return; done = true; removeEventListener('popstate', go); setTimeout(() => H().go('perfil-' + id), 0); };
+  addEventListener('popstate', go); setTimeout(go, 400);
+  q('#orClose').click();
+}
+q('#orGrid').addEventListener('click', (e) => {
+  const p = e.target.closest('[data-prof]'); if (!p || !p.dataset.prof) return;
+  openProfileFromMural(p.dataset.prof);
+});
+q('#orGrid').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const p = e.target.closest('[data-prof]'); if (!p) return;
+  e.preventDefault(); openProfileFromMural(p.dataset.prof);
+});
+
 q('#orGrid').addEventListener('click', async (e) => {
+  const ed = e.target.closest('[data-edit]');
+  if (ed) { const it = (R.d.pedidos || []).find((x) => x.id === ed.dataset.edit); if (it) openPedido(it); return; }
   const b = e.target.closest('[data-del]'); if (!b) return;
   const ok = await modal('Apagar pedido', 'Deseja apagar este pedido de oração?', [['Cancelar', 0, 'sec'], ['Apagar', 1]]);
   if (ok !== 1) return;
@@ -467,16 +489,34 @@ q('#orGrid').addEventListener('click', async (e) => {
 const ped = q('#pedTxt');
 const pedUpd = () => { q('#pedCnt').textContent = ped.value.length + '/400'; q('#pedSend').disabled = !ped.value.trim(); };
 ped.addEventListener('input', pedUpd);
-q('#orNew').addEventListener('click', () => {
-  ped.value = ''; q('#pedErr').textContent = ''; pedUpd();
-  q('#rnPed').classList.add('open'); setTimeout(() => ped.focus(), 200);
-});
+let editId = null;          // null = novo pedido; senão, o id do pedido que está sendo editado
+function openPedido(item) {
+  editId = item ? item.id : null;
+  q('#rnPed .ct').textContent = item ? 'Editar pedido' : 'Fazer pedido';
+  q('#pedSend').textContent = item ? 'Salvar' : 'Enviar';
+  ped.value = item ? item.body : ''; q('#pedErr').textContent = ''; pedUpd();
+  q('#rnPed').classList.add('open'); setTimeout(() => { ped.focus(); const n = ped.value.length; try { ped.setSelectionRange(n, n); } catch (_) {} }, 200);
+}
+q('#orNew').addEventListener('click', () => openPedido(null));
 q('#pedX').onclick = () => q('#rnPed').classList.remove('open');
 q('#pedNo').onclick = () => q('#pedX').click();
 q('#pedSend').addEventListener('click', async () => {
   const txt = ped.value.trim(); if (!txt) return;
   if (!navigator.onLine) { q('#pedErr').textContent = 'Sem internet. Conecte-se para enviar o pedido.'; return; }
   const b = q('#pedSend'); b.classList.add('busy'); q('#pedErr').textContent = '';
+  if (editId) {
+    try {
+      const r = await rpc('emaus_pedido_edit', callArgs({ p_pedido: editId, p_body: txt }));
+      b.classList.remove('busy');
+      if (r && r.status === 'none') { q('#pedErr').textContent = 'Este pedido não existe mais.'; await refresh(); return; }
+      if (!r || r.status !== 'ok') { q('#pedErr').textContent = 'Esta reunião foi finalizada: não dá mais para editar.'; return; }
+      q('#pedX').click(); await refresh();
+    } catch (err) {
+      b.classList.remove('busy');
+      if (!onForbidden(err)) q('#pedErr').textContent = 'Não foi possível salvar agora. Tente de novo.';
+    }
+    return;
+  }
   try {
     const r = await rpc('emaus_pedido_add', callArgs({ p_day: R.day, p_body: txt }));
     b.classList.remove('busy');

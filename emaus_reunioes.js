@@ -318,30 +318,61 @@ async function pdfToBlocks(file) {
 }
 
 function renderTheme(blocks) {
-  return blocks.map((b) => {
-    const inner = b.r.map((x) => (x[1] ? '<strong>' + esc(x[0]) + '</strong>' : esc(x[0]))).join('');
+  return blocks.map((b, i) => {
+    const inner = b.r.map((x) => (x[1] ? '<strong>' + esc(x[0]) + '</strong>' : esc(x[0]))).join(''), d = ' data-i="' + i + '"';
     switch (b.t) {
-      case 'h1': return '<h1>' + inner + '</h1>';
-      case 'h2': return '<h2>' + inner + '</h2>';
-      case 'h3': return '<h3>' + inner + '</h3>';
-      case 'li': return '<div class="tli"><span class="tk">' + esc(b.k || '•') + '</span><span>' + inner + '</span></div>';
-      default: return '<p>' + inner + '</p>';
+      case 'h1': return '<h1' + d + '>' + inner + '</h1>';
+      case 'h2': return '<h2' + d + '>' + inner + '</h2>';
+      case 'h3': return '<h3' + d + '>' + inner + '</h3>';
+      case 'li': return '<div class="tli"' + d + '><span class="tk">' + esc(b.k || '•') + '</span><span>' + inner + '</span></div>';
+      default: return '<p' + d + '>' + inner + '</p>';
     }
   }).join('');
 }
+
+/* posição de leitura: guarda o bloco (e a fração dele) que está no topo — vale mesmo se mudar o tamanho da letra ou a tela.
+   Fica no localStorage por reunião (5 últimas), então volta ao ponto certo ao trocar de tela ou fechar o app. */
+const POSK = 'emaus.rn.pos';
+const posAll = () => { try { const o = JSON.parse(localStorage.getItem(POSK) || 'null'); if (o && o.u === uid() && o.m) return o; } catch (_) {} return { u: uid(), m: {} }; };
+const posKey = () => (R.d.ver || 0) + ':' + ((R.d.theme && R.d.theme.length) || 0);   // tema novo = começa do topo
+function posSave() {
+  if (!R.day || !uid() || !q('#rnTema').classList.contains('open')) return;
+  const sc = q('#tmScroll'), body = q('#tmBody'), st = sc.scrollTop, o = posAll();
+  if (st <= 2) delete o.m[R.day];
+  else {
+    for (const el of body.children) {
+      const top = body.offsetTop + el.offsetTop, h = el.offsetHeight || 1;
+      if (top + h > st + 1) { o.m[R.day] = { i: +el.dataset.i, o: Math.max(0, Math.min(1, (st - top) / h)), k: posKey() }; break; }
+    }
+  }
+  Object.keys(o.m).sort().reverse().slice(KEEP).forEach((k) => delete o.m[k]);
+  try { localStorage.setItem(POSK, JSON.stringify(o)); } catch (_) {}
+}
+function posRestore() {
+  const p = posAll().m[R.day], sc = q('#tmScroll'), body = q('#tmBody');
+  if (!p || p.k !== posKey()) return;
+  const el = body.children[p.i]; if (!el || +el.dataset.i !== p.i) return;
+  sc.scrollTop = body.offsetTop + el.offsetTop + p.o * el.offsetHeight;
+}
+let posT = 0;
+q('#tmScroll').addEventListener('scroll', () => { clearTimeout(posT); posT = setTimeout(posSave, 300); }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) posSave(); });
+addEventListener('pagehide', posSave);
 
 /* leitor do tema (fonte A− / A+) */
 const FS_MIN = 14, FS_MAX = 34;
 let fs = (() => { const n = parseInt(LS.get('emaus.rn.fs'), 10); return n >= FS_MIN && n <= FS_MAX ? n : 19; })();
 function fsApply(n) {
+  const open = q('#rnTema').classList.contains('open'); if (open) posSave();
   fs = Math.max(FS_MIN, Math.min(FS_MAX, n)); LS.set('emaus.rn.fs', String(fs));
   q('#tmBody').style.setProperty('--rfs', fs + 'px');
   q('#tmSz').textContent = Math.round(fs / 19 * 100) + '%';
   q('#tmMinus').disabled = fs <= FS_MIN; q('#tmPlus').disabled = fs >= FS_MAX;
+  if (open) posRestore();
 }
 q('#tmMinus').onclick = () => fsApply(fs - 2);
 q('#tmPlus').onclick = () => fsApply(fs + 2);
-q('#tmClose').onclick = () => q('#rnTema').classList.remove('open');
+q('#tmClose').onclick = () => { posSave(); q('#rnTema').classList.remove('open'); };
 
 function viewTheme() {
   const th = R.d.theme;
@@ -351,6 +382,7 @@ function viewTheme() {
   fsApply(fs);
   q('#rnTema').classList.add('open');
   q('#tmScroll').scrollTop = 0;
+  posRestore();
 }
 function themeClick() {
   if (R.editor && !R.fin) {

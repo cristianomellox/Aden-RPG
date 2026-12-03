@@ -318,6 +318,35 @@ moldura(){ /* anel dourado com um avatar e uma gema */
   const orb=[0,1,2].map(i=>{const s=me(new T.SphereGeometry(.07,12,10),mat(0xfff3b0,.2,.3,{emissive:0xffc94a,emissiveIntensity:.8}));g.add(s);return s});
   g.add(head,body,gem);
   return{g,fit:.88,tick(t){g.rotation.y=Math.sin(t*.7)*.5;gem.rotation.y=t*1.6;gem.position.y=1.08+Math.sin(t*2)*.04;orb.forEach((s,i)=>{const a=t*1.2+i*2.0944;s.position.set(Math.cos(a)*.86,Math.sin(a)*.86,.04)})}}},
+entrar(){ /* portal: porta abrindo para a luz */
+  const g=new T.Group(),LIGHT=mat(0xfff3b0,0,.5,{emissive:0xffd966,emissiveIntensity:.95});
+  [-.62,.62].forEach(x=>g.add(me(BX(.14,1.3,.24),GOLD,x,-.2,0)));
+  g.add(me(new T.TorusGeometry(.62,.07,14,40,Math.PI),GOLD,0,.45,0),me(BX(1.5,.1,.3),BRONZE,0,-.88,.02));
+  g.add(me(BX(1.1,1.3,.04),LIGHT,0,-.2,-.06),me(new T.CircleGeometry(.55,36,0,Math.PI),LIGHT,0,.45,-.06));
+  const pv=new T.Group();pv.position.set(-.55,-.2,.06);pv.add(me(BX(1.1,1.3,.07),PEARL,.55,0,0),me(new T.SphereGeometry(.05,12,10),GOLD,.95,0,.06));g.add(pv);
+  g.rotation.x=-.06;
+  return{g,fit:.9,tick(t){pv.rotation.y=-(.6+.55*Math.sin(t*1.2));g.rotation.y=Math.sin(t*.7)*.35;LIGHT.emissiveIntensity=.8+.25*Math.sin(t*2)}}},
+tema(){ /* folha com título e linhas de texto que se iluminam */
+  const g=new T.Group();g.add(me(BX(1.15,1.5,.08),PEARL,0,0,0),me(BX(1.15,.34,.1),GOLD,0,.58,.01));
+  const ls=[];for(let i=0;i<5;i++){const m=mat(0x1b2142,.35,.5,{emissive:0xffc94a,emissiveIntensity:0});g.add(me(BX(i===4?.5:.8,.07,.03),m,i===4?-.15:0,.28-i*.22,.06));ls.push(m)}
+  g.rotation.x=-.1;
+  return{g,fit:.92,tick(t){g.rotation.y=Math.sin(t*.8)*.5;const n=Math.floor(t*1.4)%5;ls.forEach((m,i)=>m.emissiveIntensity=i===n?1.1:0)}}},
+oracao(){ /* vela acesa com chama tremulante */
+  const g=new T.Group(),FL=mat(0xffd36a,.1,.4,{emissive:0xffa21c,emissiveIntensity:1.3});
+  g.add(me(CY(.6,.66,.1,36),GOLD,0,-.95,0),me(CY(.3,.3,1.05,32),PEARL,0,-.38,0),me(CY(.015,.015,.16,8),DARK,0,.22,0));
+  const fl=me(new T.SphereGeometry(.16,20,16),FL,0,.44,0);fl.scale.set(1,1.7,1);g.add(fl);
+  const sp=[0,1,2].map(i=>{const m=me(new T.SphereGeometry(.05,10,8),FL);g.add(m);return m});
+  return{g,fit:.88,tick(t){const f=1+.1*Math.sin(t*9)+.06*Math.sin(t*13+1);fl.scale.set(1/f*1.05,1.7*f,1/f*1.05);fl.position.x=Math.sin(t*5)*.015;g.rotation.y=Math.sin(t*.7)*.4;
+    sp.forEach((m,i)=>{const a=t*1.1+i*2.094;m.position.set(Math.cos(a)*.62,.45+Math.sin(a*1.3)*.25,Math.sin(a)*.62);m.scale.setScalar(.7+.5*Math.sin(t*3+i))})}}},
+video(){ /* tela dourada com botão de play e barra de progresso */
+  const g=new T.Group(),sc=new T.Group();sc.position.y=.18;
+  sc.add(me(BX(1.6,1.05,.12),GOLD,0,0,0),me(BX(1.4,.85,.06),NAVY,0,0,.05));
+  const sh=new T.Shape();sh.moveTo(-.18,-.28);sh.lineTo(.3,0);sh.lineTo(-.18,.28);sh.closePath();
+  const pg=new T.ExtrudeGeometry(sh,{depth:.08,bevelEnabled:true,bevelThickness:.02,bevelSize:.02,bevelSegments:2});
+  const play=me(pg,mat(0xffe08a,.6,.3,{emissive:0xffb830,emissiveIntensity:.6}),0,.06,.1);sc.add(play);
+  const bar=me(BX(1,.05,.03),mat(0xf0c850,.6,.3,{emissive:0xffc94a,emissiveIntensity:.7}),0,-.33,.1);bar.geometry.translate(.5,0,0);bar.position.x=-.5;sc.add(bar);
+  g.add(sc,me(CY(.07,.07,.3,14),BRONZE,0,-.52,0),me(CY(.4,.46,.08,32),GOLD,0,-.72,0));
+  return{g,fit:.92,tick(t){g.rotation.y=Math.sin(t*.8)*.5;g.rotation.x=-.06;play.scale.setScalar(1+.1*Math.sin(t*3));bar.scale.x=Math.max(.02,(t*.3)%1)}}},
 loja(){ /* pilha de moedas com uma moeda em pé com a cruz */
   const g=new T.Group();
   [0,1,2].forEach(i=>g.add(me(CY(.62,.62,.13,40),GOLD,0,-.7+i*.15,0)));
@@ -566,6 +595,7 @@ raf=requestAnimationFrame(frame);
 </script>
 <link rel="stylesheet" href="/emaus_cenarios.css">
 <link rel="stylesheet" href="/emaus_fx.css">
+<link rel="stylesheet" href="/emaus_reunioes.css">
 <script>window.EmausFX=window.EmausFX||{q:[],setTop(t){this.q.push(['setTop',[t]])},scan(){}}</script>
 </head>
 <body class="onhome needinstall needlogin">
@@ -641,8 +671,28 @@ raf=requestAnimationFrame(frame);
   <button class="bk" data-back aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button>
   <div class="mh"><div class="mt">Reuniões</div><div class="ms">Terças · 19h às 22h</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
   <div class="pfcards" style="margin-top:22px">
+    <button class="pc" id="rnEntrar"><span class="ic3" data-i3="entrar"><svg viewBox="0 0 64 64"><path d="M14 58V26a18 18 0 0136 0v32M8 58h48"/><path d="M24 58V30a8 8 0 0116 0v28"/></svg></span><span class="pcn">Entrar</span><span class="pcs">Escolher a reunião</span></button>
     <button class="pc dim" id="rnCk"><span class="ic3" data-i3="checkin"><svg viewBox="0 0 64 64"><path d="M32 58s18-15 18-30a18 18 0 10-36 0c0 15 18 30 18 30z"/><path d="M24 28l6 6 11-12"/></svg></span><span class="pcn">Check-in de Presença</span><span class="pcs" id="rnSt">Terças, 19h às 22h</span></button>
   </div>
+</section>
+
+<!-- REUNIÕES · lista (Entrar) -->
+<section class="pg" id="rnLista">
+  <button class="bk" data-back aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button>
+  <div class="mh"><div class="mt">Entrar</div><div class="ms">Escolha a reunião</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
+  <div class="rvlist" id="rvList"></div>
+</section>
+
+<!-- REUNIÕES · tela da reunião -->
+<section class="pg" id="rnMeet">
+  <button class="bk" data-back aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button>
+  <div class="mh rmhead"><div class="mt">Reunião</div><div class="ms" id="rmDate">&nbsp;</div><span class="rmchip" id="rmChip" hidden></span><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
+  <div class="pfcards" style="margin-top:22px">
+    <button class="pc" id="rmTema"><span class="ic3" data-i3="tema"><svg viewBox="0 0 64 64"><path d="M14 6h28l10 10v42H14zM42 6v10h10M22 28h24M22 38h24M22 48h14"/></svg></span><span class="pcn">Tema</span><span class="pcs" id="rmTemaSt">&nbsp;</span></button>
+    <button class="pc" id="rmOra"><span class="ic3" data-i3="oracao"><svg viewBox="0 0 64 64"><path d="M32 6c5 7 7 11 7 15a7 7 0 01-14 0c0-4 2-8 7-15zM22 34h20v22H22zM18 56h28"/></svg></span><span class="pcn">Pedidos de Oração</span><span class="pcs" id="rmOraSt">&nbsp;</span></button>
+    <button class="pc" id="rmVid"><span class="ic3" data-i3="video"><svg viewBox="0 0 64 64"><rect x="6" y="12" width="52" height="38" rx="6"/><path d="M26 22l16 9-16 9zM20 58h24"/></svg></span><span class="pcn">Resumo em Vídeo</span><span class="pcs" id="rmVidSt">&nbsp;</span></button>
+  </div>
+  <div class="rmfin"><button class="btn sec" id="rmFinish" hidden>Finalizar reunião</button></div>
 </section>
 
 <!-- RANKING -->
@@ -762,6 +812,67 @@ raf=requestAnimationFrame(frame);
 <!-- LIÇÕES (resultado) -->
 <div class="ov" id="licRes"><div class="rs" id="lrIn"></div><div class="lc-fx" id="lrFx"></div></div>
 
+<!-- REUNIÕES · janelas -->
+<div class="ov" id="rnMini"><div class="rnm"><div class="rnmt" id="rnmT"></div><div class="rnmo" id="rnmO"></div><button class="rnmx" id="rnMiniX">Cancelar</button></div></div>
+
+<div class="ov" id="rnTema">
+  <div class="tmtop"><button id="tmClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button><div class="tmn" id="tmName">Tema</div></div>
+  <div class="tmscroll" id="tmScroll"><div class="tmbody" id="tmBody"></div></div>
+  <div class="tmbar"><button id="tmMinus" aria-label="Diminuir a letra"><span class="a1">A</span><span style="margin-left:2px">−</span></button><span class="tmsz" id="tmSz">100%</span><button id="tmPlus" aria-label="Aumentar a letra"><span class="a2">A</span><span style="margin-left:2px">+</span></button></div>
+</div>
+<input type="file" id="rnPdf" accept="application/pdf,.pdf" hidden>
+
+<div class="ov" id="rnOra"><div class="orw">
+  <div class="pht"><span>&nbsp;</span><button id="orClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+  <div class="orh"><div class="ort">Pedidos de Oração</div><div class="ors" id="orSub">&nbsp;</div></div>
+  <div class="orc"><button class="btn" id="orNew"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Fazer pedido</button></div>
+  <div class="orgrid" id="orGrid"></div>
+</div></div>
+
+<div class="ov" id="rnPed"><div class="rnbox">
+  <div class="ct">Fazer pedido</div>
+  <p class="rnhint">Compartilhe o seu pedido de oração. Todos os irmãos poderão ver e orar por você.</p>
+  <textarea id="pedTxt" maxlength="400" placeholder="Escreva aqui o seu pedido…"></textarea>
+  <div class="rncnt"><span></span><span id="pedCnt">0/400</span></div>
+  <div class="rnerr" id="pedErr" role="alert"></div>
+  <div class="row-btns"><button class="btn sec" id="pedNo">Cancelar</button><button class="btn" id="pedSend" disabled>Enviar</button></div>
+  <button id="pedX" hidden></button>
+</div></div>
+
+<div class="ov" id="rnLink"><div class="rnbox">
+  <div class="ct">Link do vídeo</div>
+  <p class="rnhint">Cole o link do YouTube: pode ser o longo (youtube.com/watch?v=…) ou o curto (youtu.be/…).</p>
+  <input id="lnkIn" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://youtu.be/…">
+  <div class="rnerr" id="lnkErr" role="alert"></div>
+  <div class="row-btns"><button class="btn sec" id="lnkNo">Cancelar</button><button class="btn" id="lnkYes">Salvar</button></div>
+  <button id="lnkX" hidden></button>
+</div></div>
+
+<div class="ov" id="rnVid"><div class="vpw">
+  <div class="pht"><span>&nbsp;</span><button id="vpClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+  <div class="vptt"><b id="vpTitle">Resumo da reunião</b><span id="vpSub"></span></div>
+  <div class="vp" id="vp">
+    <div id="vpStage"></div>
+    <div class="vpclick" id="vpClick"></div>
+    <div class="vpbig"><svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20"/></svg></div>
+    <div class="vpspin"></div>
+    <div class="vpsw" id="vpsw"><button type="button">Toque para ativar o som</button></div>
+    <div class="vperr" id="vperr"></div>
+    <div class="vpbar">
+      <div class="vpprog"><div class="vptrack"></div><div class="vpbuf" id="vpBuf"></div><div class="vpfill" id="vpFill"></div><input type="range" id="vpSeek" min="0" max="0" step="0.1" value="0" aria-label="Posição do vídeo"></div>
+      <div class="vpctl">
+        <button id="vpPlay" class="vpps" aria-label="Reproduzir ou pausar"><svg class="i-play" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20"/></svg><svg class="i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></button>
+        <button id="vpBack" aria-label="Voltar 10 segundos"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/></svg></button>
+        <button id="vpFwd" aria-label="Avançar 10 segundos"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 11-9-9 9 9 0 016.4 2.6L21 8"/><path d="M21 3v5h-5"/></svg></button>
+        <span class="vptime" id="vpTime">0:00 / 0:00</span>
+        <button id="vpMute" class="vpmu" aria-label="Silenciar"><svg class="i-on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg><svg class="i-off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM16 9l5 6M21 9l-5 6"/></svg></button>
+        <button id="vpSpd" class="vpsp" aria-label="Velocidade">1x</button>
+        <button id="vpFs" class="vpfs" aria-label="Tela cheia"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+    </div>
+  </div>
+</div></div>
+
 <!-- Fotos do perfil -->
 <div class="ov" id="phm"><div class="phin">
   <div class="pht"><span id="phTitle">Fotos</span><button id="phClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
@@ -791,6 +902,7 @@ raf=requestAnimationFrame(frame);
 <script type="module" src="/emaus_cenarios.js"></script>
 <script type="module" src="/emaus_licoes.js"></script>
 <script type="module" src="/emaus_fx.js"></script>
+<script type="module" src="/emaus_reunioes.js"></script>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -1008,7 +1120,7 @@ $('#hud').onclick=()=>document.body.classList.toggle('hud-hidden');
     if(!isApp)return;
     let s=sess();
     if(s&&navigator.onLine){try{const r=await rpc('emaus_me',{p_id:s.id,p_token:s.token});
-      if(r&&r.ok===false){LS.del('emaus.sess');s=null}else if(r&&r.ok&&r.name&&r.name!==s.name){s.name=r.name;saveSess(s)}}catch(e){}}
+      if(r&&r.ok===false){LS.del('emaus.sess');s=null}else if(r&&r.ok){LS.set('emaus.role',JSON.stringify({u:s.id,e:!!r.editor}));if(r.name&&r.name!==s.name){s.name=r.name;saveSess(s)}}}catch(e){}}
     if(!s){B.classList.add('needlogin');s=await askLogin()}
     B.classList.remove('needlogin');hello(s.name);ntRefresh();ping(true);clearBadge();window.__emausReady=true;if(window.Emaus&&window.Emaus.ready)window.Emaus.ready();offerNotif();
   }
@@ -1041,20 +1153,23 @@ const forbidden=e=>/42501|forbidden/i.test(String(e&&e.message||e));
 function relogin(){LS.del('emaus.sess');try{Object.keys(localStorage).filter(k=>k.indexOf('emaus.c.')===0).forEach(k=>localStorage.removeItem(k))}catch(e){}location.hash='';location.reload()}
 
 /* ---------- rotas ---------- */
-function parse(){const h=location.hash.replace(/^#/,'');if(h==='membros')return{s:'membros'};if(h==='ranking')return{s:'ranking'};if(h==='reunioes')return{s:'reunioes'};if(h==='cenarios')return{s:'cenarios'};if(h==='licoes')return{s:'licoes'};if(h==='cenarios-biblico')return{s:'cena',m:'biblico'};if(h==='cenarios-ateu')return{s:'cena',m:'ateu'};if(h==='perfil')return{s:'perfil',id:null};
+function parse(){const h=location.hash.replace(/^#/,'');if(h==='membros')return{s:'membros'};if(h==='ranking')return{s:'ranking'};if(h==='reunioes')return{s:'reunioes'};if(h==='reunioes-entrar')return{s:'rlist'};{const mr=h.match(/^reuniao-(\d{4}-\d{2}-\d{2})$/);if(mr)return{s:'rmeet',day:mr[1]}}if(h==='cenarios')return{s:'cenarios'};if(h==='licoes')return{s:'licoes'};if(h==='cenarios-biblico')return{s:'cena',m:'biblico'};if(h==='cenarios-ateu')return{s:'cena',m:'ateu'};if(h==='perfil')return{s:'perfil',id:null};
   const m=h.match(/^perfil-([0-9a-f-]{36})$/i);return m?{s:'perfil',id:m[1].toLowerCase()}:{s:'home'}}
-function show(n){const ID={cena:'cenaLobby'};['membros','perfil','ranking','reunioes','cenarios','cenaLobby','licoes'].forEach(x=>$('#'+x).classList.toggle('open',x===(ID[n]||n)));
+function show(n){const ID={cena:'cenaLobby',rlist:'rnLista',rmeet:'rnMeet'};['membros','perfil','ranking','reunioes','cenarios','cenaLobby','licoes','rnLista','rnMeet'].forEach(x=>$('#'+x).classList.toggle('open',x===(ID[n]||n)));
   if(window.EmausPodium){if(n==='ranking')EmausPodium.start();else EmausPodium.stop()}B.classList.toggle('onhome',!n);if(n!=='perfil')stopCover($('#pfCover'));
   const keep=n==='cenarios'||n==='cena'||n==='licoes';B.classList.toggle('skyon',keep);   /* cenários: o MESMO skybox da tela inicial continua girando */
   const sky=window.EmausSkybox;if(sky&&sky.pause){if(n&&!keep)sky.pause();else sky.resume()}}
 const licao=(fn,...a)=>{const C=window.EmausLicao;if(C&&C[fn])C[fn](...a);else(window.EmausLicao=C||{q:[]}).q.push([fn,a])};
+const reun=(fn,...a)=>{const C=window.EmausReun;if(C&&C[fn])C[fn](...a);else(window.EmausReun=C||{q:[]}).q.push([fn,a])};
 const cena=(fn,...a)=>{const C=window.EmausCena;if(C&&C[fn])C[fn](...a);else(window.EmausCena=C||{q:[]}).q.push([fn,a])};
 function route(){
   if(!ready||!logged()){show(null);return}
   const r=parse();
   if(r.s==='membros'){show('membros');openMembers()}
   else if(r.s==='ranking'){show('ranking');openRanking()}
-  else if(r.s==='reunioes'){show('reunioes');ckPaint()}
+  else if(r.s==='reunioes'){show('reunioes');ckPaint();reun('warm')}
+  else if(r.s==='rlist'){show('rlist');reun('openList')}
+  else if(r.s==='rmeet'){show('rmeet');reun('openMeet',r.day)}
   else if(r.s==='cenarios'){show('cenarios');cena('openHub')}
   else if(r.s==='licoes'){show('licoes');licao('openHub')}
   else if(r.s==='cena'){show('cena');cena('openLobby',r.m)}
@@ -1083,6 +1198,12 @@ const OVS=[
   {id:'cenaRes',el:$('#cenaRes'),open:clsOpen,close:()=>{const b=$('#rsBack');if(b)b.click()}},
   {id:'licPalco',el:$('#licPalco'),open:clsOpen,close:()=>{},guard:()=>{const C=window.EmausLicao;return C&&C.confirmExit?C.confirmExit():Promise.resolve(true)}},
   {id:'licRes',el:$('#licRes'),open:clsOpen,close:()=>{const b=$('#lrBack');if(b)b.click()}},
+  {id:'rnLink',el:$('#rnLink'),open:clsOpen,close:()=>$('#lnkX').click()},
+  {id:'rnPed',el:$('#rnPed'),open:clsOpen,close:()=>$('#pedX').click()},
+  {id:'rnMini',el:$('#rnMini'),open:clsOpen,close:()=>$('#rnMiniX').click()},
+  {id:'rnVid',el:$('#rnVid'),open:clsOpen,close:()=>$('#vpClose').click()},
+  {id:'rnOra',el:$('#rnOra'),open:clsOpen,close:()=>$('#orClose').click()},
+  {id:'rnTema',el:$('#rnTema'),open:clsOpen,close:()=>$('#tmClose').click()},
   {id:'shp',el:$('#shp'),open:clsOpen,close:()=>$('#shClose').click()},
   {id:'frm',el:$('#frm'),open:clsOpen,close:()=>$('#frClose').click()},
   {id:'md',el:$('#md'),open:e=>!e.hidden&&$('#mdbt').children.length>0,close:dismissMd}
@@ -1116,7 +1237,7 @@ setInterval(()=>{if(window.__emausReady)paintAvail()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)paintAvail()});
 /* gravações de sessões por voz que não terminaram de ser enviadas (app fechado no meio, sem rede...) */
 function flushRec(){if(!navigator.onLine||!logged())return;import('/emaus_rec.js').then(m=>m.flushPending()).catch(()=>{})}
-window.Emaus={ready(){ready=true;loadTopCache();normNav();route();ckInit();paintAvail();ensureTop();setTimeout(warmCache,3000);setTimeout(flushRec,7000)},go,back,markDone,unmarkDone,paintAvail,dropCaches(){return dropCaches()}};
+window.Emaus={ready(){ready=true;loadTopCache();normNav();route();ckInit();paintAvail();ensureTop();setTimeout(warmCache,3000);setTimeout(flushRec,7000)},go,back,markDone,unmarkDone,paintAvail,dropCaches(){return dropCaches()},esc,avHTML,me,forbidden,relogin,sp:t=>sp(t),toMin:x=>toMin(x),mc:()=>MC};
 /* (o ready() só é chamado no FIM deste script, quando tudo já foi declarado: ver o final) */
 
 /* ---------- membros ---------- */
@@ -1182,6 +1303,7 @@ function paint(p){
   const mine=!!(p&&p.is_me);
   $('#pfName').dataset.fn=p?p.id||'':'';$('#pfAv').dataset.fu=p?p.id||'':'';
   $('#pfName').textContent=p?p.name:'';
+  {const sb=$('#pfSub'),vis=!!p&&p.membro===false;sb.textContent=vis?'Visitante':'Membro do Emaús';sb.style.color=vis?'lightblue':''}
   $('#pfAv').innerHTML=p?avHTML(p.name,p.avatar_url,300):'<div class="ini"></div>';
   $('#pfCam').hidden=!mine;$('#pfPhotos').hidden=!mine;$('#pcPass').hidden=!mine;$('#pcFrame').hidden=!mine;$('#pcShop').hidden=!mine;if(mine)frSt();
   $('#pfPts').textContent=p?(Number(p.points)||0):'0';

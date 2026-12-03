@@ -1,0 +1,646 @@
+// =====================================================================
+// emaus_reunioes.js — REUNIÕES do Emaús: lista (Entrar), Tema (PDF → texto), Pedidos de Oração, Resumo em Vídeo.
+// Usa as globais do emaus.html: $, rpc, sess, modal, LS, e window.Emaus (go/back/esc/avHTML/me/sp/toMin/mc/forbidden/relogin).
+// Banco: emaus_reunioes.sql. O PDF NUNCA vai para o servidor: o texto é extraído aqui (pdf.js) e enviado já estruturado.
+// =====================================================================
+
+const q = (s) => document.querySelector(s);
+const H = () => window.Emaus || {};
+const TIME = '19h30';
+const KEEP = 5;                                           // reuniões guardadas no aparelho
+const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const uid = () => { try { return H().me().id; } catch (_) { return null; } };
+
+const SV = {
+  eye: '<svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  up: '<svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20"/></svg>',
+  candle: '<svg viewBox="0 0 64 64"><path d="M32 6c5 7 7 11 7 15a7 7 0 01-14 0c0-4 2-8 7-15zM22 34h20v22H22zM18 56h28"/></svg>',
+};
+
+/* ---------- datas (America/Sao_Paulo) ---------- */
+const dayAdd = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const fmtBR = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+const WD = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+const wd = (iso) => WD[new Date(iso + 'T12:00:00Z').getUTCDay()];
+function meetingDays() {      // [próxima reunião, e as 4 anteriores]
+  const h = H(), mc = h.mc(), t = h.sp(Date.now());
+  let ahead = (((mc.dow - t.dow) % 7) + 7) % 7;
+  if (ahead === 0 && t.min >= h.toMin(mc.end)) ahead = 7;          // hoje já acabou: a próxima é a da semana que vem
+  const f = dayAdd(t.day, ahead);
+  return [0, 1, 2, 3, 4].map((i) => dayAdd(f, -7 * i));
+}
+function ended(day) {
+  const h = H(), t = h.sp(Date.now());
+  return day < t.day || (day === t.day && t.min >= h.toMin(h.mc().end));
+}
+
+/* ---------- localStorage: no máximo as 5 últimas reuniões ---------- */
+const KEY = 'emaus.rn';
+const empty = () => ({ theme: null, theme_name: null, video: null, pedidos: [] });
+function store() {
+  const u = uid();
+  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && u && o.u === u && o.m) return o; } catch (_) {}
+  return { u, m: {} };
+}
+function lsPut(o) {
+  for (;;) {
+    try { localStorage.setItem(KEY, JSON.stringify(o)); return true; }
+    catch (_) { const ks = Object.keys(o.m).sort(); if (ks.length <= 1) return false; delete o.m[ks[0]]; }   // sem espaço: solta a mais antiga
+  }
+}
+const lsGet = (day) => store().m[day] || null;
+function lsSave(day, d, fin) {
+  if (!uid()) return;
+  const o = store();
+  o.m[day] = { t: Date.now(), fin: !!fin, d };
+  Object.keys(o.m).sort().reverse().slice(KEEP).forEach((k) => delete o.m[k]);   // mais antigas que as 5 últimas saem
+  lsPut(o);
+}
+const roleGet = () => { try { const o = JSON.parse(localStorage.getItem('emaus.role') || 'null'); return !!(o && o.u === uid() && o.e); } catch (_) { return false; } };
+const roleSet = (e) => { try { localStorage.setItem('emaus.role', JSON.stringify({ u: uid(), e: !!e })); } catch (_) {} };
+
+/* ---------- estado da reunião aberta ---------- */
+const R = { day: null, d: empty(), fin: false, editor: false };
+const callArgs = (extra) => { const s = sess(); return Object.assign({ p_id: s.id, p_token: s.token }, extra); };
+
+function merge(day, r) {           // resposta do servidor → aparelho
+  roleSet(r.editor);
+  const had = lsGet(day);
+  if (r.finished) {                // o servidor já limpou tudo: a cópia do aparelho é a única que resta
+    const d = had ? had.d : empty();
+    lsSave(day, d, true);
+    return { d, fin: true };
+  }
+  const d = { theme: r.theme || null, theme_name: r.theme_name || null, video: r.video || null, pedidos: r.pedidos || [] };
+  lsSave(day, d, false);
+  return { d, fin: false };
+}
+async function fetchDay(day) {
+  const r = await rpc('emaus_reuniao_get', callArgs({ p_day: day }));
+  return merge(day, r || {});
+}
+const onForbidden = (e) => { if (H().forbidden && H().forbidden(e)) { H().relogin(); return true; } return false; };
+
+/* guarda uma cópia da reunião atual e da última (quem abrir o app com internet fica com o conteúdo, mesmo que o editor finalize depois) */
+let warmT = 0;
+async function warm() {
+  if (!navigator.onLine || !sess() || Date.now() - warmT < 600000) return;
+  warmT = Date.now();
+  for (const d of meetingDays().slice(0, 2)) {
+    const c = lsGet(d); if (c && c.fin) continue;
+    try { await fetchDay(d); } catch (e) { if (onForbidden(e)) return; }
+  }
+}
+
+/* ---------- lista "Entrar" ---------- */
+function openList() { renderList(); warm(); }
+function renderList() {
+  const days = meetingDays(), today = H().sp(Date.now()).day;
+  q('#rvList').innerHTML = days.map((d, i) => {
+    const past = ended(d), sub = past ? 'Essa reunião já aconteceu' : (d === today ? 'Acontece hoje' : 'Próxima reunião');
+    return `<button class="rvc ${past ? 'past' : 'up'}" data-day="${d}" style="--i:${i};--lc:${past ? '#8d879a' : '#f0d58a'}">
+      <span class="rvt"><span class="rvd">${fmtBR(d)}</span><span class="rvh">${TIME}</span></span>
+      <span class="rvw">${wd(d)}</span><span class="rvs">${sub}</span></button>`;
+  }).join('');
+}
+q('#rvList').addEventListener('click', (e) => { const b = e.target.closest('.rvc'); if (b) H().go('reuniao-' + b.dataset.day); });
+q('#rnEntrar').addEventListener('click', () => H().go('reunioes-entrar'));
+
+/* ---------- tela da reunião ---------- */
+async function openMeet(day) {
+  if (R.day !== day) { R.day = day; }
+  const c = lsGet(day);
+  R.d = c ? c.d : empty(); R.fin = !!(c && c.fin); R.editor = roleGet();
+  paintMeet();
+  if (R.fin || !navigator.onLine || !sess()) return;
+  if (R.d.video) loadYT().catch(() => {});                 // deixa o player pronto: o toque no card já toca
+  await refresh();
+}
+async function refresh() {
+  const day = R.day; if (!day || !sess()) return;
+  try {
+    const m = await fetchDay(day);
+    if (R.day !== day) return;
+    R.d = m.d; R.fin = m.fin; R.editor = roleGet();
+    paintMeet(); paintMural();
+    if (R.d.video) loadYT().catch(() => {});
+  } catch (e) { onForbidden(e); }
+}
+function paintMeet() {
+  if (!R.day) return;
+  const d = R.d, ed = R.editor && !R.fin, nT = d.theme && d.theme.length, nP = (d.pedidos || []).length;
+  q('#rmDate').textContent = wd(R.day) + ' · ' + fmtBR(R.day) + ' · ' + TIME;
+  const chip = q('#rmChip');
+  if (R.fin) { chip.hidden = false; chip.className = 'rmchip fin'; chip.textContent = 'Reunião finalizada'; }
+  else if (ended(R.day)) { chip.hidden = false; chip.className = 'rmchip fin'; chip.textContent = 'Essa reunião já aconteceu'; }
+  else chip.hidden = true;
+  q('#rmTemaSt').textContent = nT ? (ed ? 'Ver ou enviar PDF' : 'Ler o tema') : (ed ? 'Enviar o PDF' : (R.fin ? 'Não salvo aqui' : 'Ainda não enviado'));
+  q('#rmOraSt').textContent = nP ? nP + (nP === 1 ? ' pedido' : ' pedidos') : 'Nenhum pedido';
+  q('#rmVidSt').textContent = d.video ? (ed ? 'Assistir ou trocar' : 'Assistir') : (ed ? 'Adicionar o link' : (R.fin ? 'Não salvo aqui' : 'Ainda não publicado'));
+  q('#rmFinish').hidden = !ed;
+  q('#rnMeet').classList.toggle('rfin', R.fin);
+}
+const noContent = (what) => modal(what, R.fin ? 'Esta reunião já foi finalizada e este conteúdo não está salvo neste aparelho.' : 'Este conteúdo ainda não foi publicado para esta reunião.', [['Ok', 1]]);
+
+/* ---------- mini card (opções do editor) ---------- */
+function mini(title, opts) {
+  const o = q('#rnMini'), box = q('#rnmO');
+  q('#rnmT').textContent = title; box.innerHTML = '';
+  opts.forEach((op) => {
+    const b = document.createElement('button'); b.className = 'rnopt';
+    b.innerHTML = op.svg + '<span>' + esc(op.label) + '</span>';
+    b.onclick = () => { try { op.fn(); } finally { o.classList.remove('open'); } };   // fn roda no toque (mantém o "gesto" do usuário)
+    box.append(b);
+  });
+  o.classList.add('open');
+}
+q('#rnMiniX').onclick = () => q('#rnMini').classList.remove('open');
+q('#rnMini').addEventListener('click', (e) => { if (e.target.id === 'rnMini') q('#rnMiniX').click(); });
+
+/* =====================================================================
+   TEMA — PDF → texto formatado
+   ===================================================================== */
+async function loadPdfjs() {
+  if (window.pdfjsLib) return window.pdfjsLib;
+  await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = PDFJS; s.onload = ok; s.onerror = () => ko(new Error('pdfjs_load')); document.head.append(s); });
+  const lib = window.pdfjsLib;
+  try { lib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([`importScripts('${PDFJS_WORKER}');`], { type: 'text/javascript' })); }   // worker de outra origem, via blob
+  catch (_) { lib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; }
+  return lib;
+}
+
+const MARK = /^\s*([•●▪■◦·∙\-–—*]|\d{1,3}[.)]|[a-zA-Z][.)])\s+/;
+const BUL = /^[•●▪■◦·∙\-–—*]$/;
+function stripPrefix(runs, n) {
+  const out = runs.map((r) => ({ s: r.s, b: r.b }));
+  while (n > 0 && out.length) { const r = out[0]; if (r.s.length <= n) { n -= r.s.length; out.shift(); } else { r.s = r.s.slice(n); n = 0; } }
+  return out;
+}
+
+async function pdfToBlocks(file) {
+  const lib = await loadPdfjs();
+  const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+  const NP = pdf.numPages;
+  if (NP > 150) throw new Error('too_many_pages');
+  const all = [];
+  for (let n = 1; n <= NP; n++) {
+    const page = await pdf.getPage(n), vp = page.getViewport({ scale: 1 });
+    try { await page.getOperatorList(); } catch (_) {}            // carrega as fontes (dá o nome real: Bold, Black...)
+    const tc = await page.getTextContent(), bc = {};
+    const isBold = (fn) => {
+      if (fn in bc) return bc[fn];
+      let nm = ''; try { if (page.commonObjs.has(fn)) { const o = page.commonObjs.get(fn); nm = (o && o.name) || ''; } } catch (_) {}
+      const st = tc.styles && tc.styles[fn]; nm += ' ' + ((st && st.fontFamily) || '');
+      return (bc[fn] = /bold|black|heavy|semibold|demi|extra ?b/i.test(nm));
+    };
+    const its = [];
+    for (const i of tc.items) {
+      if (typeof i.str !== 'string' || !i.str.length) continue;
+      its.push({ s: i.str, x: i.transform[4], y: i.transform[5], w: i.width || 0, h: Math.abs(i.transform[3]) || i.height || 10, b: isBold(i.fontName) });
+    }
+    its.sort((a, b) => b.y - a.y);
+    const rows = [];
+    for (const it of its) {                                       // agrupa em linhas pela altura (y)
+      const last = rows[rows.length - 1];
+      if (last && Math.abs(last.y - it.y) <= Math.max(1.5, Math.min(last.h, it.h) * 0.4)) last.it.push(it);
+      else rows.push({ y: it.y, h: it.h, it: [it] });
+    }
+    for (const row of rows) {
+      row.it.sort((a, b) => a.x - b.x);
+      const runs = []; let prevEnd = null, prevS = '', h = 0, x = Infinity;
+      for (const it of row.it) {
+        let s = it.s;
+        if (prevEnd !== null && it.x - prevEnd > it.h * 0.18 && !/\s$/.test(prevS) && !/^\s/.test(s)) s = ' ' + s;
+        prevEnd = it.x + it.w; prevS = it.s;
+        if (it.s.trim()) { h = Math.max(h, it.h); x = Math.min(x, it.x); }
+        const last = runs[runs.length - 1];
+        if (last && (last.b === it.b || !s.trim())) last.s += s; else runs.push({ s, b: it.b });
+      }
+      const text = runs.map((r) => r.s).join('');
+      if (!text.trim()) continue;
+      all.push({ pg: n, y: row.y, top: vp.height - row.y, pgH: vp.height, h: h || row.h, x: isFinite(x) ? x : 0, runs, text,
+                 bold: runs.filter((r) => r.s.trim()).every((r) => r.b) });
+    }
+  }
+  try { pdf.destroy(); } catch (_) {}
+
+  /* remove números de página e cabeçalhos/rodapés repetidos */
+  const zone = (l) => (l.top < l.pgH * 0.07 ? 't' : l.top > l.pgH * 0.93 ? 'b' : '');
+  const key = (l) => zone(l) + l.text.replace(/\d+/g, '#').trim().toLowerCase();
+  const cnt = {};
+  all.forEach((l) => { if (zone(l)) (cnt[key(l)] = cnt[key(l)] || new Set()).add(l.pg); });
+  const rep = NP >= 3 ? Math.max(2, Math.ceil(NP * 0.5)) : 99;
+  const lines = all.filter((l) => {
+    if (!zone(l)) return true;
+    const t = l.text.trim();
+    if (/^\W*\d+\W*$/.test(t) || /^(p[áa]g(ina)?\.?\s*)?\d+\s*(\/|de)\s*\d+$/i.test(t)) return false;
+    return cnt[key(l)].size < rep;
+  });
+  if (lines.reduce((a, l) => a + l.text.trim().length, 0) < 20) throw new Error('no_text');
+
+  /* tamanho do corpo = o mais usado (por nº de letras) */
+  const hist = {};
+  lines.forEach((l) => { const k = Math.round(l.h * 2) / 2; hist[k] = (hist[k] || 0) + l.text.length; });
+  const body = +Object.keys(hist).sort((a, b) => hist[b] - hist[a])[0] || 12;
+  const long = lines.filter((l) => l.text.length > 30).map((l) => l.x);
+  const lm = long.length ? Math.min(...long) : 0;
+
+  const cls = (l) => {
+    const r = l.h / body, t = l.text.trim();
+    if (r >= 1.55) return 'h1';
+    if (r >= 1.3) return 'h2';
+    if (r >= 1.12) return 'h3';
+    const m = MARK.exec(l.text);
+    if (m) return (/^\d/.test(m[1]) && l.bold && t.length <= 70) ? 'h3' : 'li';
+    if (l.bold && t.length >= 2 && t.length <= 70 && !/[.,;]$/.test(t)) return 'h3';
+    if (t.length >= 3 && t.length <= 60 && t === t.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(t)) return 'h3';
+    return 'p';
+  };
+
+  const blocks = []; let prev = null;
+  for (const l of lines) {
+    const t = cls(l), dy = prev && prev.pg === l.pg ? prev.y - l.y : null, b = blocks[blocks.length - 1];
+    let join = false;
+    if (prev && b) {
+      const endsSentence = /[.!?:;"”)]\s*$/.test(b.plain);
+      if (t === 'p' && b.t === 'p') {
+        if (dy !== null) join = dy <= prev.h * 1.75 && !(l.x - lm > l.h * 1.2 && /[.!?]\s*$/.test(b.plain));
+        else join = !endsSentence;                                   // virou de página no meio da frase
+      } else if (t === 'p' && b.t === 'li' && dy !== null && dy <= prev.h * 1.75 && l.x > b.x + 1) join = true;   // continuação do item
+      else if (t === b.t && /^h/.test(t) && dy !== null && dy <= prev.h * 1.7) join = true;                     // título em 2 linhas
+    }
+    const runs = l.runs.map((r) => ({ s: r.s, b: r.b }));
+    if (join) {
+      const lastR = b.r[b.r.length - 1];
+      if (/^h/.test(t)) lastR.s += ' ';
+      else if (/-$/.test(b.plain) && /^[a-zà-ú]/.test(runs[0].s.trimStart())) lastR.s = lastR.s.replace(/-$/, '');
+      else lastR.s += ' ';
+      runs.forEach((r) => b.r.push(r));
+      b.plain = b.r.map((r) => r.s).join('');
+    } else {
+      const nb = { t, x: l.x, r: runs, plain: l.text };
+      if (t === 'li') {
+        const m = MARK.exec(l.text);
+        nb.k = BUL.test(m[1]) ? '•' : m[1];
+        nb.r = stripPrefix(runs, m[0].length);
+      } else if (/^h/.test(t)) nb.r = [{ s: l.text, b: 0 }];
+      nb.plain = nb.r.map((r) => r.s).join('');
+      blocks.push(nb);
+    }
+    prev = l;
+  }
+
+  const out = [];
+  for (const b of blocks) {
+    const rs = [];
+    for (const r of b.r) {
+      const s = r.s.replace(/\s+/g, ' ');
+      const last = rs[rs.length - 1];
+      if (last && last[1] === (r.b ? 1 : 0)) last[0] += s; else rs.push([s, r.b ? 1 : 0]);
+    }
+    if (rs.length) { rs[0][0] = rs[0][0].replace(/^\s+/, ''); rs[rs.length - 1][0] = rs[rs.length - 1][0].replace(/\s+$/, ''); }
+    const r2 = rs.filter((x) => x[0]).map((x) => (x[1] ? x : [x[0]]));
+    if (!r2.length) continue;
+    const o = { t: b.t, r: r2 }; if (b.k) o.k = b.k;
+    out.push(o);
+  }
+  if (!out.length) throw new Error('no_text');
+  if (JSON.stringify(out).length > 380000) throw new Error('too_big');
+  return out;
+}
+
+function renderTheme(blocks) {
+  return blocks.map((b) => {
+    const inner = b.r.map((x) => (x[1] ? '<strong>' + esc(x[0]) + '</strong>' : esc(x[0]))).join('');
+    switch (b.t) {
+      case 'h1': return '<h1>' + inner + '</h1>';
+      case 'h2': return '<h2>' + inner + '</h2>';
+      case 'h3': return '<h3>' + inner + '</h3>';
+      case 'li': return '<div class="tli"><span class="tk">' + esc(b.k || '•') + '</span><span>' + inner + '</span></div>';
+      default: return '<p>' + inner + '</p>';
+    }
+  }).join('');
+}
+
+/* leitor do tema (fonte A− / A+) */
+const FS_MIN = 14, FS_MAX = 34;
+let fs = (() => { const n = parseInt(LS.get('emaus.rn.fs'), 10); return n >= FS_MIN && n <= FS_MAX ? n : 19; })();
+function fsApply(n) {
+  fs = Math.max(FS_MIN, Math.min(FS_MAX, n)); LS.set('emaus.rn.fs', String(fs));
+  q('#tmBody').style.setProperty('--rfs', fs + 'px');
+  q('#tmSz').textContent = Math.round(fs / 19 * 100) + '%';
+  q('#tmMinus').disabled = fs <= FS_MIN; q('#tmPlus').disabled = fs >= FS_MAX;
+}
+q('#tmMinus').onclick = () => fsApply(fs - 2);
+q('#tmPlus').onclick = () => fsApply(fs + 2);
+q('#tmClose').onclick = () => q('#rnTema').classList.remove('open');
+
+function viewTheme() {
+  const th = R.d.theme;
+  if (!th || !th.length) return noContent('Tema da reunião');
+  q('#tmName').textContent = R.d.theme_name || 'Tema da reunião';
+  q('#tmBody').innerHTML = renderTheme(th);
+  fsApply(fs);
+  q('#rnTema').classList.add('open');
+  q('#tmScroll').scrollTop = 0;
+}
+function themeClick() {
+  if (R.editor && !R.fin) {
+    return mini('Tema da reunião', [
+      { label: 'Ver', svg: SV.eye, fn: viewTheme },
+      { label: 'Fazer upload', svg: SV.up, fn: () => q('#rnPdf').click() },
+    ]);
+  }
+  viewTheme();
+}
+q('#rmTema').addEventListener('click', themeClick);
+
+const hideMd = () => { q('#md').hidden = true; };
+q('#rnPdf').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (!/\.pdf$/i.test(f.name) && !/pdf/i.test(f.type)) return modal('Arquivo inválido', 'Escolha um arquivo PDF.', [['Ok', 1]], 'err');
+  if (f.size > 20 * 1024 * 1024) return modal('PDF muito grande', 'Escolha um PDF de até 20 MB.', [['Ok', 1]], 'err');
+  if (!navigator.onLine) return modal('Sem conexão', 'Conecte-se à internet para enviar o tema.', [['Ok', 1]], 'err');
+  const day = R.day;
+  modal('Lendo o PDF…', 'Extraindo e formatando o texto. Isso pode levar alguns segundos.', [], 'spin');
+  let blocks;
+  try { blocks = await pdfToBlocks(f); }
+  catch (err) {
+    hideMd();
+    const m = String(err && err.message);
+    return modal('Não foi possível ler o PDF',
+      m === 'no_text' ? 'Este PDF não tem texto selecionável (parece ser uma imagem digitalizada). Exporte o tema como PDF a partir do Word/Docs e tente de novo.'
+      : m === 'too_big' ? 'O texto deste PDF é grande demais. Divida o tema em partes menores.'
+      : m === 'too_many_pages' ? 'O PDF tem páginas demais (máximo de 150).'
+      : m === 'pdfjs_load' ? 'Não consegui carregar o leitor de PDF. Verifique a internet e tente de novo.'
+      : 'O arquivo está corrompido ou protegido. Tente exportar o PDF de novo.', [['Ok', 1]], 'err');
+  }
+  const name = f.name.replace(/\.pdf$/i, '').slice(0, 120);
+  try {
+    const r = await rpc('emaus_reuniao_set_theme', callArgs({ p_day: day, p_name: name, p_theme: blocks }));
+    hideMd();
+    if (r && r.status === 'finished') return modal('Reunião finalizada', 'Esta reunião já foi finalizada: não dá mais para enviar o tema.', [['Ok', 1]], 'err');
+    if (R.day === day) { R.d.theme = blocks; R.d.theme_name = name; lsSave(day, R.d, false); paintMeet(); }
+    await modal('Tema enviado!', 'O texto foi extraído e já está disponível para todos.', [['Ver agora', 1]], 'ok');
+    if (R.day === day) viewTheme();
+  } catch (err) {
+    hideMd();
+    if (onForbidden(err)) return;
+    modal(/forbidden|42501/i.test(String(err && err.message)) ? 'Sem permissão' : 'Não foi possível enviar',
+      /forbidden|42501/i.test(String(err && err.message)) ? 'Só editores podem enviar o tema.' : 'Verifique a conexão e tente de novo.', [['Ok', 1]], 'err');
+  }
+});
+
+/* =====================================================================
+   PEDIDOS DE ORAÇÃO — mural
+   ===================================================================== */
+const canPost = () => !R.fin && !ended(R.day);
+const TRASH = '<svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>';
+function paintMural() {
+  if (!R.day) return;
+  const ps = R.d.pedidos || [], me = uid(), h = H();
+  q('#orSub').textContent = wd(R.day) + ' · ' + fmtBR(R.day);
+  q('#orNew').hidden = !canPost();
+  q('#orGrid').innerHTML = ps.length ? ps.map((p, i) => {
+    const mine = p.member_id === me, when = new Date(+p.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const del = !R.fin && (mine || R.editor) ? `<button class="prx" data-del="${esc(p.id)}" aria-label="Apagar pedido">${TRASH}</button>` : '';
+    return `<article class="pr${mine ? ' mine' : ''}" style="--i:${Math.min(i, 14)}"><div class="prh">
+      <span class="prav" data-fu="${esc(p.member_id)}">${h.avHTML(p.name, p.avatar_url, 100)}</span>
+      <span class="prm"><span class="prn" data-fn="${esc(p.member_id)}">${esc(p.name)}</span><span class="prt">${when}</span></span>${del}</div>
+      <p class="prb">${esc(p.body)}</p></article>`;
+  }).join('') : `<div class="orempty">${SV.candle}${R.fin ? 'Não há pedidos salvos neste aparelho para esta reunião.' : 'Ainda não há pedidos de oração.<br>Seja o primeiro a compartilhar o seu.'}</div>`;
+}
+function openMural() { paintMural(); q('#rnOra').classList.add('open'); q('#rnOra').scrollTop = 0; refresh(); }
+q('#rmOra').addEventListener('click', openMural);
+q('#orClose').onclick = () => q('#rnOra').classList.remove('open');
+
+q('#orGrid').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  const ok = await modal('Apagar pedido', 'Deseja apagar este pedido de oração?', [['Cancelar', 0, 'sec'], ['Apagar', 1]]);
+  if (ok !== 1) return;
+  try { await rpc('emaus_pedido_del', callArgs({ p_pedido: b.dataset.del })); await refresh(); }
+  catch (err) { if (!onForbidden(err)) modal('Não foi possível apagar', 'Tente de novo em instantes.', [['Ok', 1]], 'err'); }
+});
+
+/* novo pedido */
+const ped = q('#pedTxt');
+const pedUpd = () => { q('#pedCnt').textContent = ped.value.length + '/400'; q('#pedSend').disabled = !ped.value.trim(); };
+ped.addEventListener('input', pedUpd);
+q('#orNew').addEventListener('click', () => {
+  ped.value = ''; q('#pedErr').textContent = ''; pedUpd();
+  q('#rnPed').classList.add('open'); setTimeout(() => ped.focus(), 200);
+});
+q('#pedX').onclick = () => q('#rnPed').classList.remove('open');
+q('#pedNo').onclick = () => q('#pedX').click();
+q('#pedSend').addEventListener('click', async () => {
+  const txt = ped.value.trim(); if (!txt) return;
+  if (!navigator.onLine) { q('#pedErr').textContent = 'Sem internet. Conecte-se para enviar o pedido.'; return; }
+  const b = q('#pedSend'); b.classList.add('busy'); q('#pedErr').textContent = '';
+  try {
+    const r = await rpc('emaus_pedido_add', callArgs({ p_day: R.day, p_body: txt }));
+    b.classList.remove('busy');
+    if (r && r.status === 'limit') { q('#pedErr').textContent = 'Você já fez 3 pedidos nesta reunião. Apague um para fazer outro.'; return; }
+    if (!r || r.status !== 'ok') { q('#pedErr').textContent = 'Os pedidos desta reunião estão encerrados.'; return; }
+    q('#pedX').click(); await refresh();
+  } catch (err) {
+    b.classList.remove('busy');
+    if (!onForbidden(err)) q('#pedErr').textContent = 'Não foi possível enviar agora. Tente de novo.';
+  }
+});
+
+/* =====================================================================
+   RESUMO EM VÍDEO — link do YouTube (curto ou longo) + player próprio
+   ===================================================================== */
+function ytId(s) {
+  s = String(s || '').trim();
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  let u; try { u = new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s); } catch (_) { return null; }
+  const h = u.hostname.replace(/^(www\.|m\.|music\.)/, ''); let id = null;
+  if (h === 'youtu.be') id = u.pathname.split('/')[1];
+  else if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
+    if (u.pathname.startsWith('/watch')) id = u.searchParams.get('v');
+    else { const m = u.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/?#]+)/); if (m) id = m[1]; }
+  }
+  return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
+}
+
+q('#rmVid').addEventListener('click', () => {
+  if (R.editor && !R.fin) {
+    return mini('Resumo em vídeo', [
+      { label: 'Ver', svg: SV.play, fn: openVideo },
+      { label: R.d.video ? 'Trocar link' : 'Adicionar link', svg: SV.link, fn: openLink },
+    ]);
+  }
+  openVideo();
+});
+
+function openLink() {
+  q('#lnkIn').value = ''; q('#lnkErr').textContent = '';
+  q('#rnLink').classList.add('open'); setTimeout(() => q('#lnkIn').focus(), 200);
+}
+q('#lnkX').onclick = () => q('#rnLink').classList.remove('open');
+q('#lnkNo').onclick = () => q('#lnkX').click();
+q('#lnkYes').addEventListener('click', async () => {
+  const id = ytId(q('#lnkIn').value);
+  if (!id) { q('#lnkErr').textContent = 'Cole um link válido do YouTube (youtube.com/watch?v=… ou youtu.be/…).'; return; }
+  if (!navigator.onLine) { q('#lnkErr').textContent = 'Sem internet. Conecte-se para salvar o link.'; return; }
+  const b = q('#lnkYes'), day = R.day; b.classList.add('busy'); q('#lnkErr').textContent = '';
+  try {
+    const r = await rpc('emaus_reuniao_set_video', callArgs({ p_day: day, p_video: id }));
+    b.classList.remove('busy');
+    if (r && r.status === 'finished') { q('#lnkErr').textContent = 'Esta reunião já foi finalizada.'; return; }
+    if (R.day === day) { R.d.video = id; lsSave(day, R.d, false); paintMeet(); loadYT().catch(() => {}); }
+    q('#lnkX').click();
+    modal('Vídeo publicado!', 'O resumo em vídeo já está disponível para todos.', [['Ok', 1]], 'ok');
+  } catch (err) {
+    b.classList.remove('busy');
+    if (!onForbidden(err)) q('#lnkErr').textContent = /forbidden|42501/i.test(String(err && err.message)) ? 'Só editores podem adicionar o link.' : 'Não foi possível salvar agora. Tente de novo.';
+  }
+});
+
+/* ---- player próprio (YouTube IFrame API com controles do Emaús) ---- */
+let ytLoading = null, yt = null, ytTimer = 0, hideT = 0, drag = false, ytCur = '';
+function loadYT() {
+  if (window.YT && window.YT.Player) return Promise.resolve();
+  if (ytLoading) return ytLoading;
+  ytLoading = new Promise((ok, ko) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { try { prev && prev(); } catch (_) {} ok(); };
+    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytLoading = null; ko(new Error('yt')); };
+    document.head.append(s);
+    setTimeout(() => { if (!(window.YT && window.YT.Player)) { ytLoading = null; ko(new Error('timeout')); } }, 15000);
+  });
+  return ytLoading;
+}
+const fmtT = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const vp = () => q('#vp');
+function vpError(msg, id) {
+  const e = q('#vperr');
+  e.innerHTML = '<span>' + esc(msg) + '</span>' + (id ? '<a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=' + esc(id) + '">Abrir no YouTube</a>' : '');
+  e.classList.add('on'); vp().classList.remove('playing', 'buf');
+}
+function showBar() {
+  vp().classList.remove('hide'); clearTimeout(hideT);
+  hideT = setTimeout(() => vp().classList.add('hide'), 2800);
+}
+function tick() {
+  if (!yt || !yt.getCurrentTime) return;
+  const cur = yt.getCurrentTime() || 0, dur = yt.getDuration() || 0, r = q('#vpSeek');
+  if (!drag) { r.max = dur || 0; r.value = cur; }
+  q('#vpFill').style.width = (dur ? Math.min(100, (drag ? +r.value : cur) / dur * 100) : 0) + '%';
+  q('#vpBuf').style.width = Math.min(100, (yt.getVideoLoadedFraction ? yt.getVideoLoadedFraction() : 0) * 100) + '%';
+  q('#vpTime').textContent = fmtT(drag ? +r.value : cur) + ' / ' + fmtT(dur);
+  q('#vpMute').classList.toggle('off', !!yt.isMuted());
+  q('#vpMute').setAttribute('aria-label', yt.isMuted() ? 'Ativar som' : 'Silenciar');
+}
+function onState(e) {
+  const v = vp(), s = e.data;
+  v.classList.toggle('playing', s === 1);
+  v.classList.toggle('buf', s === 3);
+  if (s === 1) { showBar(); q('#vpsw').classList.remove('on'); }
+  if (s === 2 || s === 0) { v.classList.remove('hide'); clearTimeout(hideT); }
+  tick();
+}
+function buildPlayer(id) {
+  ytCur = id;
+  yt = new window.YT.Player('vpYT', {
+    host: 'https://www.youtube-nocookie.com', videoId: id, width: '100%', height: '100%',
+    playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0, origin: location.origin },
+    events: {
+      onReady: (e) => {
+        e.target.playVideo();
+        clearInterval(ytTimer); ytTimer = setInterval(tick, 250);
+        setTimeout(() => {          // o navegador não deixou tocar com som? toca mudo e oferece ativar o som
+          if (!yt || !yt.getPlayerState) return;
+          const st = yt.getPlayerState();
+          if (st !== 1 && st !== 3) { yt.mute(); yt.playVideo(); q('#vpsw').classList.add('on'); }
+        }, 1300);
+      },
+      onStateChange: onState,
+      onError: (e) => vpError(e && (e.data === 101 || e.data === 150) ? 'O dono do vídeo não permite exibi-lo fora do YouTube.' : 'Não foi possível reproduzir este vídeo agora.', id),
+    },
+  });
+}
+async function openVideo() {
+  const id = R.d.video;
+  if (!id) return noContent('Resumo em vídeo');
+  if (!navigator.onLine) return modal('Sem conexão', 'Para assistir ao vídeo é preciso estar conectado à internet.', [['Ok', 1]], 'err');
+  const ov = q('#rnVid'), v = vp();
+  stopVideo(true);
+  q('#vpSub').textContent = wd(R.day) + ' · ' + fmtBR(R.day);
+  v.className = 'vp'; q('#vpStage').innerHTML = '<div id="vpYT"></div>';
+  q('#vperr').classList.remove('on'); q('#vpsw').classList.remove('on');
+  q('#vpSeek').value = 0; q('#vpFill').style.width = '0'; q('#vpBuf').style.width = '0'; q('#vpTime').textContent = '0:00 / 0:00'; q('#vpSpd').textContent = '1x';
+  q('#vpFs').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+  ov.classList.add('open'); showBar();
+  try { await loadYT(); } catch (_) { return vpError('Não foi possível carregar o player do YouTube. Verifique sua conexão.', id); }
+  if (!ov.classList.contains('open')) return;
+  buildPlayer(id);
+}
+function stopVideo(keepOpen) {
+  clearInterval(ytTimer); clearTimeout(hideT);
+  try { if (yt && yt.destroy) yt.destroy(); } catch (_) {}
+  yt = null;
+  try { const fe = document.fullscreenElement || document.webkitFullscreenElement; if (fe) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (_) {}
+  if (!keepOpen) { q('#rnVid').classList.remove('open'); q('#vpStage').innerHTML = ''; }
+}
+q('#vpClose').onclick = () => stopVideo(false);
+
+const toggle = () => { if (!yt || !yt.getPlayerState) return; const s = yt.getPlayerState(); if (s === 1 || s === 3) yt.pauseVideo(); else { if (s === 0) yt.seekTo(0, true); yt.playVideo(); } showBar(); };
+q('#vpClick').addEventListener('click', toggle);
+q('#vpPlay').addEventListener('click', toggle);
+q('#vp').addEventListener('pointermove', showBar);
+q('#vpBack').addEventListener('click', () => { if (yt) { yt.seekTo(Math.max(0, yt.getCurrentTime() - 10), true); showBar(); } });
+q('#vpFwd').addEventListener('click', () => { if (yt) { yt.seekTo(yt.getCurrentTime() + 10, true); showBar(); } });
+q('#vpSeek').addEventListener('input', () => { drag = true; tick(); showBar(); });
+q('#vpSeek').addEventListener('change', () => { if (yt) yt.seekTo(+q('#vpSeek').value, true); drag = false; tick(); });
+q('#vpMute').addEventListener('click', () => { if (!yt) return; if (yt.isMuted()) { yt.unMute(); yt.setVolume(100); q('#vpsw').classList.remove('on'); } else yt.mute(); tick(); showBar(); });
+q('#vpsw button').addEventListener('click', () => { if (yt) { yt.unMute(); yt.setVolume(100); } q('#vpsw').classList.remove('on'); tick(); });
+q('#vpSpd').addEventListener('click', () => {
+  if (!yt) return;
+  const av = (yt.getAvailablePlaybackRates && yt.getAvailablePlaybackRates()) || [1], seq = [1, 1.25, 1.5, 2, 0.75].filter((x) => av.includes(x));
+  const cur = yt.getPlaybackRate(), nx = seq[(seq.indexOf(cur) + 1) % seq.length] || 1;
+  yt.setPlaybackRate(nx); q('#vpSpd').textContent = nx + 'x'; showBar();
+});
+q('#vpFs').addEventListener('click', () => {
+  const e = vp();
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else (e.requestFullscreen || e.webkitRequestFullscreen).call(e);
+  } catch (_) {}
+});
+
+/* =====================================================================
+   FINALIZAR (só editor): limpa o banco e deixa a cópia no aparelho
+   ===================================================================== */
+q('#rmFinish').addEventListener('click', async () => {
+  if (!R.editor || R.fin) return;
+  const day = R.day;
+  const ok = await modal('Finalizar reunião', 'Isso apaga do servidor o tema, o vídeo e os pedidos de oração de ' + fmtBR(day) + '. Cada pessoa continua com a cópia salva no próprio aparelho (as 5 últimas reuniões). Deseja finalizar?', [['Cancelar', 0, 'sec'], ['Finalizar', 1]]);
+  if (ok !== 1) return;
+  if (!navigator.onLine) return modal('Sem conexão', 'Conecte-se à internet para finalizar a reunião.', [['Ok', 1]], 'err');
+  modal('Finalizando…', '', [], 'spin');
+  try {
+    const r = await rpc('emaus_reuniao_finish', callArgs({ p_day: day }));
+    hideMd();
+    const d = { theme: r.theme || null, theme_name: r.theme_name || null, video: r.video || null, pedidos: r.pedidos || [] };
+    lsSave(day, d, true);
+    if (R.day === day) { R.d = d; R.fin = true; paintMeet(); paintMural(); }
+    modal('Reunião finalizada', 'Os dados foram removidos do servidor e ficaram salvos neste aparelho.', [['Ok', 1]], 'ok');
+  } catch (err) {
+    hideMd();
+    if (!onForbidden(err)) modal('Não foi possível finalizar', 'Verifique a conexão e tente de novo.', [['Ok', 1]], 'err');
+  }
+});
+
+/* ---------- API para o emaus.html (rotas) ---------- */
+const pend = (window.EmausReun && window.EmausReun.q) || [];
+window.EmausReun = { openList, openMeet, warm, setRole: roleSet };
+pend.forEach(([fn, a]) => { try { window.EmausReun[fn](...a); } catch (e) { console.warn('EmausReun', fn, e); } });

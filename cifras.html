@@ -314,7 +314,6 @@ body.hud-hidden .bell{opacity:0;visibility:hidden;pointer-events:none}
 /* separar instrumentos */
 #sep select{width:100%;flex:none;margin-top:2px}
 #sep label{display:block;margin-top:14px}
-#img select{width:100%;flex:none;margin-top:2px}#img textarea{min-height:90px}#imggal{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:4px}#imggal img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--ln);flex:none}#imggal img.on{border-color:var(--gold)}
 .sepbar{height:8px;border-radius:4px;background:#2a2410;overflow:hidden;margin:12px 0 0}
 .sepbar i{display:block;height:100%;width:0;background:var(--gold);transition:width .25s}
 .sstem{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;border:1px solid var(--ln);border-radius:12px;margin:8px 0;background:#0c0c0c}
@@ -1593,10 +1592,6 @@ const F=window.CifrasForge={
       <svg viewBox="0 0 64 64"><path d="M8 44a24 24 0 0148 0"/><path d="M32 44L42 20"/><circle cx="32" cy="44" r="3"/><path d="M32 8v6M14 16l4 4M50 16l-4 4"/></svg>
       Afinador
     </button>
-    <button class="card wide" id="imgBtn" data-go="img" hidden>
-      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="12" width="48" height="40" rx="6"/><circle cx="23" cy="26" r="5"/><path d="M8 44l14-12 12 10 10-8 12 10"/></svg>
-      Gerar imagens
-    </button>
     <button class="card wide" id="pwBtn" type="button">
       <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="22" cy="32" r="10"/><path d="M32 32h24M48 32v10M40 32v7"/></svg>
       Alterar senha
@@ -1815,30 +1810,6 @@ const F=window.CifrasForge={
     O separador está em fase beta e pode apresentar falhas, o stem de piano costuma sair com ruído.</p>
 </section>
 
-<section class="screen" id="img">
-  <div class="top"><button class="ib" data-go="home" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Gerar imagens</h1></div>
-  <p class="sub" style="line-height:1.45">Gera imagens <b>no seu aparelho</b> com o SD‑Turbo (WebGPU): nada é enviado para servidor. Descreva a cena em <b>inglês</b> para um resultado bem melhor. Na primeira vez o modelo (~2,4 GB) é baixado e fica guardado.</p>
-  <div id="imgenv" class="sub"></div>
-  <label for="imgp">Descrição da imagem</label>
-  <textarea id="imgp" rows="3" placeholder="ex.: a fisherman mending nets at sunrise on a rocky coast"></textarea>
-  <label style="display:flex;gap:8px;align-items:center;color:var(--tx);margin:10px 0 0"><input type="checkbox" id="imgr" checked style="width:auto"> Estilo foto realista (acrescenta termos de fotografia)</label>
-  <label for="imgs">Qualidade</label>
-  <select id="imgs"><option value="1">Rápida (1 passo)</option><option value="2" selected>Equilibrada (2 passos)</option><option value="4">Melhor (4 passos)</option></select>
-  <label for="imgseed">Semente (opcional)</label>
-  <input id="imgseed" inputmode="numeric" placeholder="vazio = aleatória">
-  <div class="row-btns" style="margin-top:14px"><button class="btn" id="imggo" type="button">Gerar</button><button class="btn sec" id="imgcx" type="button" hidden>Cancelar</button></div>
-  <div class="sepbar" hidden><i></i></div>
-  <div id="imgst" class="sub" style="margin:10px 0"></div>
-  <div id="imgwrap" hidden>
-    <img id="imgout" alt="Imagem gerada" style="width:100%;max-width:512px;border-radius:12px;border:1px solid var(--ln);display:block;margin:0 auto">
-    <div class="row-btns" style="justify-content:center"><button class="btn sec" id="imgsave" type="button">Salvar</button><button class="btn sec" id="imgshare" type="button" hidden>Compartilhar</button></div>
-    <div id="imginfo" class="sub" style="text-align:center"></div>
-  </div>
-  <div id="imggal"></div>
-  <button class="btn del" id="imgdel" type="button" style="margin-top:22px">Apagar modelo do aparelho</button>
-  <p class="sub" style="margin-top:16px;font-size:.78rem;line-height:1.4"><b style="color:yellow">Fique nesta tela até o fim.</b><br>Em celulares com pouca memória a página pode recarregar durante a geração. O modelo (SD‑Turbo, Stability AI) tem licença não comercial. O texto da descrição aceita até ~75 palavras‑chave.</p>
-</section>
-
 <section class="screen" id="song">
   <div class="sheet" id="sv"></div>
 </section>
@@ -1895,16 +1866,14 @@ function metaEl(s){
 let songs=load(), view='c', pq=loadQ(), sets=loadS(), curSet=null, play=null, cur=null, draft=null, fs=20, speed=6, scrolling=false, raf=0, openId=null;
 
 function show(n){
-  if(n==='img'&&!(window.Img&&Img.ok()))n='home';
-  stopScroll();if(n!=='song'){ytStop();auStop()}if(n!=='notes')nStop();if(n!=='bvoc')vStop();if(n!=='sep')sepPause();if(n!=='studio'&&window.Studio)Studio.leave();if(n!=='img'&&window.Img)Img.leave();
+  stopScroll();if(n!=='song'){ytStop();auStop()}if(n!=='notes')nStop();if(n!=='bvoc')vStop();if(n!=='sep')sepPause();if(n!=='studio'&&window.Studio)Studio.leave();
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===n));
   $('#bar').classList.toggle('on',n==='song');
   document.body.classList.toggle('onhome',n==='home');if(n!=='home'&&window.CifrasHud)CifrasHud.show();if(window.CifrasSkybox)n==='home'?CifrasSkybox.resume():CifrasSkybox.pause();
-  wake(n==='song'||n==='tuner'||n==='sep'||n==='studio'||n==='img');if(window.CifrasTuner)n==='tuner'?CifrasTuner.start():CifrasTuner.stop();
+  wake(n==='song'||n==='tuner'||n==='sep'||n==='studio');if(window.CifrasTuner)n==='tuner'?CifrasTuner.start():CifrasTuner.stop();
   scrollTo(0,0);
   if(n==='list'){$('#q').value='';renderList()}
   if(n==='notices'&&window.CifrasNt)CifrasNt.open();
-  if(n==='img'&&window.Img)Img.open();
 }
 $('#pwBtn').onclick=()=>changePassword();
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>b.dataset.go==='studio'?unlock().then(ok=>{if(ok){show('studio');window.Studio&&Studio.open()}}):b.dataset.go==='add'?unlock().then(ok=>ok&&newDraft()):b.dataset.go==='list'&&b.closest('#home')?(show('list'),tab(true)):show(b.dataset.go));
@@ -3025,8 +2994,8 @@ function pqSave(){try{localStorage.setItem('cifras.q',JSON.stringify(pq))}catch(
 /* contas: o nome vem da SESSÃO (login com senha). 'cifras.cfg' é só o nome antigo, usado para convidar a criar a senha. */
 const SESS_K='cifras.sess';
 function sess(){try{const s=JSON.parse(localStorage.getItem(SESS_K));return s&&s.id&&s.token&&s.name?s:null}catch(e){return null}}
-function saveSess(s){try{localStorage.setItem(SESS_K,JSON.stringify({id:s.id,token:s.token,name:s.name,editor:!!s.editor}))}catch(e){}window.Img&&Img.sync()}
-function clearSess(){try{localStorage.removeItem(SESS_K)}catch(e){}window.Img&&Img.sync()}
+function saveSess(s){try{localStorage.setItem(SESS_K,JSON.stringify({id:s.id,token:s.token,name:s.name,editor:!!s.editor}))}catch(e){}}
+function clearSess(){try{localStorage.removeItem(SESS_K)}catch(e){}}
 function legacyName(){try{return String((JSON.parse(localStorage.getItem('cifras.cfg'))||{}).name||'').trim()}catch(e){return ''}}
 function cfg(){const s=sess();return {name:s?s.name:'',code:memCode}}
 function enqueue(op,id){pq=pq.filter(x=>x.id!==id);pq.push({op,id});pqSave();setSt()}
@@ -4146,218 +4115,6 @@ sync(true);setSt();
 /* egress: sem polling. Busca no boot, ao voltar a conexão e ao reabrir o app depois de 15 min em segundo plano */
 let _ls=Date.now();addEventListener('online',()=>{_ls=Date.now();sync(true)});addEventListener('offline',()=>setSt());
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-_ls>9e5){_ls=Date.now();sync(true)}});
-</script>
-<script>
-/* ===== Gerador de imagens: SD-Turbo no navegador (onnxruntime-web + WebGPU), liberado só para o dono ===== */
-(function(){
-'use strict';
-const OWNER='395c8a8f-da39-417a-b9c0-39569faae94c';
-const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/';
-const HF=window.IMG_HF||'https://huggingface.co/schmuell/sd-turbo-ort-web/resolve/main/';
-const CK='cifras-img-v1';                      /* começa com 'cifras-': o sw.js não apaga este cache */
-const F={cfg:{p:'tokenizer/tokenizer_config.json',mb:1,n:'tokenizer'},voc:{p:'tokenizer/vocab.json',mb:1,n:'vocabulário'},mer:{p:'tokenizer/merges.txt',mb:1,n:'vocabulário'},
-  vae:{p:'vae_decoder/model.onnx',mb:95,n:'decodificador'},un:{p:'unet/model.onnx',mb:640,n:'modelo de imagem'},te:{p:'text_encoder/model.onnx',mb:1653,n:'codificador de texto'}};
-const ORDER=['cfg','voc','mer','vae','un','te'];
-const SUF=', photorealistic, realistic photo, natural lighting, sharp focus, highly detailed, 35mm photograph';
-const KEEP_TE=(navigator.deviceMemory||4)>=8&&!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-const G={busy:false,cancel:false,ort:null,te:null,un:null,vae:null,tok:null,emb:new Map(),gal:[],cur:null};
-const st=t=>{$('#imgst').textContent=t||''};
-const bar=p=>{const b=$('#img .sepbar');b.hidden=p==null;if(p!=null)b.firstElementChild.style.width=Math.round(Math.min(1,Math.max(0,p))*100)+'%'};
-const tick=()=>new Promise(r=>setTimeout(r,0));
-const gb=mb=>(mb/1024).toFixed(1).replace('.',',')+' GB';
-
-/* ---------- acesso: só a conta do dono ---------- */
-const isOwner=()=>{const s=sess();return !!s&&s.id===OWNER};
-function sync(){const b=$('#imgBtn');if(b)b.hidden=!isOwner()}
-async function verify(){                        /* o servidor confere id+token (cifras_me); offline confia na sessão guardada */
-  const s=sess();if(!s||s.id!==OWNER)return false;if(!navigator.onLine)return true;
-  try{const r=await rpc('cifras_me',{p_id:s.id,p_token:s.token});return !(r&&r.ok===false)}catch(e){return true}}
-
-/* ---------- conversões float16 ---------- */
-const H=new Float32Array(65536);
-for(let h=0;h<65536;h++){const e=(h>>10)&31,f=h&1023,s=h&32768?-1:1;H[h]=e===0?s*f*5.960464477539063e-8:e===31?(f?NaN:s*Infinity):s*Math.pow(2,e-15)*(1+f/1024)}
-const _f=new Float32Array(1),_u=new Uint32Array(_f.buffer);
-function toH(a){const o=new Uint16Array(a.length);
-  for(let i=0;i<a.length;i++){_f[0]=a[i];const x=_u[0],e=(x>>>23)&255;let b=(x>>>16)&0x8000,m=(x>>>12)&0x7ff;
-    if(e<103){o[i]=b;continue}
-    if(e>142){o[i]=b|0x7c00;continue}
-    if(e<113){m|=0x800;b|=(m>>(114-e))+((m>>(113-e))&1)}else{b|=((e-112)<<10)|(m>>1);b+=m&1}
-    o[i]=b}
-  return o}
-
-/* ---------- aleatório com semente, agendador do SD-Turbo ---------- */
-function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
-function randn(n,R){const o=new Float32Array(n);for(let i=0;i<n;i+=2){const u=R()||1e-12,v=R(),r=Math.sqrt(-2*Math.log(u));o[i]=r*Math.cos(2*Math.PI*v);if(i+1<n)o[i+1]=r*Math.sin(2*Math.PI*v)}return o}
-const AC=(()=>{const a=[],s0=Math.sqrt(.00085),s1=Math.sqrt(.012);let p=1;for(let i=0;i<1000;i++){p*=1-Math.pow(s0+(s1-s0)*i/999,2);a.push(p)}return a})();
-const SIG=t=>Math.sqrt((1-AC[t])/AC[t]);                          /* SIG(999) ≈ 14.6146 */
-const TS=n=>Array.from({length:n},(_,i)=>Math.round(1000-i*1000/n)-1);   /* espaçamento "trailing": 1 passo=[999], 4 passos=[999,749,499,249] */
-
-/* ---------- tokenizer CLIP (BPE), sem depender de biblioteca externa ---------- */
-function mkTok(vocab,mer,padTok){
-  const bs=[];for(let i=33;i<=126;i++)bs.push(i);for(let i=161;i<=172;i++)bs.push(i);for(let i=174;i<=255;i++)bs.push(i);
-  const cs=bs.slice();let n=0;for(let b=0;b<256;b++)if(!bs.includes(b)){bs.push(b);cs.push(256+n);n++}
-  const b2u={};bs.forEach((b,i)=>{b2u[b]=String.fromCharCode(cs[i])});
-  const rank=new Map();let r=0;for(const l of mer.split('\n')){if(!l||l.startsWith('#version'))continue;rank.set(l,r++)}
-  const cache=new Map(),enc=new TextEncoder();
-  const bpe=t=>{if(cache.has(t))return cache.get(t);
-    let w=Array.from(t);w[w.length-1]+='</w>';
-    while(w.length>1){let best=-1,bi=Infinity;
-      for(let i=0;i<w.length-1;i++){const rk=rank.get(w[i]+' '+w[i+1]);if(rk!==undefined&&rk<bi){bi=rk;best=i}}
-      if(best<0)break;const a=w[best],b=w[best+1],nw=[];
-      for(let i=0;i<w.length;){if(i<w.length-1&&w[i]===a&&w[i+1]===b){nw.push(a+b);i+=2}else{nw.push(w[i]);i++}}
-      w=nw}
-    cache.set(t,w);return w};
-  const re=/<\|startoftext\|>|<\|endoftext\|>|'s|'t|'re|'ve|'m|'ll|'d|\p{L}+|\p{N}|[^\s\p{L}\p{N}]+/gu;
-  const SOT=vocab['<|startoftext|>'],EOT=vocab['<|endoftext|>'],pad=vocab[padTok]!==undefined?vocab[padTok]:0;
-  return text=>{const t=text.replace(/\s+/g,' ').trim().toLowerCase(),ids=[SOT];
-    for(const m of t.matchAll(re)){let u='';for(const b of enc.encode(m[0]))u+=b2u[b];
-      for(const s of bpe(u)){const id=vocab[s];if(id!==undefined)ids.push(id)}}
-    ids.length=Math.min(ids.length,76);ids.push(EOT);while(ids.length<77)ids.push(pad);
-    return Int32Array.from(ids)}}
-
-/* ---------- arquivos do modelo: baixa uma vez e guarda no aparelho (Cache Storage) ---------- */
-const cacheOf=()=>caches.open(CK);
-async function have(k){return !!(await (await cacheOf()).match(HF+F[k].p))}
-async function dl(k,onp){
-  const url=HF+F[k].p,c=await cacheOf(),q=await fetch(url);
-  if(!q.ok)throw new Error('HTTP '+q.status+' em '+F[k].p);
-  const real=+q.headers.get('content-length')||0,tot=real||F[k].mb*1048576,rd=q.body.getReader();let got=0;
-  const body=new ReadableStream({async pull(ctl){const {done,value}=await rd.read();if(done){ctl.close();return}got+=value.length;onp(got,tot);ctl.enqueue(value)},cancel(e){return rd.cancel(e)}});
-  const hd={'content-type':'application/octet-stream'};if(real)hd['content-length']=String(real);
-  try{await c.put(url,new Response(body,{headers:hd}))}
-  catch(e){throw new Error(/quota/i.test(e.name+e.message)?'Sem espaço no aparelho para guardar o modelo (precisa de ~2,5 GB livres).':e.message)}}
-async function raw(k){const r=await (await cacheOf()).match(HF+F[k].p);if(!r)throw new Error('Arquivo do modelo ausente: '+F[k].p);return r}
-async function ensure(){
-  const todo=[];for(const k of ORDER)if(!(await have(k)))todo.push(k);
-  if(!todo.length)return;
-  const tot=todo.reduce((s,k)=>s+F[k].mb,0);
-  const go=await modal('Baixar o modelo?','São cerca de '+gb(tot)+' (só na primeira vez; fica guardado neste aparelho). Use Wi‑Fi e deixe esta tela aberta até terminar.',[['Cancelar',0,'sec'],['Baixar',1]]);
-  if(!go)throw new Error('cancel');
-  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-  let done=0;
-  for(const k of todo){
-    await dl(k,(g,t)=>{const fr=(done+Math.min(g/t,1)*F[k].mb)/tot;bar(fr);st('Baixando o modelo… '+Math.round(fr*100)+'% ('+F[k].n+')')});
-    done+=F[k].mb;if(G.cancel)throw new Error('cancel')}
-  bar(null)}
-
-/* ---------- WebGPU + sessões ONNX ---------- */
-async function gpuInfo(){
-  const ua=navigator.userAgent,cr=(ua.match(/Chrom(?:e|ium)\/(\d+)/)||[])[1],an=(ua.match(/Android (\d+)/)||[])[1];
-  const det=' [Chrome '+(cr||'?')+']';
-  if(!navigator.gpu)return{ok:false,why:'Este navegador não expõe WebGPU (navigator.gpu ausente).'+det};
-  let a=null,err='';
-  for(const o of [{powerPreference:'high-performance'},undefined,{powerPreference:'low-power'}]){try{a=await navigator.gpu.requestAdapter(o);if(a)break}catch(e){err=' Erro: '+(e&&e.message||e)}}
-  if(!a)return{ok:false,why:'O Chrome tem WebGPU, mas não entregou nenhuma GPU. No Android isso acontece quando o Vulkan está desativado (veja em chrome://gpu a linha "Vulkan"). Tente em chrome://flags: ative "Unsafe WebGPU Support" e também a opção "Vulkan", e reinicie o Chrome. Se não adiantar, esta GPU não é aceita pelo Chrome.'+err+det};
-  if(a.isFallbackAdapter||(a.info&&a.info.isFallbackAdapter))return{ok:false,why:'O Chrome só ofereceu uma GPU simulada por software, que é lenta demais para isso.'+det};
-  if(!a.features.has('shader-f16'))return{ok:false,why:'A GPU deste aparelho não oferece shader-f16, necessário para o modelo (fp16).'+det};
-  return{ok:true}}
-async function getOrt(){
-  if(G.ort)return G.ort;
-  const o=await import(ORT+'ort.webgpu.bundle.min.mjs');
-  o.env.wasm.wasmPaths=ORT;o.env.wasm.numThreads=1;G.ort=o;return o}
-const EXTRA={session:{disable_prepacking:'1',use_device_allocator_for_initializers:'1',use_ort_model_bytes_directly:'1',use_ort_model_bytes_for_initializers:'1'}};
-async function mk(k,fo){
-  const ort=await getOrt(),base={executionProviders:['webgpu'],enableMemPattern:false,enableCpuMemArena:false,freeDimensionOverrides:fo};
-  let b=new Uint8Array(await (await raw(k)).arrayBuffer());
-  try{return await ort.InferenceSession.create(b,{...base,extra:EXTRA})}
-  catch(e1){b=null;const b2=new Uint8Array(await (await raw(k)).arrayBuffer());return await ort.InferenceSession.create(b2,base)}}
-async function free(){for(const k of ['te','un','vae']){const s=G[k];G[k]=null;if(s){try{await s.release()}catch(e){}}}}
-
-/* ---------- geração ---------- */
-async function embed(prompt){
-  if(G.emb.has(prompt))return G.emb.get(prompt);
-  const ids=G.tok(prompt),ort=await getOrt();let te=G.te;
-  if(!te){st('Carregando o codificador de texto (pode demorar uns instantes)…');te=await mk('te',{batch_size:1})}
-  let res;
-  try{
-    st('Lendo a descrição…');await tick();
-    let o;try{o=await te.run({input_ids:new ort.Tensor('int32',ids,[1,77])})}
-    catch(e){o=await te.run({input_ids:new ort.Tensor('int64',BigInt64Array.from(Array.from(ids,BigInt)),[1,77])})}
-    const t=o.last_hidden_state||o[te.outputNames[0]],d=t.data;
-    res={d:d instanceof Uint16Array?d.slice():toH(d),dims:Array.from(t.dims)};
-    try{t.dispose&&t.dispose()}catch(e){}
-  }finally{
-    if(KEEP_TE)G.te=te;else{G.te=null;try{await te.release()}catch(e){}}}
-  G.emb.set(prompt,res);if(G.emb.size>6)G.emb.delete(G.emb.keys().next().value);
-  return res}
-async function gen(prompt,seed,steps){
-  const emb=await embed(prompt),ort=G.ort;
-  if(!G.un){st('Carregando o modelo de imagem…');G.un=await mk('un',{batch_size:1,num_channels:4,height:64,width:64,sequence_length:77})}
-  if(!G.vae){st('Carregando o decodificador…');G.vae=await mk('vae',{batch_size:1,num_channels_latent:4,height_latent:64,width_latent:64})}
-  const N=4*64*64,R=rng(seed),ts=TS(steps);let x=randn(N,R);const s0=SIG(ts[0]);for(let i=0;i<N;i++)x[i]*=s0;
-  for(let i=0;i<steps;i++){
-    if(G.cancel)throw new Error('cancel');
-    st('Gerando a imagem… passo '+(i+1)+' de '+steps+(i===0?' (o primeiro uso demora mais)':''));bar((i+.2)/(steps+1));await tick();
-    const sg=SIG(ts[i]),k=1/Math.sqrt(sg*sg+1),inp=new Float32Array(N);for(let j=0;j<N;j++)inp[j]=x[j]*k;
-    const mkF=tt=>({sample:new ort.Tensor('float16',toH(inp),[1,4,64,64]),timestep:tt,encoder_hidden_states:new ort.Tensor('float16',emb.d.slice(),emb.dims)});
-    let o;try{o=await G.un.run(mkF(new ort.Tensor('int64',BigInt64Array.from([BigInt(ts[i])]),[1])))}
-    catch(e){o=await G.un.run(mkF(new ort.Tensor('float32',Float32Array.from([ts[i]]),[1])))}
-    const t=o.out_sample||o[G.un.outputNames[0]],d=t.data,isH=d instanceof Uint16Array,x0=new Float32Array(N);
-    for(let j=0;j<N;j++)x0[j]=x[j]-sg*(isH?H[d[j]]:d[j]);       /* x0 = x − σ·ε */
-    try{t.dispose&&t.dispose()}catch(e){}
-    if(i<steps-1){const z=randn(N,R),sn=SIG(ts[i+1]);for(let j=0;j<N;j++)x[j]=x0[j]+sn*z[j]}else x=x0}
-  if(G.cancel)throw new Error('cancel');
-  st('Finalizando a imagem…');bar(steps/(steps+1));await tick();
-  const lat=new Float32Array(N);for(let j=0;j<N;j++)lat[j]=x[j]/0.18215;
-  const vo=await G.vae.run({latent_sample:new ort.Tensor('float16',toH(lat),[1,4,64,64])});
-  const vt=vo.sample||vo[G.vae.outputNames[0]],d=vt.data,isH=d instanceof Uint16Array,W=512,P=W*W;
-  const cv=document.createElement('canvas');cv.width=cv.height=W;const cx=cv.getContext('2d'),im=cx.createImageData(W,W),px=im.data;
-  for(let i=0;i<P;i++){for(let c=0;c<3;c++){const v=isH?H[d[c*P+i]]:d[c*P+i];px[i*4+c]=Math.max(0,Math.min(255,Math.round((v/2+.5)*255)))}px[i*4+3]=255}
-  cx.putImageData(im,0,0);try{vt.dispose&&vt.dispose()}catch(e){}
-  return cv}
-
-/* ---------- tela ---------- */
-function ui(b){$('#imggo').hidden=b;$('#imgcx').hidden=!b;['#imgp','#imgr','#imgs','#imgseed'].forEach(s=>{$(s).disabled=b})}
-function show1(g){G.cur=g;$('#imgout').src=g.url;$('#imgwrap').hidden=false;
-  $('#imginfo').textContent='Semente '+g.seed+' · '+g.steps+(g.steps>1?' passos':' passo')+' · '+g.sec+' s';
-  $('#imggal').querySelectorAll('img').forEach(i=>i.classList.toggle('on',i.dataset.u===g.url))}
-function addGal(g){G.gal.unshift(g);while(G.gal.length>8){const o=G.gal.pop();URL.revokeObjectURL(o.url)}
-  const box=$('#imggal');box.textContent='';
-  G.gal.forEach(x=>{const i=new Image();i.src=x.url;i.dataset.u=x.url;i.alt='';i.onclick=()=>show1(x);box.append(i)});show1(g)}
-async function refresh(){
-  const gi=await gpuInfo(),need=[];for(const k of ORDER)if(!(await have(k)))need.push(k);
-  const mb=need.reduce((s,k)=>s+F[k].mb,0);
-  $('#imgenv').textContent=(gi.ok?'✓ WebGPU disponível. ':'✗ '+gi.why+' ')+(need.length?'Modelo ainda não baixado (~'+gb(mb)+').':'✓ Modelo guardado neste aparelho.');
-}
-async function run(){
-  if(G.busy)return;
-  const p0=$('#imgp').value.trim();if(!p0){st('Escreva o que você quer ver (em inglês funciona bem melhor).');return}
-  const prompt=$('#imgr').checked?p0+SUF:p0,steps=+$('#imgs').value,sv=$('#imgseed').value.trim();
-  const seed=/^\d+$/.test(sv)?(parseInt(sv,10)>>>0):Math.floor(Math.random()*4294967295);
-  G.busy=true;G.cancel=false;ui(true);let ok=false;
-  try{
-    const gi=await gpuInfo();if(!gi.ok)throw new Error('gpu:'+gi.why);
-    await ensure();
-    if(!G.tok){const v=JSON.parse(await (await raw('voc')).text()),m=await (await raw('mer')).text();let pad='!';
-      try{const c=JSON.parse(await (await raw('cfg')).text()),pt=c.pad_token;pad=typeof pt==='string'?pt:(pt&&pt.content)||'!'}catch(e){}
-      G.tok=mkTok(v,m,pad)}
-    const t0=performance.now(),cv=await gen(prompt,seed,steps);
-    const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
-    addGal({url:URL.createObjectURL(blob),blob,seed,steps,sec:Math.round((performance.now()-t0)/1000),name:'imagem-'+seed+'.png'});
-    st('Pronto!');ok=true;
-  }catch(e){
-    const m=String(e&&e.message||e);
-    if(m==='cancel')st('Cancelado.');
-    else if(m.startsWith('gpu:'))st(m.slice(4));
-    else{st('Não consegui gerar: '+m+' — Se a página recarregar sozinha, o aparelho ficou sem memória.');await free()}}
-  finally{G.busy=false;ui(false);bar(null);refresh();if(!ok&&!$('#imgst').textContent)st('')}}
-
-$('#imggo').onclick=run;
-$('#imgcx').onclick=()=>{G.cancel=true;st('Cancelando ao fim deste passo…')};
-$('#imgsave').onclick=()=>{const g=G.cur;if(!g)return;const a=document.createElement('a');a.href=g.url;a.download=g.name;document.body.append(a);a.click();a.remove()};
-$('#imgshare').onclick=async()=>{const g=G.cur;if(!g)return;const f=new File([g.blob],g.name,{type:'image/png'});
-  try{if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else $('#imgsave').click()}catch(e){}};
-$('#imgdel').onclick=async()=>{
-  if(G.busy)return;
-  const go=await modal('Apagar o modelo?','Libera cerca de 2,5 GB neste aparelho. Para gerar de novo será preciso baixar tudo outra vez.',[['Cancelar',0,'sec'],['Apagar',1]]);
-  if(!go)return;await free();G.tok=null;G.emb.clear();try{await caches.delete(CK)}catch(e){}st('Modelo apagado.');refresh()};
-if(navigator.canShare)$('#imgshare').hidden=false;
-
-window.Img={ok:isOwner,sync,
-  async open(){if(!(await verify())){show('home');return}refresh()},
-  leave(){if(!G.busy&&(G.un||G.vae||G.te))free()}};
-sync();
-})();
 </script>
 <script>
 /* ===== instalação (PWA próprio das cifras), notificações push e avisos ===== */

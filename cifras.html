@@ -4242,10 +4242,14 @@ async function ensure(){
 
 /* ---------- WebGPU + sessões ONNX ---------- */
 async function gpuInfo(){
-  if(!navigator.gpu)return{ok:false,why:'Este navegador não tem WebGPU. Use o Chrome atualizado (Android/PC) ou o Safari mais novo.'};
-  let a=null;try{a=await navigator.gpu.requestAdapter()}catch(e){}
-  if(!a)return{ok:false,why:'Não encontrei uma GPU compatível com WebGPU neste aparelho.'};
-  if(!a.features.has('shader-f16'))return{ok:false,why:'A GPU deste aparelho não oferece shader-f16, necessário para o modelo (fp16).'};
+  const ua=navigator.userAgent,cr=(ua.match(/Chrom(?:e|ium)\/(\d+)/)||[])[1],an=(ua.match(/Android (\d+)/)||[])[1];
+  const det=' [Chrome '+(cr||'?')+(an?', Android '+an:'')+']';
+  if(!navigator.gpu)return{ok:false,why:'Este navegador não expõe WebGPU (navigator.gpu ausente).'+det};
+  let a=null,err='';
+  for(const o of [{powerPreference:'high-performance'},undefined,{powerPreference:'low-power'}]){try{a=await navigator.gpu.requestAdapter(o);if(a)break}catch(e){err=' Erro: '+(e&&e.message||e)}}
+  if(!a)return{ok:false,why:'O Chrome tem WebGPU, mas não liberou a GPU deste aparelho (ele só aceita certas GPUs, e no Android exige Android 12 ou mais). Tente: digite chrome://flags, procure "WebGPU", ative "Unsafe WebGPU Support" e reinicie o Chrome. O motivo exato aparece em chrome://gpu.'+err+det};
+  if(a.isFallbackAdapter||(a.info&&a.info.isFallbackAdapter))return{ok:false,why:'O Chrome só ofereceu uma GPU simulada por software, que é lenta demais para isso.'+det};
+  if(!a.features.has('shader-f16'))return{ok:false,why:'A GPU deste aparelho não oferece shader-f16, necessário para o modelo (fp16).'+det};
   return{ok:true}}
 async function getOrt(){
   if(G.ort)return G.ort;
@@ -4314,7 +4318,7 @@ async function refresh(){
   const gi=await gpuInfo(),need=[];for(const k of ORDER)if(!(await have(k)))need.push(k);
   const mb=need.reduce((s,k)=>s+F[k].mb,0);
   $('#imgenv').textContent=(gi.ok?'✓ WebGPU disponível. ':'✗ '+gi.why+' ')+(need.length?'Modelo ainda não baixado (~'+gb(mb)+').':'✓ Modelo guardado neste aparelho.');
-  $('#imggo').disabled=!gi.ok}
+}
 async function run(){
   if(G.busy)return;
   const p0=$('#imgp').value.trim();if(!p0){st('Escreva o que você quer ver (em inglês funciona bem melhor).');return}

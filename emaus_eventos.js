@@ -1,6 +1,7 @@
 // =====================================================================
 // emaus_eventos.js — "Eventos & Evangelismo" (dentro de Reuniões): lista por data, evento com vídeo do YouTube
-// (player próprio, NÃO começa sozinho e NÃO abre em tela cheia) + descrição. Só o editor cria, edita e apaga.
+// (player próprio, NÃO começa sozinho e NÃO abre em tela cheia) + descrição. Só o editor cria, edita, finaliza e apaga.
+// FINALIZAR limpa o banco; cada aparelho guarda só os 5 últimos eventos finalizados (localStorage).
 // As telas estão no emaus.html (#rnEvLista, #rnEvento, #evForm). Rotas: #reunioes-eventos e #evento-<id>.
 // Usa as globais do emaus.html: rpc, sess, modal, e window.Emaus (go/back/sp/forbidden/relogin/me). Banco: emaus_eventos.sql.
 // =====================================================================
@@ -17,7 +18,8 @@ const hh = (t) => (t ? String(t).slice(0, 5).replace(':', 'h') : '');
 const today = () => H().sp(Date.now()).day;
 const diffDays = (a, b) => Math.round((new Date(a + 'T00:00:00Z') - new Date(b + 'T00:00:00Z')) / 86400000);
 const whenTxt = (e) => wd(e.day) + ' · ' + fmtBR(e.day) + (e.time ? ' · ' + hh(e.time) : '');
-function statusOf(day) {
+function statusOf(day, fin) {
+  if (fin) return { past: true, txt: 'Evento finalizado' };
   const n = diffDays(day, today());
   if (n < 0) return { past: true, txt: 'Esse evento já aconteceu' };
   if (n === 0) return { past: false, txt: 'Acontece hoje' };
@@ -39,6 +41,7 @@ const roleSet = (e) => { try { localStorage.setItem('emaus.role', JSON.stringify
 
 /* ---------- cache no aparelho: lista + até 40 detalhes ---------- */
 const KEY = 'emaus.ev';
+const KEEP_FIN = 5;                                         // eventos finalizados guardados no aparelho
 const blank = () => ({ u: uid(), at: 0, items: [], det: {} });
 function load() {
   const u = uid();
@@ -47,8 +50,10 @@ function load() {
 }
 function save(C) {
   if (!C.u) return;
-  const ids = Object.keys(C.det).sort((a, b) => (C.det[b].t || 0) - (C.det[a].t || 0));
-  ids.slice(40).forEach((k) => delete C.det[k]);
+  const all = Object.keys(C.det);
+  all.filter((k) => C.det[k].fin).sort((a, b) => String(C.det[b].d.day).localeCompare(String(C.det[a].d.day))).slice(KEEP_FIN).forEach((k) => delete C.det[k]);   // só os 5 últimos finalizados
+  all.filter((k) => C.det[k] && !C.det[k].fin).sort((a, b) => (C.det[b].t || 0) - (C.det[a].t || 0)).slice(40).forEach((k) => delete C.det[k]);
+
   for (;;) {
     try { localStorage.setItem(KEY, JSON.stringify(C)); return; }
     catch (_) { const k = Object.keys(C.det)[0]; if (!k) return; delete C.det[k]; }
@@ -71,11 +76,17 @@ const sorted = (items) => {
   past.sort((a, b) => b.day.localeCompare(a.day) || String(b.time || '').localeCompare(String(a.time || '')));
   return up.concat(past);
 };
+/* itens do servidor + finalizados que só existem neste aparelho (o servidor apaga a linha após 30 dias) */
+function listAll() {
+  const have = new Set(C.items.map((x) => x.id)), extra = [];
+  Object.keys(C.det).forEach((k) => { const c = C.det[k]; if (c.fin && !have.has(k)) extra.push({ id: k, day: c.d.day, time: c.d.time || '', title: c.d.title, video: !!c.d.video, fin: true, upd: c.d.upd }); });
+  return C.items.concat(extra);
+}
 function renderList(loading) {
   q('#evAddW').hidden = !roleGet();
-  const items = sorted(C.items);
+  const items = sorted(listAll());
   q('#evItems').innerHTML = items.length ? items.map((e, i) => {
-    const st = statusOf(e.day), lc = st.past ? '#8d879a' : '#f0d58a';
+    const st = statusOf(e.day, e.fin), lc = st.past ? '#8d879a' : '#f0d58a';
     return `<button class="rvc ev ${st.past ? 'past' : 'up'}" data-id="${esc(e.id)}" style="--i:${Math.min(i, 12)};--lc:${lc}">
       <span class="rvt"><span class="rvd">${fmtBR(e.day)}</span>${e.time ? `<span class="rvh">${hh(e.time)}</span>` : ''}</span>
       <span class="evt">${esc(e.title)}</span>
@@ -92,14 +103,26 @@ async function refreshList(force) {
     const r = await rpc('emaus_evento_list', args({}));
     if (r && r.ok) {
       roleSet(r.editor);
-      C.items = (r.items || []).map((x) => ({ id: x.id, day: x.day, time: x.time || '', title: x.title, video: !!x.video, upd: +x.upd || 0 }));
+      C.items = (r.items || []).map((x) => ({ id: x.id, day: x.day, time: x.time || '', title: x.title, video: !!x.video, fin: !!x.fin, upd: +x.upd || 0 }));
       const keep = new Set(C.items.map((x) => x.id));
-      Object.keys(C.det).forEach((k) => { if (!keep.has(k)) delete C.det[k]; });
+      Object.keys(C.det).forEach((k) => { if (!keep.has(k) && !C.det[k].fin) delete C.det[k]; });
+      C.items.forEach((it) => {            // o editor finalizou: a cópia que o aparelho já tinha passa a ser a única que resta
+        const c = C.det[it.id];
+        if (it.fin && c && !c.fin) { c.fin = true; c.d.fin = true; c.d.upd = it.upd; }
+      });
       C.at = Date.now(); save(C);
       if (q('#rnEvLista').classList.contains('open')) renderList(false);
+      warmDetails();
     }
   } catch (e) { onForbidden(e); }
   finally { listBusy = false; }
+}
+/* guarda no aparelho os próximos eventos (até 5): se o editor finalizar depois, quem já abriu o app com internet fica com o conteúdo */
+let warmBusy = false;
+async function warmDetails() {
+  if (warmBusy) return; warmBusy = true;
+  try { for (const e of sorted(C.items).filter((x) => !x.fin && x.day >= today()).slice(0, 5)) { if (!navigator.onLine) break; await getDetail(e.id); } }
+  catch (_) {} finally { warmBusy = false; }
 }
 function openList() {
   C = load(); renderList(!C.items.length && !C.at); refreshList(true);
@@ -114,12 +137,17 @@ q('#evAdd').addEventListener('click', () => openForm(null));
 const linkify = (s) => esc(s).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
 async function getDetail(id) {
   const li = C.items.find((x) => x.id === id), c = C.det[id];
-  if (c && li && c.d.upd === li.upd) return c.d;                         // já está no aparelho e não mudou
+  if (c && c.fin) return c.d;                                            // finalizado: só existe a cópia do aparelho
+  if (c && li && !li.fin && c.d.upd === li.upd) return c.d;              // já está no aparelho e não mudou
   if (!navigator.onLine || !sess()) return c ? c.d : null;
   try {
     const r = await rpc('emaus_evento_get', args({ p_ev: id }));
     if (!r || !r.ok) { delete C.det[id]; save(C); return null; }
-    const d = { id: r.id, day: r.day, time: r.time || '', title: r.title, video: r.video || '', descr: r.descr || '', upd: +r.upd || 0 };
+    const d = { id: r.id, day: r.day, time: r.time || '', title: r.title, video: r.video || '', descr: r.descr || '', fin: !!r.fin, upd: +r.upd || 0 };
+    if (d.fin) {                                                         // o servidor já limpou: vale a cópia do aparelho, se houver
+      if (c) { const k = Object.assign({}, c.d, { fin: true, upd: d.upd }); C.det[id] = { t: Date.now(), fin: true, d: k }; save(C); return k; }
+      d.noCopy = true; return d;                                         // nunca abriu este evento neste aparelho
+    }
     C.det[id] = { t: Date.now(), d }; save(C);
     return d;
   } catch (e) { onForbidden(e); return c ? c.d : null; }
@@ -129,7 +157,7 @@ function head(d) {
   q('#evWhen').textContent = d ? whenTxt(d) : '\u00a0';
   const chip = q('#evChip');
   if (!d) { chip.hidden = true; return; }
-  const st = statusOf(d.day); chip.hidden = false; chip.className = 'rmchip' + (st.past ? ' fin' : ''); chip.textContent = st.txt;
+  const st = statusOf(d.day, d.fin); chip.hidden = false; chip.className = 'rmchip' + (st.past ? ' fin' : ''); chip.textContent = st.txt;
 }
 async function openEvent(id) {
   C = C.u === uid() ? C : load();
@@ -144,16 +172,45 @@ async function openEvent(id) {
   }
   paintEvent(d);
 }
+const hideMd = () => { const m = q('#md'); if (m) m.hidden = true; };
 function paintEvent(d) {
   const ed = roleGet();
   head(d);
+  const desc = d.noCopy ? '<div class="evdesc none">Este evento já foi finalizado e o conteúdo não está salvo neste aparelho.</div>'
+    : d.descr ? `<div class="evdesc">${linkify(d.descr)}</div>` : '<div class="evdesc none">Este evento ainda não tem descrição.</div>';
   q('#evBody').innerHTML = `
     ${d.video ? '<div class="evpl" id="evPl"></div>' : ''}
-    ${d.descr ? `<div class="evdesc">${linkify(d.descr)}</div>` : '<div class="evdesc none">Este evento ainda não tem descrição.</div>'}
-    ${ed ? '<div class="evact"><button class="btn" id="evEdit">Editar</button><button class="btn sec dg" id="evDel">Apagar</button></div>' : ''}`;
+    ${desc}
+    ${ed ? `<div class="evact">${d.fin ? '' : '<button class="btn" id="evEdit">Editar</button>'}<button class="btn sec dg" id="evDel">Apagar</button></div>
+      ${d.fin ? '' : '<div class="evfin"><button class="btn sec" id="evFin">Finalizar evento</button></div>'}` : ''}`;
   if (d.video) mountPlayer(d.video, d.title);
   if (ed) {
-    q('#evEdit').onclick = () => openForm(d);
+    if (!d.fin) {
+      q('#evEdit').onclick = () => openForm(d);
+      q('#evFin').onclick = async () => {
+        const ok = await modal('Finalizar evento', 'Isso apaga do servidor a descrição e o vídeo de “' + d.title + '”. Cada pessoa continua com a cópia salva no próprio aparelho (os 5 últimos eventos finalizados). Deseja finalizar?', [['Cancelar', 0, 'sec'], ['Finalizar', 1]]);
+        if (ok !== 1) return;
+        if (!navigator.onLine) return modal('Sem conexão', 'Conecte-se à internet para finalizar o evento.', [['Ok', 1]], 'err');
+        modal('Finalizando…', '', [], 'spin');
+        try {
+          const r = await rpc('emaus_evento_finish', args({ p_ev: d.id }));
+          hideMd();
+          if (!r || (r.status !== 'ok' && r.status !== 'finished')) {
+            return modal(r && r.status === 'none' ? 'Evento não encontrado' : 'Não foi possível finalizar', r && r.status === 'none' ? 'Este evento não existe mais.' : 'Tente de novo em instantes.', [['Ok', 1]], 'err');
+          }
+          const fd = r.status === 'ok' ? { id: r.id, day: r.day, time: r.time || '', title: r.title, video: r.video || '', descr: r.descr || '', fin: true, upd: +r.upd || 0 } : Object.assign({}, d, { fin: true });
+          C.det[d.id] = { t: Date.now(), fin: true, d: fd };
+          const li = C.items.find((x) => x.id === d.id); if (li) { li.fin = true; li.upd = fd.upd; }
+          save(C);
+          if (curId === d.id) { killPlayer(); paintEvent(fd); }
+          refreshList(true);
+          modal('Evento finalizado', 'Os dados foram removidos do servidor e ficaram salvos neste aparelho.', [['Ok', 1]], 'ok');
+        } catch (e) {
+          hideMd();
+          if (!onForbidden(e)) modal('Não foi possível finalizar', 'Verifique a conexão e tente de novo.', [['Ok', 1]], 'err');
+        }
+      };
+    }
     q('#evDel').onclick = async () => {
       const ok = await modal('Apagar evento', 'Deseja apagar “' + d.title + '”? Isso remove o evento para todos.', [['Cancelar', 0, 'sec'], ['Apagar', 1]]);
       if (ok !== 1) return;
@@ -213,7 +270,7 @@ q('#evfOk').addEventListener('click', async () => {
   try {
     const r = await rpc('emaus_evento_save', args({ p_ev: editing, p_day: day, p_time: time || '', p_title: title, p_video: vid || '', p_descr: descr }));
     b.classList.remove('busy');
-    if (!r || r.status !== 'ok') return err(r && r.status === 'none' ? 'Este evento não existe mais.' : 'Não foi possível salvar agora.');
+    if (!r || r.status !== 'ok') return err(r && r.status === 'none' ? 'Este evento não existe mais.' : r && r.status === 'finished' ? 'Este evento já foi finalizado: não dá mais para editar.' : 'Não foi possível salvar agora.');
     const id = r.id, wasEdit = !!editing;
     q('#evfX').click();
     await refreshList(true);

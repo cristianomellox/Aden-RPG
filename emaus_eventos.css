@@ -28,3 +28,6 @@
 #evForm .evrow{display:flex;gap:10px}#evForm .evrow>div{flex:1;min-width:0}
 #evForm .evhint{margin:5px 2px 0;font-size:.74rem;color:var(--mut);line-height:1.4;text-align:left}
 #evForm .busy{opacity:.6;pointer-events:none}
+
+.evfin{display:flex;justify-content:center;margin-top:14px}
+.evfin .btn{min-width:230px;border-color:rgba(230,120,110,.55);color:#f2a49c}

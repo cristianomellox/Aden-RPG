@@ -334,10 +334,12 @@ body.hud-hidden .bell{opacity:0;visibility:hidden;pointer-events:none}
 .sepctl{display:flex;align-items:center;gap:12px;margin:0 0 14px}
 .sepplay{flex:none;width:52px;height:52px;border-radius:50%;border:0;background:var(--gold);color:#000;display:grid;place-items:center;padding:0}
 .sepplay svg{width:24px;height:24px}
-.strow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--ln)}
-.strow .stn{flex:0 0 112px;font-weight:700;color:var(--gold);font-size:.9rem}
-.strow .stc{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82rem;color:var(--mut)}
-.strow .stb{flex:none;padding:6px 12px;font-size:.8rem;margin:0}
+#stl .strow{display:flex;align-items:center;gap:10px;height:auto;position:static;padding:8px 0;border-bottom:1px solid var(--ln)}
+#stl .strow .eic{flex:none;display:block;width:48px;height:48px;color:var(--gold)}
+#stl .strow .eic canvas,#stl .strow .eic svg{display:block;width:100%;height:100%}
+#stl .strow .stn{flex:0 0 100px;font-weight:700;color:var(--gold);font-size:.9rem}
+#stl .strow .stc{position:static;top:auto;height:auto;border:0;border-radius:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82rem;color:var(--mut);touch-action:auto}
+#stl .strow .stb{flex:none;min-width:0;height:auto;padding:6px 12px;font-size:.8rem;margin:0;display:inline-block}
 .sc{text-align:left}.sc .sb{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding-right:96px}
 .sc .sr{display:flex;align-items:center}
 .sc .sub2{margin-top:3px;font-size:.88rem;font-weight:600;color:#fff;opacity:.92;text-align:left;text-shadow:0 2px 8px rgba(0,0,0,.95),0 0 2px #000;overflow-wrap:anywhere}
@@ -3970,9 +3972,10 @@ function stStart(M){
 /* ---- formulário da música: um arquivo por instrumento ---- */
 function stUi(){
   const box=$('#stl');box.innerHTML='';const F=draft.stFiles||{},D=draft.stDel||{};
-  ST_K.forEach(([k,l])=>{
+  ST_K.forEach(([k,l,ik])=>{
     const cur=F[k]?{n:F[k].name,s:F[k].size,nw:1}:(!D[k]&&draft.st&&draft.st[k]?draft.st[k]:null);
     const row=el('div','strow'),n=el('span','stn'),c=el('span','stc'),pick=el('label','btn sec stb'),inp=el('input');
+    const ic=el('span','eic');ic.innerHTML=icon(ik,48);i3(ic,ik,48);
     n.textContent=l;inp.type='file';inp.accept='.mp3,.m4a,audio/mpeg,audio/mp4,audio/x-m4a';inp.hidden=true;
     pick.textContent=cur?'Trocar':'Escolher';pick.append(inp);
     c.textContent=cur?(cur.nw?'Novo: ':'')+cur.n:'—';
@@ -3981,7 +3984,7 @@ function stUi(){
       if(!ok){$('#auerr').textContent='Use arquivos MP3 ou M4A.';return}
       if(f.size>AUMAX){$('#auerr').textContent='Arquivo grande demais (máximo 15 MB).';return}
       $('#auerr').textContent='';draft.stFiles=draft.stFiles||{};draft.stFiles[k]=f;draft.stDel=draft.stDel||{};delete draft.stDel[k];stUi()};
-    row.append(n,c,pick);
+    row.append(ic,n,c,pick);
     if(cur){const x=el('button','ib');x.type='button';x.setAttribute('aria-label','Remover');x.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
       x.onclick=()=>{if(draft.stFiles&&draft.stFiles[k])delete draft.stFiles[k];else{draft.stDel=draft.stDel||{};draft.stDel[k]=1}stUi()};row.append(x)}
     box.append(row)})}

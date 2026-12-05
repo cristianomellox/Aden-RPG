@@ -4,7 +4,6 @@
 // O servidor (Edge Functions + RPCs) decide dados, tempo e recompensas.
 // =====================================================================
 import { supabase } from './supabaseClient.js';
-import { startRecorder, stopRecorder, recGate, sendRecording, flushPending } from './diarias-rec.js';
 
 const ASSETS = 'https://aden-rpg.pages.dev/assets/';
 const GENAI_URL = 'https://cdn.jsdelivr.net/npm/@google/genai@2.31.0/+esm';   // versão FIXA (sem @latest): a 3.x saiu em 06/11 e 3.1.0 em 10/11/2026
@@ -1230,13 +1229,16 @@ async function confirmCustomPass() {
     } catch (e) { err.textContent = friendly(e.message); }
     finally { ok.disabled = false; $('customPass').value = ''; }
 }
-const isBaseTipo = (t) => !!t && t !== 'fanfic';                // tipo-base: regras originais + conteúdo adulto liberado; '' e 'fanfic': só diálogo
+const ADULTO_TEMAS = [['academia', 'Academia'], ['faculdade', 'Faculdade'], ['trabalho', 'Trabalho'], ['vizinho', 'Vizinho(a) Novo(a)']];
+const isBaseTipo = (t) => !!t && t !== 'fanfic' && t !== 'adulto';                // tipo-base: regras originais + conteúdo adulto liberado; '' e 'fanfic': só diálogo
 function buildCustomTipo() {
     const sel = $('customTipo'); if (sel.options.length) return;
     const add = (v, label) => { const o = document.createElement('option'); o.value = v; o.textContent = label; sel.appendChild(o); };
     add('', 'Nenhum (diálogo livre)');
     ADV_TYPES.filter((t) => t.id !== ADV_PERS).forEach((t) => add(t.id, t.name));   // mesma ordem do seletor de aventuras (Fenda depois de Fé Cristã)
-    add('fanfic', 'FanFiction (apenas diálogo)');                // sempre a última
+    add('fanfic', 'FanFiction (apenas diálogo)');
+    add('adulto', 'Adulto (apenas diálogo)');                    // sempre a última
+    const ad = $('customAdultoTema'); if (ad && !ad.options.length) ADULTO_TEMAS.forEach(([v, l]) => { const o = document.createElement('option'); o.value = v; o.textContent = l; ad.appendChild(o); });
 }
 function buildCustomFe() {
     const sel = $('customFe'); if (sel.options.length) return;
@@ -1261,6 +1263,8 @@ function updateCustomUI() {                                     // campos e text
     $('customCharsWrap').style.display = tipo === 'fenda_temporal' || tipo === 'fanfic' ? '' : 'none';   // personagens: só Fenda Temporal e FanFiction
     $('customThemeWrap').style.display = tipo === 'fenda_temporal' || tipo === 'fanfic' ? '' : 'none';   // tema (obra/universo): antes dos personagens
     $('customThemeLabel').innerHTML = tipo === 'fanfic' ? 'Tema <em>(obrigatório: a obra)</em>' : 'Tema <em>(opcional: obra, série, jogo, filme...)</em>';
+    $('customAdultoWrap').style.display = tipo === 'adulto' ? '' : 'none';                  // Adulto: só escolhe o tema
+    $('customTextWrap').style.display = tipo === 'adulto' ? 'none' : '';                    // Adulto: sem prompt do jogador
     $('customRomanceWrap').style.display = tipo === 'salao_amor' ? '' : 'none';
     $('customFeWrap').style.display = tipo === 'fe_crista' ? '' : 'none';                       // tema bíblico (opcional)
     $('customTextLabel').innerHTML = base ? 'Detalhes extras <em>(opcional)</em>' : 'Prompt';
@@ -1269,7 +1273,9 @@ function updateCustomUI() {                                     // campos e text
         : tipo === 'fanfic'
             ? 'Ex.: Quero viver uma história em Hogwarts, no sexto ano, com muita conversa, segredos e romance entre adultos…'
             : 'Ex.: Sou um mercenário que chega a uma cidade portuária governada por uma rainha misteriosa. Quero muita conversa com os nobres, intrigas e romance, num tom sombrio e sensual…';
-    $('customIntro').textContent = tipo === 'fanfic'
+    $('customIntro').textContent = tipo === 'adulto'
+        ? 'Adulto (18+): escolha só o tema. O Mestre cria os personagens (do gênero oposto ao seu), o enredo e o roteiro envolvendo você, com a história evoluindo ao longo da sessão. Só diálogo, sem objetivos nem dados. A sessão dura até 120 minutos e só termina quando você pedir ou tocar em Finalizar aventura.'
+        : tipo === 'fanfic'
         ? 'FanFiction: você entra no universo de uma obra (game, novela, série, TV, filme, anime, livro, HQ...) e o Mestre a conduz 100% fiel ao original: ambiente, atmosfera e personagens. Só diálogo, sem objetivos nem dados (os itens da bolsa não são usados). A sessão dura até 120 minutos e só termina quando você pedir ou tocar em Finalizar aventura. Informe a obra no campo Tema, depois os personagens e o que quer viver.'
         : base
             ? `Esta aventura segue as regras ORIGINAIS do tipo escolhido (objetivo, dados, bolsa e combate quando houver). Use os detalhes extras (até ${nf(CUSTOM_EXTRAS_MAX)} caracteres) para dizer como quer o rumo da história. A sessão dura até 120 minutos e só termina quando você pedir ou tocar em Finalizar aventura.${tipo === 'fenda_temporal' ? ' Dica: informe o Tema (obra ou evento) e depois os personagens; em branco, o Mestre escolhe.' : ''}${tipo === 'fe_crista' ? ' A Fé Cristã mantém as regras originais, sem conteúdo adulto.' : ''}`
@@ -1311,11 +1317,11 @@ function confirmCustom() {
     const theme = usaTema ? $('customTheme').value.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
     S.customTheme = $('customTheme').value.trim();
     if (tipo === 'fanfic' && theme.length < 2) { $('customErr').textContent = 'Informe o Tema (a obra ou o universo) antes dos personagens.'; return; }
-    if (!base && txt.length < CUSTOM_MIN) { $('customErr').textContent = `Escreva pelo menos ${CUSTOM_MIN} caracteres sobre como quer a aventura.`; return; }
+    if (!base && tipo !== 'adulto' && txt.length < CUSTOM_MIN) { $('customErr').textContent = `Escreva pelo menos ${CUSTOM_MIN} caracteres sobre como quer a aventura.`; return; }
     if (base && S.bag.length !== BAG_SIZE) { $('customErr').textContent = 'Escolha primeiro os 8 itens da bolsa.'; return; }
     if (!my || !S.customProof || S.customProof.slot !== my.id) { closeOv('customModal'); openCustomAuth(); return; }
     S.customFe = $('customFe').value;
-    S.customSend = { tipo, fe: tipo === 'fe_crista' ? (S.customFe || null) : null, text: txt, theme, chars: (tipo === 'fenda_temporal' || tipo === 'fanfic') ? [...tagState.custom] : [], romance: tipo === 'salao_amor' ? S.customRomance : 'livre' };
+    S.customSend = { tipo, fe: tipo === 'fe_crista' ? (S.customFe || null) : null, text: txt, theme, chars: (tipo === 'fenda_temporal' || tipo === 'fanfic') ? [...tagState.custom] : [], romance: tipo === 'salao_amor' ? S.customRomance : 'livre', adultoTema: tipo === 'adulto' ? $('customAdultoTema').value : '' };
     S.advType = ADV_PERS;
     startAdventure(base ? bagCounts() : {}, ADV_PERS);                   // tipo-base usa a bolsa; livre e FanFiction não
 }
@@ -1535,7 +1541,7 @@ async function _startAdventure(loadout, advType) {
         if (advType === 'salao_amor') body.romance = ['salao', 'visita'].includes(S.romance) ? S.romance : 'livre';
         if (advType === ADV_PERS) {                              // o servidor confere a prova da senha
             const c = S.customSend || { tipo: '', text: S.customText, chars: [], romance: 'livre' };
-            body.custom = { prompt: c.text, proof: S.customProof?.proof, tipo: c.tipo, theme: c.theme || '', characters: c.chars, romance: c.romance };
+            body.custom = { prompt: c.text, proof: S.customProof?.proof, tipo: c.tipo, theme: c.theme || '', characters: c.chars, romance: c.romance, adulto_tema: c.adultoTema || '' };
             if (c.tipo === 'fe_crista') body.fe = { tema: c.fe || null };
         }
         if (advType === ADV_FE) body.fe = { tema: S.fe?.id || null };          // Fé Cristã: episódio bíblico escolhido (null = o Mestre escolhe)
@@ -1555,7 +1561,6 @@ async function _startAdventure(loadout, advType) {
         S.adv = newAdv(my.id, ctx, A, sdk);
         S.adv.isCustom = advType === ADV_PERS || !!ctx.custom;                   // Personalizado (qualquer tipo): 120 min e NUNCA encerra sozinho
         S.adv.feTema = advType === ADV_FE ? (S.fe?.id || null) : (S.customSend?.fe || null);
-        S.adv.rec = startRecorder(S.adv.A, my.id, S.adv.advType);          // mixa microfone + voz do Mestre (diarias-rec.js); todos os modos
         if (ctx.script_note) {                                                       // Modo Enredo: sem herói, o jogador só assiste
             Object.assign(S.adv, { spectator: true, enredo: true, scriptNote: ctx.script_note, specNudgeAt: Date.now(),
                 enredoChars: ctx.script_chars || [], enredoPrompt: ctx.script_prompt || '',   // versões higienizadas pelo servidor (reusadas ao reconectar)
@@ -2370,9 +2375,7 @@ function enterStage() {
     // microfone → servidor (reduz 48/44,1 kHz para 16 kHz e envia blocos de 80 ms)
     const A = adv.A, ratio = A.ctx.sampleRate / 16000;
     A.node.port.onmessage = (e) => {
-        const micOpen = !(adv.spectator || A.micMuted || A.endMute || (!A.headphones && masterSpeaking(A)));   // sem eco: não ouve enquanto o mestre fala
-        if (adv.rec) recGate(adv.rec, micOpen);                // a gravação só inclui o microfone quando ele realmente "ouve"
-        if (!micOpen) return;
+        if (adv.spectator || A.micMuted || A.endMute || (!A.headphones && masterSpeaking(A))) return;       // sem eco: não ouve enquanto o mestre fala
         const f = e.data, outLen = Math.floor(f.length / ratio);
         for (let i = 0; i < outLen; i++) {
             const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio));
@@ -2539,7 +2542,6 @@ function teardown() {
     adv.closing = true;
     clearInterval(adv.timer); cancelAnimationFrame(adv.raf); clearTimeout(adv.deadTimer);
     try { adv.session?.close(); } catch (_) { /* ok */ }
-    try { if (adv.rec) stopRecorder(adv.rec); } catch (_) { /* ok */ }       // idempotente; em falhas de início descarta a gravação
     try { adv.A.node.port.onmessage = null; adv.A.stream.getTracks().forEach((t) => t.stop()); adv.A.ctx.close(); } catch (_) { /* ok */ }
     try { adv.wake?.release(); } catch (_) { /* ok */ }
     window.removeEventListener('beforeunload', guardUnload);
@@ -2559,14 +2561,11 @@ async function finishAdventure(payload, fallback, reason) {
     const slotId = adv.slotId, sceneId = adv.scene;
     const bossDown = !!adv.bossDown;
     const clientSeconds = adv.liveMs ? Math.round((Date.now() - adv.liveMs) / 1000) : null;
-    let recRes = null;
-    if (adv.rec) { try { recRes = await stopRecorder(adv.rec); } catch (_) { /* ok */ } }   // ANTES de fechar o AudioContext e as trilhas
     teardown(); S.adv = null; closeOv('diceOverlay'); closeOv('bagViewModal');
 
     const p = payload || { courage: 12, creativity: 12, resolution: 12, roleplay: 12, outcome: adv.dead ? 'derrota' : 'vitoria_parcial', chronicle: '' };
     const pending = { slot_id: slotId, detail: { courage: p.courage, creativity: p.creativity, resolution: p.resolution, roleplay: p.roleplay }, outcome: p.outcome, chronicle: p.chronicle, title: p.title || '', scene: sceneId, client_seconds: clientSeconds, boss: bossDown, reason: reason || (fallback ? 'fallback' : 'master') };
     console.info('[diarias] encerrando aventura. motivo:', pending.reason);
-    if (recRes) sendRecording({ slotId, blob: recRes.blob, mime: recRes.mime, ext: recRes.ext, durationS: recRes.durationS, advType: adv.advType, title: p.title || '', outcome: p.outcome }).catch(() => {});
     localStorage.setItem(pendKey(slotId), JSON.stringify(pending));   // garante o envio mesmo se a página fechar
     await submitFinish(pending);
 }
@@ -2773,7 +2772,6 @@ async function boot() {
     }
     if (!uid) { location.href = 'index.html'; return; }
     S.uid = uid;
-    setTimeout(() => flushPending().catch(() => {}), 4000);       // reenvia gravações pendentes (app fechado no meio ou falha de rede)
     loadHeroProfile().catch(() => {});                          // IndexedDB: não bloqueia a tela
     await loadSceneLabels();
     await refreshState();

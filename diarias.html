@@ -352,6 +352,10 @@
                 <label class="custom-label" for="customFe">Episódio bíblico <em>(opcional)</em></label>
                 <select id="customFe" class="fenda-input custom-select"></select>
             </div>
+            <div class="custom-field" id="customAdultoWrap" style="display:none">
+                <label class="custom-label" for="customAdultoTema">Tema</label>
+                <select id="customAdultoTema" class="fenda-input custom-select"></select>
+            </div>
             <div class="custom-field" id="customThemeWrap" style="display:none">
                 <label class="custom-label" for="customTheme" id="customThemeLabel">Tema <em>(obra, série, jogo, filme...)</em></label>
                 <input id="customTheme" class="fenda-input" type="text" maxlength="80" autocomplete="off" autocapitalize="words" placeholder="Ex.: Harry Potter, O Senhor dos Anéis, The Witcher…">
@@ -362,7 +366,7 @@
                 <div class="tag-field" id="customTags"><input id="customTagInput" class="tag-input" type="text" maxlength="60" autocomplete="off" autocapitalize="words" enterkeyhint="done" placeholder="Ex.: Harry Potter, Hermione…"></div>
                 <p class="hint">Separe com vírgula: cada nome vira uma etiqueta (toque no × para remover). Em branco, o Mestre decide quem aparece.</p>
             </div>
-            <div class="custom-field">
+            <div class="custom-field" id="customTextWrap">
                 <label class="custom-label" id="customTextLabel" for="customText">Prompt</label>
                 <textarea id="customText" class="fenda-input custom-area" maxlength="90000" spellcheck="true" placeholder=""></textarea>
                 <div class="custom-count"><span id="customCount">0</span> / <span id="customMax">90.000</span></div>

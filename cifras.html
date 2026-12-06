@@ -4143,13 +4143,14 @@ const LLM_LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0/di
 const LLM_MODELS = [
   { id: 'onnx-community/Qwen3-0.6B-ONNX', n: 'Qwen3 0.6B · leve e rápido (recomendado)', th: true },
   { id: 'onnx-community/Qwen3-1.7B-ONNX', n: 'Qwen3 1.7B · melhor qualidade (download maior)', th: true },
-  { id: 'onnx-community/Qwen2.5-0.5B-Instruct', n: 'Qwen2.5 0.5B · mínimo (aparelhos fracos)', th: false },
+  { id: 'onnx-community/SmolLM2-360M-Instruct', n: 'SmolLM2 360M · muito pequeno (português fraco)', th: false },
+  { id: 'onnx-community/Qwen2.5-0.5B-Instruct', n: 'Qwen2.5 0.5B · pequeno', th: false },
   { id: 'onnx-community/Qwen2.5-1.5B-Instruct', n: 'Qwen2.5 1.5B · equilibrado', th: false },
   { id: 'custom', n: 'Outro modelo (ID do Hugging Face)…', th: true },
 ];
 const LLM_SYS = 'Você é um assistente de IA prestativo, honesto e de uso geral. Responda sempre no idioma do usuário (por padrão, português do Brasil), de forma clara, objetiva e respeitosa. Ajude com qualquer assunto: perguntas do dia a dia, estudos, redação e revisão de textos, tradução, resumos, explicações, ideias, planejamento, matemática, programação, trabalho e criatividade. Quando a pergunta for ampla, organize a resposta em passos ou tópicos curtos. Se não tiver certeza de algo, diga que não sabe; não invente fatos, números, citações nem fontes.';
 const LLM_SYS_OLD = 'Você é o assistente do Ministério de Louvor da Primeira Igreja Batista de Mesquita (PIBM), dentro do app Cifras & Partitura. Responda sempre em português do Brasil, de forma clara, objetiva e respeitosa. Ajude com música, cifras, tons e transposição, arranjos, setlists, letras, ensaios e liderança de louvor. Se não tiver certeza de algo, diga que não sabe: não invente letras, cifras, versículos nem fatos.';
-const LLM_K = { cfg: 'cifras.llm.cfg', chats: 'cifras.llm.chats', cur: 'cifras.llm.cur', ok: 'cifras.llm.ok' };
+const LLM_K = { try: 'cifras.llm.try', cfg: 'cifras.llm.cfg', chats: 'cifras.llm.chats', cur: 'cifras.llm.cur', ok: 'cifras.llm.ok' };
 const llmJ = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v } catch (e) { return d } };
 const llmW = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true } catch (e) { return false } };
 const llmMB = (n) => (n / 1048576).toFixed(n > 1.05e8 ? 0 : 1) + ' MB';
@@ -4289,7 +4290,7 @@ function llmUi() {
   $('#llmSend').innerHTML = S.gen ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
 }
 async function llmEstimate() {
-  try { const e = await navigator.storage.estimate(); $('#llmDisk').textContent = 'Espaço usado pelo app neste aparelho: ' + llmMB(e.usage || 0) + (e.quota ? ' de ' + llmMB(e.quota) + ' disponíveis.' : '.') } catch (e) { $('#llmDisk').textContent = '' }
+  try { const e = await navigator.storage.estimate(); $('#llmDisk').textContent = 'Espaço usado pelo app neste aparelho: ' + llmMB(e.usage || 0) + (e.quota ? ' de ' + llmMB(e.quota) + ' disponíveis.' : '.') + ' · RAM do aparelho: ' + (navigator.deviceMemory ? '~' + navigator.deviceMemory + ' GB' : 'não informada') + ' · WebGPU: ' + (navigator.gpu ? 'disponível' : 'indisponível') } catch (e) { $('#llmDisk').textContent = '' }
 }
 function llmWorker() {
   const S = llmState(); if (S.w) return S.w;
@@ -4309,12 +4310,13 @@ async function llmLoad() {
   try {   /* guarda o runtime JS no cache protegido: o Assistente abre offline mesmo depois de uma versão nova do sw.js */
     if (!off) { const c = await caches.open('cifras-scripts-v1'); if (!await c.match(LLM_LIB)) { const r = await fetch(LLM_LIB); if (r.ok) await c.put(LLM_LIB, r) } }
   } catch (e) {}
+  llmW(LLM_K.try, { id, proc: S.cfg.proc, t: Date.now() });
   llmWorker().postMessage({ t: 'load', lib: LLM_LIB, id, pref: S.cfg.proc, hint, offline: off });
 }
 function llmUnload() {
   const S = llmState(); llmStop();
   if (S.w) { try { S.w.postMessage({ t: 'unload' }); S.w.terminate() } catch (e) {} S.w = null }
-  S.ready = false; S.loading = false; S.info = null; llmProg(null); llmStat('Modelo descarregado da memória. O arquivo continua salvo no aparelho.'); llmUi();
+  try { localStorage.removeItem(LLM_K.try) } catch (e) {} S.ready = false; S.loading = false; S.info = null; llmProg(null); llmStat('Modelo descarregado da memória. O arquivo continua salvo no aparelho.'); llmUi();
 }
 async function llmWipe() {
   if (await modal('Apagar modelos baixados', 'Isso remove do aparelho todos os arquivos de modelo do Assistente. Para usar de novo será preciso baixar outra vez (com internet).', [['Cancelar', 0, 'sec'], ['Apagar', 1]]) !== 1) return;
@@ -4329,7 +4331,7 @@ function llmMsg(e) {
   else if (m.t === 'prog') {
     if (m.total > 0) { llmProg(m.loaded / m.total); llmStat('Baixando o modelo (só na primeira vez): ' + llmMB(m.loaded) + ' de ' + llmMB(m.total), 'busy') }
   } else if (m.t === 'ready') {
-    S.loading = false; S.ready = true; S.info = m; llmProg(null);
+    S.loading = false; S.ready = true; S.info = m; llmProg(null); try { localStorage.removeItem(LLM_K.try) } catch (e) {}
     const oks = llmJ(LLM_K.ok, {}); oks[m.id] = { device: m.device, dtype: m.dtype, t: Date.now() }; llmW(LLM_K.ok, oks);
     llmStat('Pronto · ' + (LLM_MODELS.find((x) => x.id === m.id) || { n: m.id }).n.split(' ·')[0] + ' · ' + (m.device === 'webgpu' ? 'GPU' : 'CPU (mais lento)') + ' (' + m.dtype + ')', 'on');
     llmUi(); llmEstimate(); $('#llmPanel').hidden = true;
@@ -4341,7 +4343,7 @@ function llmMsg(e) {
     if (a && a.r === 'a') { a.c = a.c.trim(); a.i = (m.tps ? m.tps.toFixed(1) + ' tok/s' : '') + (m.cut ? (m.tps ? ' · ' : '') + 'resposta cortada pelo limite' : ''); if (!llmClean(a.c) && !/<think>/.test(a.c)) a.c = '(sem resposta)' }
     llmSave(); llmRender(); llmUi();
   } else if (m.t === 'err') {
-    const wasGen = S.gen; S.auto = false; S.loading = false; S.gen = false; llmProg(null);
+    const wasGen = S.gen; try { localStorage.removeItem(LLM_K.try) } catch (e) {} S.auto = false; S.loading = false; S.gen = false; llmProg(null);
     if (m.where === 'load') { S.ready = false; llmStat(llmErr(m.msg), 'err') }
     else { const a = S.chat && S.chat.m[S.chat.m.length - 1]; if (a && a.r === 'a' && !a.c) S.chat.m.pop(); llmStat(llmErr(m.msg), 'err'); if (wasGen) llmSave() }
     llmRender(); llmUi();
@@ -4427,6 +4429,13 @@ function llmInit() {
     llmCfgSave();
   }
   llmFit(); llmRender(); llmUi();
+  const crash = llmJ(LLM_K.try, null);
+  if (crash && !S.loading) {
+    try { localStorage.removeItem(LLM_K.try) } catch (e) {}
+    const nm = (LLM_MODELS.find((x) => x.id === crash.id) || { n: crash.id }).n.split(' ·')[0];
+    llmStat('A página fechou ao carregar “' + nm + '” (' + (crash.proc === 'wasm' ? 'só CPU' : 'automático') + '): faltou memória no aparelho. Tente "Automático (GPU se houver)", ou um modelo menor.', 'err');
+    $('#llmPanel').hidden = false; llmEstimate(); return;
+  }
   if (!S.ready && !S.loading) {
     const oks = llmJ(LLM_K.ok, {}), has = !!oks[llmModelId()];
     llmStat(has ? 'Modelo já baixado neste aparelho. Toque em “Carregar modelo”.' : 'Escolha o modelo e toque em “Carregar modelo”. O primeiro download pode levar alguns minutos.');

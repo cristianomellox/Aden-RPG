@@ -67,7 +67,9 @@ async function load(m) {
   for (const a of list) {
     try {
       post({ t: 'status', text: 'Carregando o modelo (' + (a.device === 'webgpu' ? 'GPU' : 'CPU') + ', ' + a.dtype + ')…' });
-      model = await AutoModelForCausalLM.from_pretrained(m.id, { device: a.device, dtype: a.dtype, progress_callback: cb, local_files_only: off });
+      // CPU: otimizações do grafo e arenas de memória duplicam os pesos e estouram a RAM de celulares; aqui o pico fica menor
+      const so = a.device === 'wasm' ? { graphOptimizationLevel: 'basic', enableCpuMemArena: false, enableMemPattern: false } : undefined;
+      model = await AutoModelForCausalLM.from_pretrained(m.id, { device: a.device, dtype: a.dtype, session_options: so, progress_callback: cb, local_files_only: off });
       info = { device: a.device, dtype: a.dtype, id: m.id };
       post({ t: 'ready', device: a.device, dtype: a.dtype, id: m.id });
       return;

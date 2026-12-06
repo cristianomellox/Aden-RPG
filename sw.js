@@ -1,6 +1,6 @@
 // sw.js
 
-const CACHE_NAME = 'aden-rpg-assets-v80'; // Mude isso quando alterar a lista de precache (UI essencial)
+const CACHE_NAME = 'aden-rpg-assets-v81'; // Mude isso quando alterar a lista de precache (UI essencial)
 const CACHE_ZIP_ASSETS = 'aden-rpg-zip-assets-v1'; // CACHE BLINDADO: nunca mude esse nome, ele guarda os assets extraídos dos zips + os marcadores de versão de cada pacote
 
 // Caches da página de cifras (modelo do separador, scripts onnxruntime, áudios baixados). Nomes começam com 'cifras-'.
@@ -69,6 +69,10 @@ const ASSETS_TO_PRECACHE = [
     '/emaus_fx.css',
     '/emaus_fx_frames.js',
     '/emaus_licoes.js',
+    '/emaus_reunioes.js',
+    '/emaus_reunioes.css',
+    '/emaus_eventos.js',
+    '/emaus_eventos.css',
     '/emaus_notif.js',
     '/emaus_rec.js',
     '/assets/emauslogo.png',
@@ -296,7 +300,7 @@ self.addEventListener('fetch', event => {
     }
 
     // Skybox das cifras: JS próprio (rede primeiro, cache offline) e three.js do CDN (cache primeiro)
-    if (url.origin === self.location.origin && (url.pathname === '/cifras_skybox.js' || url.pathname === '/emaus_skybox.js' || url.pathname === '/emaus_skyfx.js' || url.pathname === '/emaus_cenarios.js' || url.pathname === '/emaus_cenarios.css' || url.pathname === '/emaus_fx.js' || url.pathname === '/emaus_fx.css' || url.pathname === '/emaus_fx_frames.js' || url.pathname === '/emaus_licoes.js' || url.pathname === '/emaus_notif.js' || url.pathname === '/emaus_rec.js' || url.pathname === '/postfx.js' || url.pathname === '/demucs-core.js')) {
+    if (url.origin === self.location.origin && (url.pathname === '/cifras_skybox.js' || url.pathname === '/emaus_skybox.js' || url.pathname === '/emaus_skyfx.js' || url.pathname === '/emaus_cenarios.js' || url.pathname === '/emaus_cenarios.css' || url.pathname === '/emaus_fx.js' || url.pathname === '/emaus_fx.css' || url.pathname === '/emaus_fx_frames.js' || url.pathname === '/emaus_licoes.js' || url.pathname === '/emaus_reunioes.js' || url.pathname === '/emaus_reunioes.css' || url.pathname === '/emaus_eventos.js' || url.pathname === '/emaus_eventos.css' || url.pathname === '/emaus_notif.js' || url.pathname === '/emaus_rec.js' || url.pathname === '/postfx.js' || url.pathname === '/demucs-core.js')) {
         event.respondWith(fetch(request).then(r => {
             if (r && r.status === 200) { const c = r.clone(); caches.open(CACHE_NAME).then(ch => ch.put(request, c)); }
             return r;

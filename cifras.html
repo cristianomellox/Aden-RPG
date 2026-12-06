@@ -1869,12 +1869,12 @@ const F=window.CifrasForge={
     <label for="llmModel">Modelo</label><select id="llmModel"></select>
     <div id="llmCustomW" hidden><label for="llmCustom">ID do modelo (formato ONNX para Transformers.js)</label><input id="llmCustom" placeholder="dono/modelo-ONNX" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
     <label for="llmProc">Processamento</label><select id="llmProc"><option value="auto">Automático (GPU se houver)</option><option value="wasm">Somente CPU (WebAssembly)</option></select>
+    <div class="row-btns"><button class="btn" id="llmGo" type="button">Carregar modelo</button><button class="btn sec" id="llmUn" type="button" hidden>Descarregar</button></div>
     <label class="llck"><input type="checkbox" id="llmThink"> Modo raciocínio (pensa antes de responder; mais lento)</label>
     <label for="llmTemp">Criatividade: <span id="llmTempV"></span></label><input type="range" id="llmTemp" min="0" max="1.2" step="0.1">
     <label for="llmMax">Tamanho máximo da resposta</label><select id="llmMax"><option value="256">Curta (256)</option><option value="512">Média (512)</option><option value="1024">Longa (1024)</option><option value="2048">Muito longa (2048)</option></select>
     <label for="llmSys">Instruções do assistente</label><textarea id="llmSys" maxlength="1500"></textarea>
     <button class="btn sec" id="llmSysReset" type="button">Restaurar instruções padrão</button>
-    <div class="row-btns"><button class="btn" id="llmGo" type="button">Carregar modelo</button><button class="btn sec" id="llmUn" type="button" hidden>Descarregar</button></div>
     <button class="btn sec" id="llmWipe" type="button">Apagar modelos baixados</button>
     <div class="sub" id="llmDisk"></div>
     <p class="sub" style="margin:10px 0 0;font-size:.74rem;line-height:1.4">Roda no seu aparelho: nada que você escreve é enviado para a internet. O primeiro download do modelo precisa de internet e de espaço livre; depois funciona offline. Modelos pequenos erram e podem inventar informações, confira o que for importante.</p>
@@ -4283,7 +4283,7 @@ function llmUi() {
   const S = llmState();
   $('#llmGo').disabled = S.loading || S.gen; $('#llmGo').textContent = S.ready ? 'Recarregar modelo' : 'Carregar modelo';
   $('#llmUn').hidden = !S.ready; $('#llmUn').disabled = S.gen;
-  $('#llmSend').disabled = !S.ready && !S.gen;
+  $('#llmSend').disabled = S.loading && !S.gen;
   $('#llmSend').classList.toggle('stop', S.gen);
   $('#llmSend').setAttribute('aria-label', S.gen ? 'Parar' : 'Enviar');
   $('#llmSend').innerHTML = S.gen ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
@@ -4301,9 +4301,9 @@ function llmWorker() {
 async function llmLoad() {
   const S = llmState(); if (S.loading || S.gen || !memCode) return;
   const id = llmModelId();
-  if (!id || !/^[\w.-]+\/[\w.-]+$/.test(id)) { llmStat('Informe um ID válido do Hugging Face, no formato dono/modelo.', 'err'); return }
+  if (!id || !/^[\w.-]+\/[\w.-]+$/.test(id)) { S.auto = false; $('#llmPanel').hidden = false; llmStat('Informe um ID válido do Hugging Face, no formato dono/modelo.', 'err'); return }
   const oks = llmJ(LLM_K.ok, {}), hint = oks[id] || null, off = !navigator.onLine;
-  if (off && !hint) { llmStat('Sem internet e este modelo ainda não foi baixado neste aparelho. Conecte-se uma vez para baixá-lo.', 'err'); return }
+  if (off && !hint) { S.auto = false; $('#llmPanel').hidden = false; llmStat('Sem internet e este modelo ainda não foi baixado neste aparelho. Conecte-se uma vez para baixá-lo.', 'err'); return }
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist() } catch (e) {}
   S.loading = true; S.ready = false; llmUi(); llmProg(0); llmStat(off ? 'Abrindo o modelo salvo no aparelho…' : 'Preparando…', 'busy');
   try {   /* guarda o runtime JS no cache protegido: o Assistente abre offline mesmo depois de uma versão nova do sw.js */
@@ -4333,6 +4333,7 @@ function llmMsg(e) {
     const oks = llmJ(LLM_K.ok, {}); oks[m.id] = { device: m.device, dtype: m.dtype, t: Date.now() }; llmW(LLM_K.ok, oks);
     llmStat('Pronto · ' + (LLM_MODELS.find((x) => x.id === m.id) || { n: m.id }).n.split(' ·')[0] + ' · ' + (m.device === 'webgpu' ? 'GPU' : 'CPU (mais lento)') + ' (' + m.dtype + ')', 'on');
     llmUi(); llmEstimate(); $('#llmPanel').hidden = true;
+    if (S.auto) { S.auto = false; llmSend() }
   } else if (m.t === 'tok') {
     const a = S.chat && S.chat.m[S.chat.m.length - 1]; if (a && a.r === 'a') { a.c += m.text; llmPaint() }
   } else if (m.t === 'done') {
@@ -4340,7 +4341,7 @@ function llmMsg(e) {
     if (a && a.r === 'a') { a.c = a.c.trim(); a.i = (m.tps ? m.tps.toFixed(1) + ' tok/s' : '') + (m.cut ? (m.tps ? ' · ' : '') + 'resposta cortada pelo limite' : ''); if (!llmClean(a.c) && !/<think>/.test(a.c)) a.c = '(sem resposta)' }
     llmSave(); llmRender(); llmUi();
   } else if (m.t === 'err') {
-    const wasGen = S.gen; S.loading = false; S.gen = false; llmProg(null);
+    const wasGen = S.gen; S.auto = false; S.loading = false; S.gen = false; llmProg(null);
     if (m.where === 'load') { S.ready = false; llmStat(llmErr(m.msg), 'err') }
     else { const a = S.chat && S.chat.m[S.chat.m.length - 1]; if (a && a.r === 'a' && !a.c) S.chat.m.pop(); llmStat(llmErr(m.msg), 'err'); if (wasGen) llmSave() }
     llmRender(); llmUi();
@@ -4368,11 +4369,16 @@ function llmRun() {
   S.w.postMessage({ t: 'gen', messages: llmMsgsForModel(), opts: { max: +S.cfg.max || 512, temp: +S.cfg.temp, top_p: 0.9, think: !!S.cfg.think, ctx } });
   if (S.info) llmStat('Pronto · ' + (S.info.device === 'webgpu' ? 'GPU' : 'CPU') + ' · gerando…', 'busy');
 }
-function llmSend() {
+async function llmSend() {
   const S = llmState(), inp = $('#llmIn');
   if (S.gen) { llmStop(); return }
   const t = inp.value.trim(); if (!t) return;
-  if (!S.ready) { $('#llmPanel').hidden = false; llmStat(S.loading ? 'Aguarde o modelo terminar de carregar.' : 'Toque em “Carregar modelo” para começar.', S.loading ? 'busy' : 'err'); return }
+  if (!S.ready) {
+    if (S.loading) { S.auto = true; llmStat('Aguarde: o modelo está carregando. Sua mensagem será enviada em seguida.', 'busy'); return }
+    const has = !!llmJ(LLM_K.ok, {})[llmModelId()];
+    if (!has && navigator.onLine && await modal('Carregar o modelo?', 'Para responder, o Assistente precisa baixar o modelo (algumas centenas de MB, só na primeira vez). Use Wi-Fi se puder. Sua mensagem será enviada quando terminar.', [['Cancelar', 0, 'sec'], ['Baixar', 1]]) !== 1) return;
+    S.auto = true; llmLoad(); return;
+  }
   if (!S.chat) S.chat = { id: uid(), t: t.slice(0, 42), ts: Date.now(), m: [] };
   S.chat.m.push({ r: 'u', c: t }, { r: 'a', c: '' });
   inp.value = ''; llmGrow(); llmSave(); llmHist(false); S.gen = true; llmRender(); llmRun();

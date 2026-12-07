@@ -4188,7 +4188,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
     if(mf){try{
       const r=await fetch(mf.href,{cache:'no-store'});ok(r.ok,'Manifest carregou (HTTP '+r.status+')');
       const j=await r.json();ok(true,'Manifest é um JSON válido');
-      const sc=new URL(j.scope||'/',mf.href);ok(location.pathname.startsWith(sc.pathname),'Página dentro do escopo ('+location.pathname+' em '+sc.pathname+')');
+      const sc=new URL(j.scope||'/',mf.href);ok(location.pathname.startsWith(sc.pathname),'Página dentro do escopo ('+location.pathname+' em '+sc.pathname+')');ok(new URL(j.start_url||'/',mf.href).pathname.startsWith(sc.pathname),'Página inicial do app dentro do escopo');
       for(const ic of(j.icons||[]).filter(i=>i.purpose==='any')){const x=await fetch(new URL(ic.src,mf.href),{cache:'no-store'});ok(x.ok&&/image/.test(x.headers.get('content-type')||''),'Ícone '+ic.sizes+' (HTTP '+x.status+')')}
     }catch(e){ok(false,'Não consegui ler o manifest')}}
     let reg=null;try{reg=await navigator.serviceWorker.getRegistration()}catch(e){}ok(!!reg,'Service worker registrado');
@@ -4209,8 +4209,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
     let r=null;
     if(navigator.getInstalledRelatedApps){try{r=(await navigator.getInstalledRelatedApps()).some(a=>a.platform==='webapp'&&(!a.url||/cifras/i.test(a.url)))}catch(e){}}
     /* sem resposta da API (ou manifest sem related_applications): usa o marcador salvo, desde que o navegador não esteja oferecendo instalar */
-    installed=r===true||(r!==true&&flag()&&!window.__dp);
-    if(r===true)setFlag(true);
+    /* o navegador manda: se ele ofereceu a instalação (beforeinstallprompt), o app NÃO está instalado */installed=!window.__dp&&(r===true||flag());
+    if(window.__dp)setFlag(false);else if(r===true)setFlag(true);
     paint();
   }
   /* uma vez: apaga o marcador "instalado" que um falso positivo (app do Emaús, mesma origem) pode ter gravado */
@@ -4231,14 +4231,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
   }
   detect();setTimeout(detect,2500);
   async function install(){
-    if(installed&&!isApp)return openApp();
     const dp=window.__dp;if(dp){window.__dp=null;dp.prompt();try{await dp.userChoice}catch(e){}return}
+    if(installed&&!isApp)return openApp();
     if(ios){
       if(iosSafari)return tut('Instalar na Tela de Início',['Toque em <b>Compartilhar</b> (o quadrado com a seta para cima) na barra do Safari.','Role para baixo e toque em <b>“Adicionar à Tela de Início”</b>.','Toque em <b>“Adicionar”</b> no canto superior direito.','Abra o app <b>Cifras PIBM</b> pelo novo ícone.'],'No iPhone/iPad a instalação é manual, pelo Safari:');
       return tut('Abra no Safari',['Copie o link desta página e abra no <b>Safari</b>.','Toque em Compartilhar → <b>“Adicionar à Tela de Início”</b>.'],'Para instalar no iPhone/iPad é preciso usar o Safari.');
     }
     const fx=/Firefox/i.test(UA),an=/Android/i.test(UA),d=await diag();
-    return tut('Instalar o app',fx&&!an?['O Firefox para computador não instala aplicativos web.','Abra esta página no <b>Chrome</b> ou no <b>Edge</b> e instale por lá.']:fx?['Abra o menu do Firefox (⋮).','Toque em <b>“Instalar”</b> (ou “Adicionar à tela de início”).']:['Abra o menu do navegador (⋮).','Toque em <b>“Instalar app”</b> ou <b>“Adicionar à tela inicial”</b>.','Se já instalou, abra pelo ícone <b>Cifras PIBM</b>.'],'O navegador não ofereceu a instalação automática.',d);
+    return tut('Instalar o app',fx&&!an?['O Firefox para computador não instala aplicativos web.','Abra esta página no <b>Chrome</b> ou no <b>Edge</b> e instale por lá.']:fx?['Abra o menu do Firefox (⋮).','Toque em <b>“Instalar”</b> (ou “Adicionar à tela de início”).']:['Abra o menu do navegador (⋮).','Toque em <b>“Instalar app”</b> ou <b>“Adicionar à tela inicial”</b>.','Se já instalou, abra pelo ícone <b>Cifras PIBM</b>.','Se o navegador disser que o app já está instalado mas você não vê o ícone <b>Cifras PIBM</b>, pode haver um app antigo deste mesmo site (Cifras, Emaús ou o jogo) ocupando o lugar: desinstale-o e tente de novo.'],'O navegador não ofereceu a instalação automática.',d);
   }
   $('#gateBtn').onclick=install;
   /* ---- notificações ---- */

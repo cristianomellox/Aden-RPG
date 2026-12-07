@@ -487,49 +487,6 @@ body.hud-hidden .bell{opacity:0;visibility:hidden;pointer-events:none}
 .prkr{font-size:.5rem;padding:5px 2px}
 
 </style>
-<style id="llmcss">
-/* ===== Assistente (IA) — só editores ===== */
-#llm.active{display:flex;flex-direction:column;height:100dvh;padding-bottom:10px}
-#llm .top{flex:none;margin-bottom:6px}#llm .top h1{font-size:1.15rem}
-#llm .top .ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#llmStat{flex:none;display:flex;align-items:flex-start;gap:8px;font-size:.78rem;color:var(--mut);line-height:1.35;margin:0 0 8px}
-#llmStat i{flex:none;width:9px;height:9px;border-radius:50%;background:#555;margin-top:4px}
-#llmStat.on i{background:#4caf50}#llmStat.busy i{background:var(--gold)}#llmStat.err i{background:#e53935}#llmStat.err{color:#f0a0a0}
-#llmProg{flex:none;height:6px;border-radius:3px;background:#1a1a1a;overflow:hidden;margin:0 0 8px}
-#llmProg i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
-#llmPanel,#llmHist{flex:none;max-height:58%;overflow:auto;border:1px solid var(--ln);border-radius:12px;padding:2px 12px 12px;margin-bottom:8px;background:#0a0a0a}
-#llmPanel select{width:100%;flex:none}
-#llmPanel textarea{min-height:90px;resize:vertical}
-#llmPanel .btn{margin-top:12px;padding:12px 16px;font-size:.92rem}
-#llmPanel .row-btns .btn{flex:1}
-#llmPanel input[type=range]{padding:0;height:28px;accent-color:var(--gold)}
-#llmPanel .llck{display:flex;align-items:center;gap:10px;color:var(--tx);font-size:.9rem;margin:14px 0 0}
-#llmPanel .llck input{width:20px;height:20px;flex:none;accent-color:var(--gold)}
-#llmHist{padding-top:10px}
-.llmh{display:flex;gap:6px;align-items:center;margin-bottom:6px}
-.llmh>button:first-child{flex:1;min-width:0;text-align:left;background:#0c0c0c;border:1px solid var(--ln);color:var(--tx);border-radius:10px;padding:11px 12px;font:inherit;font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.llmh .ib{width:38px;height:38px;flex:none}
-#llmMsgs{flex:1;min-height:0;overflow-y:auto;padding:4px 2px 10px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-.llmem{color:var(--mut);text-align:center;font-size:.9rem;line-height:1.5;padding:26px 10px 14px}.llmem b{color:var(--gold);font-size:1.05rem}
-.llmsg{display:block;width:100%;text-align:left;background:#0c0c0c;border:1px solid var(--ln);color:var(--tx);border-radius:12px;padding:12px 14px;margin:0 0 8px;font:inherit;font-size:.92rem}
-.llmsg:active{border-color:var(--gold)}
-.lm{max-width:94%;margin:0 0 12px;padding:10px 13px;border-radius:14px;line-height:1.5;font-size:.97rem;overflow-wrap:anywhere}
-.lm.u{margin-left:auto;background:#1a1500;border:1px solid var(--gold);white-space:pre-wrap}
-.lm.a{margin-right:auto;background:#101010;border:1px solid var(--ln)}
-.lm .lt{white-space:pre-wrap}.lm .lt+.lt,.lm .lt+pre,.lm pre+.lt{margin-top:8px}
-.lm .lhd{color:var(--gold)}
-.lm code{background:#1c1c1c;border-radius:5px;padding:1px 5px;font-size:.9em}
-.lm pre{margin:8px 0 0;background:#060606;border:1px solid var(--ln);border-radius:8px;padding:10px;overflow-x:auto;font-size:.85rem;line-height:1.4;white-space:pre}
-.lm .lth{margin:0 0 8px;color:var(--mut);font-size:.85rem}.lm .lth summary{cursor:pointer}.lm .lth .lt{margin-top:6px}
-.lm .lmeta{margin-top:6px;color:var(--mut);font-size:.7rem}
-.lm .lact{display:flex;gap:14px;margin-top:8px}
-.lm .lact button{background:none;border:0;color:var(--gold);font:inherit;font-size:.8rem;padding:2px 0}
-#llmBar{flex:none;display:flex;gap:8px;align-items:flex-end;padding-top:8px;border-top:1px solid var(--ln)}
-#llmIn{flex:1;min-height:46px;max-height:140px;resize:none;line-height:1.4;padding:11px 12px}
-#llmSend{flex:none;width:46px;height:46px;border-radius:12px;border:0;background:var(--gold);color:#000;display:grid;place-items:center}
-#llmSend svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-#llmSend:disabled{opacity:.35}#llmSend.stop{background:#e53935;color:#fff}
-</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","@tweenjs/tween.js":"https://cdn.jsdelivr.net/npm/@tweenjs/tween.js@23.1.3/dist/tween.esm.js"}}</script>
 <script type="module" src="/cifras_skybox.js"></script>
 <script type="module" src="/cifras_fx.js"></script>
@@ -1635,10 +1592,6 @@ const F=window.CifrasForge={
       <svg viewBox="0 0 64 64"><path d="M8 44a24 24 0 0148 0"/><path d="M32 44L42 20"/><circle cx="32" cy="44" r="3"/><path d="M32 8v6M14 16l4 4M50 16l-4 4"/></svg>
       Afinador
     </button>
-    <button class="card wide" id="llmBtn" data-go="llm" type="button" hidden>
-      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M10 12h44a4 4 0 014 4v22a4 4 0 01-4 4H30l-12 10V42h-8a4 4 0 01-4-4V16a4 4 0 014-4z"/><path d="M20 24h24M20 32h14"/></svg>
-      Assistente (IA)
-    </button>
     <button class="card wide" id="pwBtn" type="button">
       <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="22" cy="32" r="10"/><path d="M32 32h24M48 32v10M40 32v7"/></svg>
       Alterar senha
@@ -1745,7 +1698,6 @@ const F=window.CifrasForge={
   <details><summary>Áudio do YouTube</summary><div class="tx"><ul><li>Ao criar ou editar uma música, cole o <b>link do YouTube</b> abaixo do título (vale link comprido, curto youtu.be ou de playlist com <b>v=</b>).</li><li>Na tela da música aparece um botão redondo no canto superior direito: toque para <b>tocar/pausar</b>. O anel dourado vai diminuindo conforme a música passa.</li><li>Só o áudio toca. Se o YouTube exibir um <b>anúncio</b>, aparece um mini vídeo para você tocar em <b>Pular</b>; ele some sozinho quando a música começa.</li><li>Precisa de internet. Ao sair da música, o áudio para.</li></ul></div></details>
   <details><summary>Áudio próprio e Ensaio &amp; Notas</summary><div class="tx"><ul><li>Ao criar ou editar uma música, você pode anexar um <b>MP3 ou M4A</b>. Com arquivo, ele toca no lugar do YouTube.</li><li>Ao tocar pela primeira vez, o áudio é <b>baixado em segundo plano</b> e fica salvo no aparelho (aparece um ✓ no botão), então toca <b>offline</b>.</li><li>Na setlist, <b>Ensaio &amp; Notas</b> abre duas áreas: <b>Base Vocal</b> (um áudio de referência para Soprano, Contralto, Tenor e Baixo; card colorido = tem áudio) e <b>Notas</b> (chat da banda com texto e áudios de até 3 minutos).</li><li>Enviar, trocar ou remover um áudio da Base Vocal é só para editores. Nas Notas, <b>segure</b> uma mensagem sua para apagar.</li><li><b>Stems da música:</b> além do áudio completo, ao criar ou editar uma música você pode anexar um arquivo por instrumento (bateria, baixo, guitarra/violão, teclado e vocais). Com stems, o play abre uma escolha: <b>Tudo</b> ou só alguns instrumentos (cards que ligam e desligam), e depois o botão <b>Tocar</b>.</li><li><b>Separar instrumentos (Beta):</b> na tela inicial, separa uma música em instrumentos direto no aparelho. Toque nos instrumentos para ouvir o mix que quiser e use a seta para baixar cada um.</li><li>Cada setlist tem a sua própria Base Vocal e o seu próprio chat, que são apagados junto com ela.</li></ul></div></details>
   <details><summary>Setlist encerrada</summary><div class="tx"><ul><li><b>Encerrar setlist:</b> em Editar, o botão <b>Encerrar setlist</b> apaga do servidor a setlist, o chat, a base vocal, os áudios (música e stems) e o PDF da partitura das músicas dela que não estejam em outra setlist. Letras, cifras, partituras e links do YouTube continuam salvos. Neste aparelho a setlist fica em cinza, no fim da lista, por 3 dias; nos outros aparelhos ela some na próxima sincronização.</li></ul></div></details>
-  <details><summary>Assistente (IA, só editores)</summary><div class="tx"><ul><li>O botão <b>Assistente (IA)</b> só aparece para contas de <b>editor</b>.</li><li>É um chat de texto de <b>uso geral</b> (perguntas, textos, resumos, traduções, ideias, programação...) que roda <b>no seu aparelho</b>: nada do que você escreve é enviado para a internet.</li><li>Na primeira vez, toque em <b>Carregar modelo</b> com internet para baixar (fica salvo). Depois funciona <b>offline</b>.</li><li>Com GPU (WebGPU) ele responde bem mais rápido; sem GPU usa a CPU e fica lento. Em <b>Ajustes</b> (ícone de controles) você troca o modelo, o tamanho da resposta e as instruções.</li><li>Use <b>+</b> para nova conversa e o <b>relógio</b> para reabrir conversas antigas (guardadas só neste aparelho).</li><li>Modelos pequenos podem errar ou inventar: confira informações importantes.</li></ul></div></details>
   <details><summary>Permissão de editor, sincronização e offline</summary><div class="tx"><ul><li>Quem tem a permissão de <b>editor</b> usa Adicionar, o lápis, Criar setlist, Editar setlist e o Estúdio sem digitar código nenhum. Para quem não é editor, essas ações mostram o aviso <b>Sem permissão</b>; o responsável libera o acesso.</li><li>Ao salvar ou excluir, aparece um modal de sincronização e depois a confirmação.</li><li>Sem internet você continua vendo e tocando as músicas já carregadas, mas <b>adicionar, editar e alterar setlists exigem conexão</b>.</li><li>Quem não é editor só consegue ler e tocar. O que a banda altera chega sozinho.</li></ul></div></details>
   <details><summary>Dicas para tocar</summary><div class="tx"><ul><li>Ajuste a fonte e a velocidade antes de começar e deixe a rolagem ligada.</li><li>Use o tom para adaptar à voz do cantor sem reescrever a música.</li><li>Monte a setlist do dia com antecedência para passar de uma música à outra com ‹ ›.</li></ul></div></details>
 </section>
@@ -1858,32 +1810,6 @@ const F=window.CifrasForge={
     O separador está em fase beta e pode apresentar falhas, o stem de piano costuma sair com ruído.</p>
 </section>
 
-<section class="screen" id="llm">
-  <div class="top"><button class="ib" data-go="home" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Assistente</h1>
-    <button class="ib" id="llmHistB" type="button" aria-label="Conversas" title="Conversas"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
-    <button class="ib" id="llmNew" type="button" aria-label="Nova conversa" title="Nova conversa"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button class="ib" id="llmCfg" type="button" aria-label="Ajustes e modelo" title="Ajustes e modelo"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div>
-  <div id="llmStat"><i></i><span id="llmStatT"></span></div>
-  <div id="llmProg" hidden><i></i></div>
-  <div id="llmPanel" hidden>
-    <label for="llmModel">Modelo</label><select id="llmModel"></select>
-    <div id="llmCustomW" hidden><label for="llmCustom">ID do modelo (formato ONNX para Transformers.js)</label><input id="llmCustom" placeholder="dono/modelo-ONNX" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-    <label for="llmProc">Processamento</label><select id="llmProc"><option value="auto">Automático (GPU se houver)</option><option value="wasm">Somente CPU (WebAssembly)</option></select>
-    <div class="row-btns"><button class="btn" id="llmGo" type="button">Carregar modelo</button><button class="btn sec" id="llmUn" type="button" hidden>Descarregar</button></div>
-    <label class="llck"><input type="checkbox" id="llmThink"> Modo raciocínio (pensa antes de responder; mais lento)</label>
-    <label for="llmTemp">Criatividade: <span id="llmTempV"></span></label><input type="range" id="llmTemp" min="0" max="1.2" step="0.1">
-    <label for="llmMax">Tamanho máximo da resposta</label><select id="llmMax"><option value="256">Curta (256)</option><option value="512">Média (512)</option><option value="1024">Longa (1024)</option><option value="2048">Muito longa (2048)</option></select>
-    <label for="llmSys">Instruções do assistente</label><textarea id="llmSys" maxlength="1500"></textarea>
-    <button class="btn sec" id="llmSysReset" type="button">Restaurar instruções padrão</button>
-    <button class="btn sec" id="llmWipe" type="button">Apagar modelos baixados</button>
-    <div class="sub" id="llmDisk"></div>
-    <p class="sub" style="margin:10px 0 0;font-size:.74rem;line-height:1.4">Roda no seu aparelho: nada que você escreve é enviado para a internet. O primeiro download do modelo precisa de internet e de espaço livre; depois funciona offline. Modelos pequenos erram e podem inventar informações, confira o que for importante.</p>
-  </div>
-  <div id="llmHist" hidden></div>
-  <div id="llmMsgs" role="log" aria-live="polite"></div>
-  <div id="llmBar"><textarea id="llmIn" rows="1" placeholder="Escreva sua pergunta…" maxlength="4000" aria-label="Mensagem"></textarea><button id="llmSend" type="button" aria-label="Enviar" disabled></button></div>
-</section>
-
 <section class="screen" id="song">
   <div class="sheet" id="sv"></div>
 </section>
@@ -1940,18 +1866,71 @@ function metaEl(s){
 let songs=load(), view='c', pq=loadQ(), sets=loadS(), curSet=null, play=null, cur=null, draft=null, fs=20, speed=6, scrolling=false, raf=0, openId=null;
 
 function show(n){
-  if(n==='llm'&&!memCode)n='home';
-  stopScroll();if(n!=='llm')llmLeave();if(n!=='song'){ytStop();auStop()}if(n!=='notes')nStop();if(n!=='bvoc')vStop();if(n!=='sep')sepPause();if(n!=='studio'&&window.Studio)Studio.leave();
+  stopScroll();if(n!=='song'){ytStop();auStop()}if(n!=='notes')nStop();if(n!=='bvoc')vStop();if(n!=='sep')sepPause();if(n!=='studio'&&window.Studio)Studio.leave();
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===n));
   $('#bar').classList.toggle('on',n==='song');
   document.body.classList.toggle('onhome',n==='home');if(n!=='home'&&window.CifrasHud)CifrasHud.show();if(window.CifrasSkybox)n==='home'?CifrasSkybox.resume():CifrasSkybox.pause();
-  wake(n==='song'||n==='tuner'||n==='sep'||n==='studio'||n==='llm');if(window.CifrasTuner)n==='tuner'?CifrasTuner.start():CifrasTuner.stop();
+  wake(n==='song'||n==='tuner'||n==='sep'||n==='studio');if(window.CifrasTuner)n==='tuner'?CifrasTuner.start():CifrasTuner.stop();
   scrollTo(0,0);
   if(n==='list'){$('#q').value='';renderList()}
   if(n==='notices'&&window.CifrasNt)CifrasNt.open();
+  navSync(n);
 }
+/* ---------- botão voltar do aparelho ----------
+   Nunca fecha o app estando numa tela interna: fecha a janela aberta por cima (diálogos, leitor de partitura, seções, editor do Estúdio...)
+   ou volta para a tela anterior. Usa UMA entrada de histórico "guarda" que existe enquanto houver algo de onde voltar; a pilha de telas é lógica. */
+const NAV={stk:['home'],guard:false,qp:false,qt:0};
+const navBtns=el=>[...el.querySelectorAll('button')];
+const navPick=bs=>bs.find(x=>x.classList.contains('sec'))||(bs.length===1?bs[0]:null);
+const OVN=[ /* do mais acima para o mais abaixo */
+  {open:()=>!$('#stDg').hidden,close:()=>{const b=navPick(navBtns($('#stDg')));if(b)b.click()}},
+  {open:()=>!$('#stSh').hidden,close:()=>{$('#stSh').hidden=true}},
+  {open:()=>!$('#md').hidden,close:()=>{const b=navPick([...$('#mdbt').children]);if(b)b.click()}},
+  {open:()=>!!$('#ce'),close:()=>{const o=$('#ce');if(o)o.remove()}},
+  {open:()=>!!$('#pk'),close:()=>{const o=$('#pk');if(o)o.remove()}},
+  {open:()=>!$('#cp').hidden,close:()=>{$('#cp').hidden=true}},
+  {open:()=>!$('#secp').hidden,close:()=>{$('#secp').hidden=true}},
+  {open:()=>{const r=$('#rd');return !!r&&!r.hidden},close:()=>{const x=$('#rd [data-a="x"]');if(x)x.click();else rdClose()}},
+  {open:()=>{const e=$('#sted');return !!e&&!e.hidden},close:()=>{const b=$('#stBack');if(b)b.click()}}
+];
+const navOv=()=>OVN.find(o=>{try{return o.open()}catch(e){return false}});
+const navNeed=()=>NAV.stk[NAV.stk.length-1]!=='home'||!!navOv();
+function navQuietBack(){NAV.qp=true;clearTimeout(NAV.qt);NAV.qt=setTimeout(()=>{NAV.qp=false},800);history.back()}
+function navGuard(){
+  const need=navNeed();
+  if(need&&!NAV.guard){try{history.pushState({cifrasGuard:1},'');NAV.guard=true}catch(e){}}
+  else if(!need&&NAV.guard){NAV.guard=false;try{navQuietBack()}catch(e){NAV.qp=false}}
+}
+function navSync(n){
+  const s=NAV.stk,i=s.lastIndexOf(n);
+  if(i>=0)s.length=i+1;
+  else{if(n==='list'){s.length=0;s.push('home')}s.push(n)}
+  navGuard();
+}
+function navBack(){
+  const s=NAV.stk,c=s[s.length-1],p=s[s.length-2]||'home';
+  const clk=id=>{const b=$(id);if(b)b.click();else show(p)};
+  const M={add1:'#back1',add2:'#back2',set:'#bkset',ens:'#bkens',bvoc:'#bkvoc',notes:'#bknotes'};
+  if(M[c])return clk(M[c]);
+  if(c==='song'&&play)return clk('#ex');
+  show(p);
+}
+addEventListener('popstate',()=>{
+  if(NAV.qp){NAV.qp=false;clearTimeout(NAV.qt);return}
+  NAV.guard=false;
+  const ov=navOv();
+  if(ov){try{ov.close()}catch(e){}}
+  else if(NAV.stk.length>1){try{navBack()}catch(e){show('home')}}
+  else{try{history.back()}catch(e){}return} /* entrada sobrando: o voltar sai do app, como antes */
+  navGuard();
+});
+(function(){
+  const mo=new MutationObserver(()=>{const r=$('#rd');if(r)mo.observe(r,{attributes:true,attributeFilter:['hidden']});navGuard()});
+  mo.observe(document.body,{childList:true});
+  ['#md','#cp','#secp','#stSh','#stDg','#sted','#rd'].forEach(q=>{const e=$(q);if(e)mo.observe(e,{attributes:true,attributeFilter:['hidden']})});
+})();
 $('#pwBtn').onclick=()=>changePassword();
-document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>b.dataset.go==='llm'?llmOpen():b.dataset.go==='studio'?unlock().then(ok=>{if(ok){show('studio');window.Studio&&Studio.open()}}):b.dataset.go==='add'?unlock().then(ok=>ok&&newDraft()):b.dataset.go==='list'&&b.closest('#home')?(show('list'),tab(true)):show(b.dataset.go));
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>b.dataset.go==='studio'?unlock().then(ok=>{if(ok){show('studio');window.Studio&&Studio.open()}}):b.dataset.go==='add'?unlock().then(ok=>ok&&newDraft()):b.dataset.go==='list'&&b.closest('#home')?(show('list'),tab(true)):show(b.dataset.go));
 
 /* busca inteligente */
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -3069,8 +3048,8 @@ function pqSave(){try{localStorage.setItem('cifras.q',JSON.stringify(pq))}catch(
 /* contas: o nome vem da SESSÃO (login com senha). 'cifras.cfg' é só o nome antigo, usado para convidar a criar a senha. */
 const SESS_K='cifras.sess';
 function sess(){try{const s=JSON.parse(localStorage.getItem(SESS_K));return s&&s.id&&s.token&&s.name?s:null}catch(e){return null}}
-function saveSess(s){try{localStorage.setItem(SESS_K,JSON.stringify({id:s.id,token:s.token,name:s.name,editor:!!s.editor}))}catch(e){}if(window.llmGate)llmGate()}
-function clearSess(){try{localStorage.removeItem(SESS_K)}catch(e){}if(window.llmGate)llmGate()}
+function saveSess(s){try{localStorage.setItem(SESS_K,JSON.stringify({id:s.id,token:s.token,name:s.name,editor:!!s.editor}))}catch(e){}}
+function clearSess(){try{localStorage.removeItem(SESS_K)}catch(e){}}
 function legacyName(){try{return String((JSON.parse(localStorage.getItem('cifras.cfg'))||{}).name||'').trim()}catch(e){return ''}}
 function cfg(){const s=sess();return {name:s?s.name:'',code:memCode}}
 function enqueue(op,id){pq=pq.filter(x=>x.id!==id);pq.push({op,id});pqSave();setSt()}
@@ -4134,316 +4113,6 @@ async function sepPrepare(){
 $('#sepoff').onclick=sepPrepare;
 (function(){try{const o=JSON.parse(localStorage.getItem('cifras.sepoff'));if(o)$('#sepoffst').textContent='✓ Preparado para uso offline ('+o.n+' stems, '+(o.gpu?'GPU':'CPU')+'). Toque de novo se mudar as opções.'}catch(e){}})();
 
-/* ===== Assistente (IA de texto no aparelho) — SÓ EDITORES =====
-   Transformers.js + ONNX Runtime Web num Web Worker (/cifras_llm_worker.js). WebGPU se houver, senão CPU (WebAssembly).
-   Modelo e runtime ficam no Cache Storage ('cifras-llm-v1' e 'cifras-scripts-v1', ambos protegidos no sw.js): offline depois do 1º download.
-   O acesso é liberado por memCode (conta com editor = true), igual ao Estúdio. Conversas ficam só neste aparelho (localStorage). */
-var LLM = null;
-const LLM_LIB = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0/dist/transformers.min.js';
-const LLM_MODELS = [
-  { id: 'onnx-community/Qwen3-0.6B-ONNX', n: 'Qwen3 0.6B · leve e rápido (recomendado)', th: true },
-  { id: 'onnx-community/Qwen3-1.7B-ONNX', n: 'Qwen3 1.7B · melhor qualidade (download maior)', th: true },
-  { id: 'onnx-community/SmolLM2-360M-Instruct', n: 'SmolLM2 360M · muito pequeno (português fraco)', th: false },
-  { id: 'onnx-community/Qwen2.5-0.5B-Instruct', n: 'Qwen2.5 0.5B · pequeno', th: false },
-  { id: 'onnx-community/Qwen2.5-1.5B-Instruct', n: 'Qwen2.5 1.5B · equilibrado', th: false },
-  { id: 'custom', n: 'Outro modelo (ID do Hugging Face)…', th: true },
-];
-const LLM_SYS = 'Você é um assistente de IA prestativo, honesto e de uso geral. Responda sempre no idioma do usuário (por padrão, português do Brasil), de forma clara, objetiva e respeitosa. Ajude com qualquer assunto: perguntas do dia a dia, estudos, redação e revisão de textos, tradução, resumos, explicações, ideias, planejamento, matemática, programação, trabalho e criatividade. Quando a pergunta for ampla, organize a resposta em passos ou tópicos curtos. Se não tiver certeza de algo, diga que não sabe; não invente fatos, números, citações nem fontes.';
-const LLM_SYS_OLD = 'Você é o assistente do Ministério de Louvor da Primeira Igreja Batista de Mesquita (PIBM), dentro do app Cifras & Partitura. Responda sempre em português do Brasil, de forma clara, objetiva e respeitosa. Ajude com música, cifras, tons e transposição, arranjos, setlists, letras, ensaios e liderança de louvor. Se não tiver certeza de algo, diga que não sabe: não invente letras, cifras, versículos nem fatos.';
-const LLM_K = { try: 'cifras.llm.try', cfg: 'cifras.llm.cfg', chats: 'cifras.llm.chats', cur: 'cifras.llm.cur', ok: 'cifras.llm.ok' };
-const llmJ = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v } catch (e) { return d } };
-const llmW = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true } catch (e) { return false } };
-const llmMB = (n) => (n / 1048576).toFixed(n > 1.05e8 ? 0 : 1) + ' MB';
-
-function llmState() {
-  if (LLM) return LLM;
-  const cfg = Object.assign({ model: LLM_MODELS[0].id, custom: '', proc: 'auto', think: false, temp: 0.7, max: 512, sys: LLM_SYS }, llmJ(LLM_K.cfg, {}));
-  if (cfg.sys === LLM_SYS_OLD) cfg.sys = LLM_SYS;
-  let chats = llmJ(LLM_K.chats, []); if (!Array.isArray(chats)) chats = [];
-  LLM = { w: null, ready: false, loading: false, gen: false, cfg, chats, chat: null, info: null, raf: 0, bound: false };
-  const cur = localStorage.getItem(LLM_K.cur);
-  LLM.chat = chats.find((c) => c.id === cur) || null;
-  return LLM;
-}
-const llmModelId = () => { const c = llmState().cfg; return c.model === 'custom' ? (c.custom || '').trim() : c.model };
-
-/* ---- acesso: só conta de editor ---- */
-function llmGate() {
-  const ok = !!memCode, b = $('#llmBtn');
-  if (b) b.hidden = !ok;
-  if (!ok && LLM) {
-    try { llmStop() } catch (e) {}
-    if (LLM.w) { try { LLM.w.terminate() } catch (e) {} LLM.w = null; LLM.ready = false; LLM.loading = false }
-    if ($('#llm') && $('#llm').classList.contains('active')) show('home');
-  }
-}
-async function llmOpen() {
-  if (!memCode) { llmGate(); return noPerm('O Assistente é exclusivo para editores.') }
-  show('llm'); llmInit();
-}
-function llmLeave() { try { if (LLM && LLM.gen) llmStop() } catch (e) {} }
-
-/* ---- texto formatado (escapado; só **negrito**, `código`, ``` blocos ``` e títulos) ---- */
-function llmFmt(s) {
-  const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  let think = '', openT = false, body = String(s || '');
-  const m = body.match(/^\s*<think>([\s\S]*?)(<\/think>|$)/);
-  if (m) { think = m[1].trim(); openT = !m[2]; body = body.slice(m[0].length) }
-  let out = '';
-  if (think || openT) out += '<details class="lth"' + (openT ? ' open' : '') + '><summary>' + (openT ? 'Pensando…' : 'Raciocínio') + '</summary><div class="lt">' + esc(think) + '</div></details>';
-  const re = /```[^\n`]*\n?([\s\S]*?)(```|$)/g; let last = 0, x;
-  const txt = (t) => { if (!t.trim()) return ''; return '<div class="lt">' + esc(t.replace(/^\n+|\n+$/g, ''))
-    .replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
-    .replace(/^#{1,4} +(.+)$/gm, '<b class="lhd">$1</b>') + '</div>' };
-  while ((x = re.exec(body))) { out += txt(body.slice(last, x.index)) + '<pre>' + esc(x[1].replace(/\n$/, '')) + '</pre>'; last = re.lastIndex; if (x[2] === '') break }
-  out += txt(body.slice(last));
-  return out || (openT ? '' : '<div class="lt">…</div>');
-}
-const llmClean = (s) => String(s || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
-
-/* ---- conversas (só neste aparelho) ---- */
-function llmSave() {
-  const S = llmState(); if (!S.chat) return;
-  const i = S.chats.findIndex((c) => c.id === S.chat.id);
-  S.chat.ts = Date.now();
-  if (i < 0) S.chats.unshift(S.chat); else { S.chats.splice(i, 1); S.chats.unshift(S.chat) }
-  S.chats = S.chats.slice(0, 30);
-  while (!llmW(LLM_K.chats, S.chats) && S.chats.length > 1) S.chats.pop();
-  try { localStorage.setItem(LLM_K.cur, S.chat.id) } catch (e) {}
-}
-function llmNew() {
-  const S = llmState(); if (S.gen) llmStop();
-  S.chat = null; try { localStorage.removeItem(LLM_K.cur) } catch (e) {}
-  llmRender(); llmHist(false); $('#llmIn').focus();
-}
-function llmHist(show) {
-  const S = llmState(), box = $('#llmHist');
-  if (show === false) { box.hidden = true; return }
-  if (show === undefined) show = box.hidden;
-  box.hidden = !show; if (!show) return;
-  box.innerHTML = '';
-  if (!S.chats.length) { const d = el('div', 'llmem'); d.textContent = 'Nenhuma conversa salva neste aparelho.'; box.append(d); return }
-  S.chats.forEach((c) => {
-    const r = el('div', 'llmh'), b = el('button'), x = el('button', 'ib');
-    b.type = x.type = 'button'; b.textContent = c.t || 'Conversa'; x.textContent = '✕'; x.setAttribute('aria-label', 'Apagar conversa');
-    b.onclick = () => { if (S.gen) llmStop(); S.chat = c; try { localStorage.setItem(LLM_K.cur, c.id) } catch (e) {} llmRender(); box.hidden = true };
-    x.onclick = () => { S.chats = S.chats.filter((k) => k.id !== c.id); llmW(LLM_K.chats, S.chats); if (S.chat && S.chat.id === c.id) { S.chat = null; llmRender() } llmHist(true) };
-    r.append(b, x); box.append(r);
-  });
-  const all = el('button', 'btn sec'); all.type = 'button'; all.textContent = 'Apagar todas as conversas'; all.style.cssText = 'margin-top:8px;padding:10px 14px;font-size:.85rem';
-  all.onclick = async () => { if (await modal('Apagar conversas', 'Apagar todas as conversas do Assistente neste aparelho?', [['Cancelar', 0, 'sec'], ['Apagar', 1]]) === 1) { S.chats = []; S.chat = null; llmW(LLM_K.chats, []); try { localStorage.removeItem(LLM_K.cur) } catch (e) {} llmRender(); llmHist(true) } };
-  box.append(all);
-}
-
-/* ---- mensagens na tela ---- */
-function llmNear() { const m = $('#llmMsgs'); return m.scrollHeight - m.scrollTop - m.clientHeight < 90 }
-function llmRender() {
-  const S = llmState(), box = $('#llmMsgs'); box.innerHTML = '';
-  const ms = S.chat ? S.chat.m : [];
-  if (!ms.length) {
-    const d = el('div', 'llmem');
-    d.innerHTML = '<b>Assistente de IA</b><br>Pergunte o que quiser: explicações, textos, resumos, traduções, ideias, contas, programação e muito mais. Tudo roda no seu aparelho, sem enviar nada para a internet.';
-    box.append(d);
-    ['Explique como funciona a fotossíntese de um jeito simples', 'Escreva um e-mail educado pedindo a remarcação de uma reunião', 'Me ajude a montar um plano de estudos para 4 semanas'].forEach((t) => {
-      const b = el('button', 'llmsg'); b.type = 'button'; b.textContent = t; b.onclick = () => { $('#llmIn').value = t; llmSend() }; box.append(b);
-    });
-  }
-  ms.forEach((m, i) => box.append(llmBubble(m, i === ms.length - 1)));
-  box.scrollTop = box.scrollHeight;
-}
-function llmBubble(m, isLast) {
-  const d = el('div', 'lm ' + (m.r === 'u' ? 'u' : 'a'));
-  if (m.r === 'u') { d.textContent = m.c; return d }
-  d.innerHTML = llmFmt(m.c);
-  if (m.i) { const mt = el('div', 'lmeta'); mt.textContent = m.i; d.append(mt) }
-  if (!llmState().gen || !isLast) {
-    const bar = el('div', 'lact'), cp = el('button'); cp.type = 'button'; cp.textContent = 'Copiar';
-    cp.onclick = async () => { const t = llmClean(m.c); try { await navigator.clipboard.writeText(t) } catch (e) { const ta = el('textarea'); ta.value = t; document.body.append(ta); ta.select(); try { document.execCommand('copy') } catch (x) {} ta.remove() } cp.textContent = 'Copiado ✓'; setTimeout(() => { cp.textContent = 'Copiar' }, 1400) };
-    bar.append(cp);
-    if (isLast) { const rg = el('button'); rg.type = 'button'; rg.textContent = 'Gerar de novo'; rg.onclick = llmRegen; bar.append(rg) }
-    d.append(bar);
-  }
-  return d;
-}
-function llmPaint() {  /* atualiza só a última bolha enquanto gera (leve) */
-  const S = llmState(); if (S.raf) return;
-  S.raf = requestAnimationFrame(() => {
-    S.raf = 0; const box = $('#llmMsgs'), last = box.lastElementChild; if (!S.chat || !last) return;
-    const near = llmNear(), m = S.chat.m[S.chat.m.length - 1];
-    const n = llmBubble(m, true); last.replaceWith(n);
-    if (near) box.scrollTop = box.scrollHeight;
-  });
-}
-
-/* ---- modelo: carregar / descarregar ---- */
-function llmStat(txt, mode) {
-  const s = $('#llmStat'); s.className = mode || ''; $('#llmStatT').textContent = txt;
-}
-function llmProg(p) { const b = $('#llmProg'); b.hidden = p == null; if (p != null) b.firstElementChild.style.width = Math.round(Math.min(1, p) * 100) + '%' }
-function llmUi() {
-  const S = llmState();
-  $('#llmGo').disabled = S.loading || S.gen; $('#llmGo').textContent = S.ready ? 'Recarregar modelo' : 'Carregar modelo';
-  $('#llmUn').hidden = !S.ready; $('#llmUn').disabled = S.gen;
-  $('#llmSend').disabled = S.loading && !S.gen;
-  $('#llmSend').classList.toggle('stop', S.gen);
-  $('#llmSend').setAttribute('aria-label', S.gen ? 'Parar' : 'Enviar');
-  $('#llmSend').innerHTML = S.gen ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
-}
-async function llmEstimate() {
-  try { const e = await navigator.storage.estimate(); $('#llmDisk').textContent = 'Espaço usado pelo app neste aparelho: ' + llmMB(e.usage || 0) + (e.quota ? ' de ' + llmMB(e.quota) + ' disponíveis.' : '.') + ' · RAM do aparelho: ' + (navigator.deviceMemory ? '~' + navigator.deviceMemory + ' GB' : 'não informada') + ' · WebGPU: ' + (navigator.gpu ? 'disponível' : 'indisponível') } catch (e) { $('#llmDisk').textContent = '' }
-}
-function llmWorker() {
-  const S = llmState(); if (S.w) return S.w;
-  const w = new Worker('/cifras_llm_worker.js', { type: 'module' });
-  w.onmessage = llmMsg;
-  w.onerror = (e) => { S.loading = false; S.gen = false; S.ready = false; S.w = null; llmProg(null); llmStat('Não foi possível iniciar o Assistente neste aparelho' + (e && e.message ? ': ' + e.message : '.'), 'err'); llmUi(); llmRender() };
-  S.w = w; return w;
-}
-async function llmLoad() {
-  const S = llmState(); if (S.loading || S.gen || !memCode) return;
-  const id = llmModelId();
-  if (!id || !/^[\w.-]+\/[\w.-]+$/.test(id)) { S.auto = false; $('#llmPanel').hidden = false; llmStat('Informe um ID válido do Hugging Face, no formato dono/modelo.', 'err'); return }
-  const oks = llmJ(LLM_K.ok, {}), hint = oks[id] || null, off = !navigator.onLine;
-  if (off && !hint) { S.auto = false; $('#llmPanel').hidden = false; llmStat('Sem internet e este modelo ainda não foi baixado neste aparelho. Conecte-se uma vez para baixá-lo.', 'err'); return }
-  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist() } catch (e) {}
-  S.loading = true; S.ready = false; llmUi(); llmProg(0); llmStat(off ? 'Abrindo o modelo salvo no aparelho…' : 'Preparando…', 'busy');
-  try {   /* guarda o runtime JS no cache protegido: o Assistente abre offline mesmo depois de uma versão nova do sw.js */
-    if (!off) { const c = await caches.open('cifras-scripts-v1'); if (!await c.match(LLM_LIB)) { const r = await fetch(LLM_LIB); if (r.ok) await c.put(LLM_LIB, r) } }
-  } catch (e) {}
-  llmW(LLM_K.try, { id, proc: S.cfg.proc, t: Date.now() });
-  llmWorker().postMessage({ t: 'load', lib: LLM_LIB, id, pref: S.cfg.proc, hint, offline: off });
-}
-function llmUnload() {
-  const S = llmState(); llmStop();
-  if (S.w) { try { S.w.postMessage({ t: 'unload' }); S.w.terminate() } catch (e) {} S.w = null }
-  try { localStorage.removeItem(LLM_K.try) } catch (e) {} S.ready = false; S.loading = false; S.info = null; llmProg(null); llmStat('Modelo descarregado da memória. O arquivo continua salvo no aparelho.'); llmUi();
-}
-async function llmWipe() {
-  if (await modal('Apagar modelos baixados', 'Isso remove do aparelho todos os arquivos de modelo do Assistente. Para usar de novo será preciso baixar outra vez (com internet).', [['Cancelar', 0, 'sec'], ['Apagar', 1]]) !== 1) return;
-  llmUnload();
-  try { await caches.delete('cifras-llm-v1') } catch (e) {}
-  try { localStorage.removeItem(LLM_K.ok) } catch (e) {}
-  llmStat('Modelos apagados deste aparelho.'); llmEstimate();
-}
-function llmMsg(e) {
-  const S = llmState(), m = e.data || {};
-  if (m.t === 'status') llmStat(m.text, 'busy');
-  else if (m.t === 'prog') {
-    if (m.total > 0) { llmProg(m.loaded / m.total); llmStat('Baixando o modelo (só na primeira vez): ' + llmMB(m.loaded) + ' de ' + llmMB(m.total), 'busy') }
-  } else if (m.t === 'ready') {
-    S.loading = false; S.ready = true; S.info = m; llmProg(null); try { localStorage.removeItem(LLM_K.try) } catch (e) {}
-    const oks = llmJ(LLM_K.ok, {}); oks[m.id] = { device: m.device, dtype: m.dtype, t: Date.now() }; llmW(LLM_K.ok, oks);
-    llmStat('Pronto · ' + (LLM_MODELS.find((x) => x.id === m.id) || { n: m.id }).n.split(' ·')[0] + ' · ' + (m.device === 'webgpu' ? 'GPU' : 'CPU (mais lento)') + ' (' + m.dtype + ')', 'on');
-    llmUi(); llmEstimate(); $('#llmPanel').hidden = true;
-    if (S.auto) { S.auto = false; llmSend() }
-  } else if (m.t === 'tok') {
-    const a = S.chat && S.chat.m[S.chat.m.length - 1]; if (a && a.r === 'a') { a.c += m.text; llmPaint() }
-  } else if (m.t === 'done') {
-    S.gen = false; const a = S.chat && S.chat.m[S.chat.m.length - 1];
-    if (a && a.r === 'a') { a.c = a.c.trim(); a.i = (m.tps ? m.tps.toFixed(1) + ' tok/s' : '') + (m.cut ? (m.tps ? ' · ' : '') + 'resposta cortada pelo limite' : ''); if (!llmClean(a.c) && !/<think>/.test(a.c)) a.c = '(sem resposta)' }
-    llmSave(); llmRender(); llmUi();
-  } else if (m.t === 'err') {
-    const wasGen = S.gen; try { localStorage.removeItem(LLM_K.try) } catch (e) {} S.auto = false; S.loading = false; S.gen = false; llmProg(null);
-    if (m.where === 'load') { S.ready = false; llmStat(llmErr(m.msg), 'err') }
-    else { const a = S.chat && S.chat.m[S.chat.m.length - 1]; if (a && a.r === 'a' && !a.c) S.chat.m.pop(); llmStat(llmErr(m.msg), 'err'); if (wasGen) llmSave() }
-    llmRender(); llmUi();
-  }
-}
-function llmErr(msg) {
-  msg = String(msg || '');
-  if (/offline|Failed to fetch|NetworkError|local_files_only|not found locally|Could not locate/i.test(msg) && !navigator.onLine) return 'Sem internet e o modelo não está completo neste aparelho. Conecte-se e carregue de novo.';
-  if (/404|not found|Could not locate|Unauthorized|401|403/i.test(msg)) return 'Este modelo não está disponível no formato esperado (ONNX). Escolha outro modelo. Detalhe: ' + msg.slice(0, 140);
-  if (/memory|alloc|OOM|out of|device.*lost|GPU/i.test(msg)) return 'Faltou memória neste aparelho. Escolha um modelo menor ou use "Somente CPU". Detalhe: ' + msg.slice(0, 120);
-  return 'Erro: ' + msg.slice(0, 220);
-}
-
-/* ---- conversar ---- */
-function llmMsgsForModel() {
-  const S = llmState(), out = [];
-  const sys = (S.cfg.sys || '').trim(); if (sys) out.push({ role: 'system', content: sys });
-  S.chat.m.forEach((m) => { const c = m.r === 'u' ? m.c : llmClean(m.c); if (c) out.push({ role: m.r === 'u' ? 'user' : 'assistant', content: c }) });
-  return out;
-}
-function llmRun() {
-  const S = llmState();
-  S.gen = true; llmStat('Gerando…', 'busy'); llmUi();
-  const ctx = 4096;
-  S.w.postMessage({ t: 'gen', messages: llmMsgsForModel(), opts: { max: +S.cfg.max || 512, temp: +S.cfg.temp, top_p: 0.9, think: !!S.cfg.think, ctx } });
-  if (S.info) llmStat('Pronto · ' + (S.info.device === 'webgpu' ? 'GPU' : 'CPU') + ' · gerando…', 'busy');
-}
-async function llmSend() {
-  const S = llmState(), inp = $('#llmIn');
-  if (S.gen) { llmStop(); return }
-  const t = inp.value.trim(); if (!t) return;
-  if (!S.ready) {
-    if (S.loading) { S.auto = true; llmStat('Aguarde: o modelo está carregando. Sua mensagem será enviada em seguida.', 'busy'); return }
-    const has = !!llmJ(LLM_K.ok, {})[llmModelId()];
-    if (!has && navigator.onLine && await modal('Carregar o modelo?', 'Para responder, o Assistente precisa baixar o modelo (algumas centenas de MB, só na primeira vez). Use Wi-Fi se puder. Sua mensagem será enviada quando terminar.', [['Cancelar', 0, 'sec'], ['Baixar', 1]]) !== 1) return;
-    S.auto = true; llmLoad(); return;
-  }
-  if (!S.chat) S.chat = { id: uid(), t: t.slice(0, 42), ts: Date.now(), m: [] };
-  S.chat.m.push({ r: 'u', c: t }, { r: 'a', c: '' });
-  inp.value = ''; llmGrow(); llmSave(); llmHist(false); S.gen = true; llmRender(); llmRun();
-}
-function llmRegen() {
-  const S = llmState(); if (S.gen || !S.ready || !S.chat) return;
-  const m = S.chat.m; if (m.length && m[m.length - 1].r === 'a') { m[m.length - 1] = { r: 'a', c: '' }; S.gen = true; llmRender(); llmRun() }
-}
-function llmStop() { const S = LLM; if (S && S.gen && S.w) { try { S.w.postMessage({ t: 'stop' }) } catch (e) {} } }
-function llmGrow() { const i = $('#llmIn'); i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, 140) + 'px' }
-
-/* ---- ajustes ---- */
-function llmCfgSave() {
-  const S = llmState(), c = S.cfg;
-  c.model = $('#llmModel').value; c.custom = $('#llmCustom').value.trim(); c.proc = $('#llmProc').value;
-  c.think = $('#llmThink').checked; c.temp = +$('#llmTemp').value; c.max = +$('#llmMax').value; c.sys = $('#llmSys').value;
-  $('#llmCustomW').hidden = c.model !== 'custom'; $('#llmTempV').textContent = c.temp === 0 ? 'determinístico' : c.temp.toFixed(1);
-  llmW(LLM_K.cfg, c);
-}
-function llmFit() {  /* acompanha o teclado do celular */
-  const el2 = $('#llm'); if (!el2.classList.contains('active')) return;
-  const vv = window.visualViewport, cs = getComputedStyle(document.documentElement);
-  const pad = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-  el2.style.height = Math.max(240, Math.round((vv ? vv.height : innerHeight) - pad)) + 'px';
-  const m = $('#llmMsgs'); if (llmNear()) m.scrollTop = m.scrollHeight;
-}
-function llmInit() {
-  const S = llmState();
-  if (!S.bound) {
-    S.bound = true;
-    const sel = $('#llmModel'); LLM_MODELS.forEach((m) => { const o = el('option'); o.value = m.id; o.textContent = m.n; sel.append(o) });
-    $('#llmModel').value = LLM_MODELS.some((m) => m.id === S.cfg.model) ? S.cfg.model : LLM_MODELS[0].id; S.cfg.model = $('#llmModel').value;
-    $('#llmCustom').value = S.cfg.custom; $('#llmProc').value = S.cfg.proc; $('#llmThink').checked = !!S.cfg.think;
-    $('#llmTemp').value = S.cfg.temp; $('#llmMax').value = String(S.cfg.max); $('#llmSys').value = S.cfg.sys;
-    ['#llmModel', '#llmCustom', '#llmProc', '#llmThink', '#llmTemp', '#llmMax', '#llmSys'].forEach((q) => { $(q).addEventListener('input', llmCfgSave); $(q).addEventListener('change', llmCfgSave) });
-    $('#llmSysReset').onclick = () => { $('#llmSys').value = LLM_SYS; llmCfgSave() };
-    $('#llmGo').onclick = llmLoad; $('#llmUn').onclick = llmUnload; $('#llmWipe').onclick = llmWipe;
-    $('#llmCfg').onclick = () => { const p = $('#llmPanel'); p.hidden = !p.hidden; llmHist(false); llmEstimate() };
-    $('#llmHistB').onclick = () => { $('#llmPanel').hidden = true; llmHist() };
-    $('#llmNew').onclick = llmNew; $('#llmSend').onclick = llmSend;
-    const inp = $('#llmIn');
-    inp.addEventListener('input', llmGrow);
-    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); llmSend() } });
-    if (window.visualViewport) { visualViewport.addEventListener('resize', llmFit); visualViewport.addEventListener('scroll', llmFit) }
-    addEventListener('resize', llmFit);
-    llmCfgSave();
-  }
-  llmFit(); llmRender(); llmUi();
-  const crash = llmJ(LLM_K.try, null);
-  if (crash && !S.loading) {
-    try { localStorage.removeItem(LLM_K.try) } catch (e) {}
-    const nm = (LLM_MODELS.find((x) => x.id === crash.id) || { n: crash.id }).n.split(' ·')[0];
-    llmStat('A página fechou ao carregar “' + nm + '” (' + (crash.proc === 'wasm' ? 'só CPU' : 'automático') + '): faltou memória no aparelho. Tente "Automático (GPU se houver)", ou um modelo menor.', 'err');
-    $('#llmPanel').hidden = false; llmEstimate(); return;
-  }
-  if (!S.ready && !S.loading) {
-    const oks = llmJ(LLM_K.ok, {}), has = !!oks[llmModelId()];
-    llmStat(has ? 'Modelo já baixado neste aparelho. Toque em “Carregar modelo”.' : 'Escolha o modelo e toque em “Carregar modelo”. O primeiro download pode levar alguns minutos.');
-    $('#llmPanel').hidden = false; llmEstimate();
-  }
-}
-llmGate();
-
 /* botão que recolhe a interface da tela inicial (só aparece na home) */
 (function(){
   const UP='<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>',DOWN='<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
@@ -4654,8 +4323,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
   function route(h){
     if(!isApp)return;h=(h||'').replace('#','');
     const m={avisos:'notices',playlist:'list',setlists:'list'};if(!m[h])return;
+    try{history.replaceState(history.state,'',location.pathname+location.search)}catch(e){}
     show(m[h]);if(h==='setlists')tab(true);else if(h==='playlist')tab(false);
-    try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
   }
   $('#bell').onclick=()=>show('notices');$('#ntBtn').onclick=askNotif;$('#nwNew').onclick=create;
   window.CifrasNt={open:()=>openN(true)};

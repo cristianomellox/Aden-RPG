@@ -2,6 +2,8 @@
 // emaus_eventos.js — "Eventos & Evangelismo" (dentro de Reuniões): lista por data, evento com vídeo do YouTube
 // (player próprio, NÃO começa sozinho e NÃO abre em tela cheia) + descrição. Só o editor cria, edita, finaliza e apaga.
 // FINALIZAR limpa o banco; cada aparelho guarda só os 5 últimos eventos finalizados (localStorage).
+// ARQUIVO NO REPOSITÓRIO: ao finalizar, o editor baixa /data/eventos/<id>.json e /data/eventos/index.json (lista). Eventos
+// presentes nesse índice ficam para sempre (lidos do repositório, sem egress do Supabase); os sem arquivo seguem a lógica antiga.
 // As telas estão no emaus.html (#rnEvLista, #rnEvento, #evForm). Rotas: #reunioes-eventos e #evento-<id>.
 // Usa as globais do emaus.html: rpc, sess, modal, e window.Emaus (go/back/sp/forbidden/relogin/me). Banco: emaus_eventos.sql.
 // =====================================================================
@@ -42,10 +44,10 @@ const roleSet = (e) => { try { localStorage.setItem('emaus.role', JSON.stringify
 /* ---------- cache no aparelho: lista + até 40 detalhes ---------- */
 const KEY = 'emaus.ev';
 const KEEP_FIN = 5;                                         // eventos finalizados guardados no aparelho
-const blank = () => ({ u: uid(), at: 0, items: [], det: {} });
+const blank = () => ({ u: uid(), at: 0, items: [], det: {}, ax: [] });   // ax = índice do repositório (guardado para uso offline)
 function load() {
   const u = uid();
-  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && u && o.u === u && Array.isArray(o.items)) { o.det = o.det || {}; return o; } } catch (_) {}
+  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && u && o.u === u && Array.isArray(o.items)) { o.det = o.det || {}; o.ax = Array.isArray(o.ax) ? o.ax : []; return o; } } catch (_) {}
   return blank();
 }
 function save(C) {
@@ -62,6 +64,42 @@ function save(C) {
 let C = blank();
 const args = (extra) => { const s = sess(); return Object.assign({ p_id: s.id, p_token: s.token }, extra); };
 const onForbidden = (e) => { if (H().forbidden && H().forbidden(e)) { H().relogin(); return true; } return false; };
+
+/* ---------- arquivo no repositório ---------- */
+const ARCH_DIR = '/data/eventos/';
+const ISO = /^\d{4}-\d{2}-\d{2}$/, UUID = /^[0-9a-f-]{36}$/i;
+const AE = {};                                             // id → { t, d } (d = evento ou null); vale só na sessão
+let axAt = 0;
+async function fetchJSON(url) {
+  try { const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) return null; return await r.json(); }   // revalida (304 barato)
+  catch (_) { return null; }                               // HTML no lugar do 404 também cai aqui
+}
+const axClean = (j) => (j && j.v === 1 && Array.isArray(j.items) ? j.items : [])
+  .filter((x) => x && UUID.test(String(x.id)) && ISO.test(String(x.day)) && typeof x.title === 'string' && x.title)
+  .map((x) => ({ id: String(x.id), day: x.day, time: x.time || '', title: x.title, video: !!x.video }));
+async function loadArchIndex(force) {
+  if (!navigator.onLine || (!force && Date.now() - axAt < 300000)) return false;
+  const j = await fetchJSON(ARCH_DIR + 'index.json');
+  if (!j || j.v !== 1) return false;
+  axAt = Date.now(); C.ax = axClean(j); save(C); return true;
+}
+async function archEvent(id) {
+  const m = AE[id];
+  if (m && (m.d || Date.now() - m.t < 600000)) return m.d;
+  if (!navigator.onLine) return m ? m.d : null;
+  const j = await fetchJSON(ARCH_DIR + id + '.json');
+  const d = j && j.v === 1 && j.id === id && j.title && ISO.test(String(j.day))
+    ? { id, day: j.day, time: j.time || '', title: j.title, video: j.video || '', descr: j.descr || '', fin: true, upd: 0, arch: true } : null;
+  AE[id] = { t: Date.now(), d };
+  return d;
+}
+function saveJSON(obj, name, indent) {
+  const b = new Blob([JSON.stringify(obj, null, indent || 0)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = name; a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
 
 /* ---------- telas nativas do emaus.html ---------- */
 const OVF = q('#evForm');
@@ -80,7 +118,15 @@ const sorted = (items) => {
 function listAll() {
   const have = new Set(C.items.map((x) => x.id)), extra = [];
   Object.keys(C.det).forEach((k) => { const c = C.det[k]; if (c.fin && !have.has(k)) extra.push({ id: k, day: c.d.day, time: c.d.time || '', title: c.d.title, video: !!c.d.video, fin: true, upd: c.d.upd }); });
-  return C.items.concat(extra);
+  const axv = {}; C.ax.forEach((x) => { axv[x.id] = x; });
+  const base = C.items.map((it) => {
+    const c = C.det[it.id];
+    if (it.fin && c && c.fin) return Object.assign({}, it, { day: c.d.day, time: c.d.time || '', title: c.d.title, video: !!c.d.video });   // cópia editada no aparelho vale mais que a linha antiga do servidor
+    return it.fin && axv[it.id] && axv[it.id].video && !it.video ? Object.assign({}, it, { video: true }) : it;
+  });
+  const seen = new Set(have); extra.forEach((x) => seen.add(x.id));
+  C.ax.forEach((x) => { if (!seen.has(x.id)) extra.push({ id: x.id, day: x.day, time: x.time, title: x.title, video: x.video, fin: true, upd: 0, arch: true }); });   // só existem no repositório
+  return base.concat(extra);
 }
 function renderList(loading) {
   q('#evAddW').hidden = !roleGet();
@@ -126,6 +172,7 @@ async function warmDetails() {
 }
 function openList() {
   C = load(); renderList(!C.items.length && !C.at); refreshList(true);
+  loadArchIndex(false).then((ok) => { if (ok && q('#rnEvLista').classList.contains('open')) renderList(false); });
 }
 q('#evItems').addEventListener('click', (e) => { const b = e.target.closest('.rvc.ev'); if (b && H().go) H().go('evento-' + b.dataset.id); });
 q('#rnEv').addEventListener('click', () => H().go('reunioes-eventos'));
@@ -139,6 +186,7 @@ async function getDetail(id) {
   const li = C.items.find((x) => x.id === id), c = C.det[id];
   if (c && c.fin) return c.d;                                            // finalizado: só existe a cópia do aparelho
   if (c && li && !li.fin && c.d.upd === li.upd) return c.d;              // já está no aparelho e não mudou
+  if (C.ax.some((x) => x.id === id) || (li && li.fin)) { const a = await archEvent(id); if (a) return a; }   // finalizado: o repositório vem antes do Supabase
   if (!navigator.onLine || !sess()) return c ? c.d : null;
   try {
     const r = await rpc('emaus_evento_get', args({ p_ev: id }));
@@ -146,6 +194,7 @@ async function getDetail(id) {
     const d = { id: r.id, day: r.day, time: r.time || '', title: r.title, video: r.video || '', descr: r.descr || '', fin: !!r.fin, upd: +r.upd || 0 };
     if (d.fin) {                                                         // o servidor já limpou: vale a cópia do aparelho, se houver
       if (c) { const k = Object.assign({}, c.d, { fin: true, upd: d.upd }); C.det[id] = { t: Date.now(), fin: true, d: k }; save(C); return k; }
+      const a = await archEvent(id); if (a) return a;                    // a lista estava velha: o arquivo pode existir
       d.noCopy = true; return d;                                         // nunca abriu este evento neste aparelho
     }
     C.det[id] = { t: Date.now(), d }; save(C);
@@ -181,16 +230,39 @@ function paintEvent(d) {
   q('#evBody').innerHTML = `
     ${d.video ? '<div class="evpl" id="evPl"></div>' : ''}
     ${desc}
-    ${ed ? `<div class="evact">${d.fin ? '' : '<button class="btn" id="evEdit">Editar</button>'}<button class="btn sec dg" id="evDel">Apagar</button></div>
-      ${d.fin ? '' : '<div class="evfin"><button class="btn sec" id="evFin">Finalizar evento</button></div>'}` : ''}`;
+    ${ed ? `<div class="evact"><button class="btn" id="evEdit">Editar</button>${d.arch ? '' : '<button class="btn sec dg" id="evDel">Apagar</button>'}</div>
+      ${d.fin ? '' : '<div class="evfin"><button class="btn sec" id="evFin">Finalizar evento</button></div>'}` : ''}
+    ${ed && d.arch ? '<div class="evdesc none">Este evento vem do repositório. Para removê-lo, apague os arquivos dele em data/eventos/ (e a linha no index.json).</div>' : ''}`;
   if (d.video) mountPlayer(d.video, d.title);
   if (ed) {
+    q('#evEdit').onclick = () => openForm(d);
     if (!d.fin) {
-      q('#evEdit').onclick = () => openForm(d);
       q('#evFin').onclick = async () => {
-        const ok = await modal('Finalizar evento', 'Isso apaga do servidor a descrição e o vídeo de “' + d.title + '”. Cada pessoa continua com a cópia salva no próprio aparelho (os 5 últimos eventos finalizados). Deseja finalizar?', [['Cancelar', 0, 'sec'], ['Finalizar', 1]]);
+        const ok = await modal('Finalizar evento', 'Antes de apagar do servidor, o app vai baixar dois arquivos: “' + d.id + '.json” (o evento) e “index.json” (a lista atualizada). Coloque os dois na pasta data/eventos/ do repositório para o evento ficar disponível para sempre. Deseja continuar?', [['Cancelar', 0, 'sec'], ['Continuar', 1]]);
         if (ok !== 1) return;
         if (!navigator.onLine) return modal('Sem conexão', 'Conecte-se à internet para finalizar o evento.', [['Ok', 1]], 'err');
+        modal('Preparando os arquivos…', '', [], 'spin');
+        let snap, fresh = null;
+        try { snap = await rpc('emaus_evento_get', args({ p_ev: d.id })); fresh = await fetchJSON(ARCH_DIR + 'index.json'); }   // só leitura: nada foi apagado ainda
+        catch (e) { hideMd(); if (!onForbidden(e)) modal('Não foi possível finalizar', 'Verifique a conexão e tente de novo.', [['Ok', 1]], 'err'); return; }
+        hideMd();
+        if (!snap || !snap.ok) return modal('Evento não encontrado', 'Este evento não existe mais.', [['Ok', 1]], 'err');
+        if (snap.fin) { refreshList(true); return modal('Evento já finalizado', 'Este evento já tinha sido finalizado.', [['Ok', 1]], 'err'); }
+        const ev = { v: 1, id: snap.id, day: snap.day, time: snap.time || '', title: snap.title, video: snap.video || '', descr: snap.descr || '' };
+        // índice: parte do que está no repositório agora; se não deu para ler, usa o último que o aparelho conhece (sem perder itens)
+        const known = (fresh && fresh.v === 1) ? axClean(fresh) : C.ax.slice();
+        const entry = { id: ev.id, day: ev.day, time: ev.time, title: ev.title, video: !!ev.video };
+        const items = known.filter((x) => x.id !== ev.id).concat(entry)
+          .sort((a, b) => a.day.localeCompare(b.day) || String(a.time).localeCompare(String(b.time)));
+        const index = { v: 1, items };
+        const dl = () => { saveJSON(ev, ev.id + '.json', 1); setTimeout(() => saveJSON(index, 'index.json', 1), 700); };
+        dl();
+        for (;;) {                                         // só apaga depois que o editor confirmar que guardou os arquivos
+          const c = await modal('Arquivos baixados', 'Confira se “' + ev.id + '.json” e “index.json” foram salvos e guarde os dois em data/eventos/ do repositório (substitua o index.json antigo). Só confirme depois disso: ao finalizar, a descrição e o vídeo saem do servidor.', [['Cancelar', 0, 'sec'], ['Baixar de novo', 2, 'sec'], ['Já guardei, finalizar', 1]]);
+          if (c === 2) { dl(); continue; }
+          if (c !== 1) return;
+          break;
+        }
         modal('Finalizando…', '', [], 'spin');
         try {
           const r = await rpc('emaus_evento_finish', args({ p_ev: d.id }));
@@ -201,17 +273,17 @@ function paintEvent(d) {
           const fd = r.status === 'ok' ? { id: r.id, day: r.day, time: r.time || '', title: r.title, video: r.video || '', descr: r.descr || '', fin: true, upd: +r.upd || 0 } : Object.assign({}, d, { fin: true });
           C.det[d.id] = { t: Date.now(), fin: true, d: fd };
           const li = C.items.find((x) => x.id === d.id); if (li) { li.fin = true; li.upd = fd.upd; }
-          save(C);
+          C.ax = items; save(C);
           if (curId === d.id) { killPlayer(); paintEvent(fd); }
           refreshList(true);
-          modal('Evento finalizado', 'Os dados foram removidos do servidor e ficaram salvos neste aparelho.', [['Ok', 1]], 'ok');
+          modal('Evento finalizado', 'Os dados saíram do servidor. Faça o commit de ' + d.id + '.json e index.json em data/eventos/ para o conteúdo continuar disponível para todos.', [['Ok', 1]], 'ok');
         } catch (e) {
           hideMd();
           if (!onForbidden(e)) modal('Não foi possível finalizar', 'Verifique a conexão e tente de novo.', [['Ok', 1]], 'err');
         }
       };
     }
-    q('#evDel').onclick = async () => {
+    if (!d.arch) q('#evDel').onclick = async () => {
       const ok = await modal('Apagar evento', 'Deseja apagar “' + d.title + '”? Isso remove o evento para todos.', [['Cancelar', 0, 'sec'], ['Apagar', 1]]);
       if (ok !== 1) return;
       if (!navigator.onLine) return modal('Sem conexão', 'Conecte-se à internet para apagar o evento.', [['Ok', 1]], 'err');
@@ -243,12 +315,30 @@ function ytId(s) {
   return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? id : null;
 }
 const fT = q('#evfTitle'), fD = q('#evfDay'), fH = q('#evfTime'), fV = q('#evfVid'), fX = q('#evfDesc');
-let editing = null;
+let editing = null, editingD = null;
 const cnt = () => { q('#evfCnt').textContent = fX.value.length + '/4000'; };
 fX.addEventListener('input', cnt);
+/* editor mexeu num evento JÁ FINALIZADO: baixa o evento e o índice atualizados para irem ao repositório */
+async function exportEvent(fd) {
+  const ev = { v: 1, id: fd.id, day: fd.day, time: fd.time || '', title: fd.title, video: fd.video || '', descr: fd.descr || '' };
+  const fresh = await fetchJSON(ARCH_DIR + 'index.json');
+  const known = (fresh && fresh.v === 1) ? axClean(fresh) : C.ax.slice();
+  const entry = { id: ev.id, day: ev.day, time: ev.time, title: ev.title, video: !!ev.video };
+  const items = known.filter((x) => x.id !== ev.id).concat(entry)
+    .sort((a, b) => a.day.localeCompare(b.day) || String(a.time).localeCompare(String(b.time)));
+  const index = { v: 1, items };
+  C.ax = items; save(C);
+  const dl = () => { saveJSON(ev, ev.id + '.json', 1); setTimeout(() => saveJSON(index, 'index.json', 1), 700); };
+  dl();
+  for (;;) {
+    const c = await modal('Arquivos baixados', 'O evento foi atualizado neste aparelho. Guarde “' + ev.id + '.json” e “index.json” em data/eventos/ do repositório (substituindo os anteriores) para todos verem a versão nova.', [['Baixar de novo', 2, 'sec'], ['Ok', 1]]);
+    if (c === 2) { dl(); continue; }
+    break;
+  }
+}
 function openForm(d) {
   if (!roleGet()) return;
-  editing = d ? d.id : null;
+  editing = d ? d.id : null; editingD = d || null;
   q('#evfT').textContent = d ? 'Editar evento' : 'Novo evento';
   fT.value = d ? d.title : ''; fD.value = d ? d.day : today(); fH.value = d ? (d.time || '') : '';
   fV.value = d && d.video ? 'https://youtu.be/' + d.video : ''; fX.value = d ? d.descr : '';
@@ -265,6 +355,16 @@ q('#evfOk').addEventListener('click', async () => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return err('Escolha a data do evento.');
   const vid = raw ? ytId(raw) : '';
   if (raw && !vid) return err('Cole um link válido do YouTube (youtube.com/watch?v=… ou youtu.be/…).');
+  if (editing && editingD && editingD.fin) {                // finalizado: não vai ao servidor; fica no aparelho e vira arquivo
+    const fd = { id: editing, day, time: time || '', title, video: vid || '', descr, fin: true, upd: editingD.upd || 0 };
+    C.det[fd.id] = { t: Date.now(), fin: true, d: fd };
+    const li = C.items.find((x) => x.id === fd.id); if (li) { li.day = day; li.time = fd.time; li.title = title; li.video = !!vid; }
+    save(C); q('#evfX').click();
+    if (curId === fd.id && q('#rnEvento').classList.contains('open')) { killPlayer(); paintEvent(fd); }
+    if (q('#rnEvLista').classList.contains('open')) renderList(false);
+    await exportEvent(fd);
+    return;
+  }
   if (!navigator.onLine) return err('Sem internet. Conecte-se para salvar o evento.');
   const b = q('#evfOk'); b.classList.add('busy'); err('');
   try {

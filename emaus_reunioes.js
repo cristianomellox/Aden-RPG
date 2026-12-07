@@ -2,6 +2,8 @@
 // emaus_reunioes.js — REUNIÕES do Emaús: lista (Entrar), Tema (PDF → texto), Pedidos de Oração, Resumo em Vídeo.
 // Usa as globais do emaus.html: $, rpc, sess, modal, LS, e window.Emaus (go/back/esc/avHTML/me/sp/toMin/mc/forbidden/relogin).
 // Banco: emaus_reunioes.sql. O PDF NUNCA vai para o servidor: o texto é extraído aqui (pdf.js) e enviado já estruturado.
+// ARQUIVO NO REPOSITÓRIO: ao finalizar, o editor baixa /data/reunioes/AAAA-MM-DD.json (tema + vídeo; SEM pedidos de oração).
+// Reuniões passadas leem esse arquivo (estático, sem egress do Supabase); sem arquivo, vale a lógica antiga (cache do aparelho).
 // =====================================================================
 
 const q = (s) => document.querySelector(s);
@@ -64,6 +66,34 @@ function lsSave(day, d, fin) {
 const roleGet = () => { try { const o = JSON.parse(localStorage.getItem('emaus.role') || 'null'); return !!(o && o.u === uid() && o.e); } catch (_) { return false; } };
 const roleSet = (e) => { try { localStorage.setItem('emaus.role', JSON.stringify({ u: uid(), e: !!e })); } catch (_) {} };
 
+/* ---------- arquivo no repositório (/data/reunioes/AAAA-MM-DD.json) ---------- */
+const ARCH_DIR = '/data/reunioes/';
+const ARCH = {};                                           // day → { t, d } (d = conteúdo ou null se não existe); vale só na sessão
+async function archGet(day) {
+  const m = ARCH[day];
+  if (m && (m.d || Date.now() - m.t < 600000)) return m.d;          // achou: guarda na sessão · não achou: não insiste por 10 min
+  if (!navigator.onLine) return m ? m.d : null;
+  let d = null;
+  try {
+    const r = await fetch(ARCH_DIR + day + '.json', { cache: 'no-cache' });   // revalida (304 barato): correções no repositório aparecem
+    if (r.ok) {
+      const j = await r.json();                            // hospedagem que devolve HTML no lugar do 404 cai no catch
+      if (j && j.v === 1 && j.day === day && (Array.isArray(j.theme) || /^[A-Za-z0-9_-]{11}$/.test(j.video || ''))) {
+        d = { theme: Array.isArray(j.theme) && j.theme.length ? j.theme : null, theme_name: j.theme_name || null, ver: null, video: j.video || null, pedidos: [] };
+      }
+    }
+  } catch (_) {}
+  ARCH[day] = { t: Date.now(), d };
+  return d;
+}
+function saveJSON(obj, name) {
+  const b = new Blob([JSON.stringify(obj)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b); a.download = name; a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
 /* ---------- estado da reunião aberta ---------- */
 const R = { day: null, d: empty(), fin: false, editor: false };
 const callArgs = (extra) => { const s = sess(); return Object.assign({ p_id: s.id, p_token: s.token }, extra); };
@@ -72,7 +102,7 @@ function merge(day, r) {           // resposta do servidor → aparelho
   roleSet(r.editor);
   const had = lsGet(day);
   if (r.finished) {                // o servidor já limpou tudo: a cópia do aparelho é a única que resta
-    const d = had ? had.d : empty();
+    const d = had ? Object.assign({}, had.d, { pedidos: [] }) : empty();   // pedidos de reunião finalizada não são mantidos
     lsSave(day, d, true);
     return { d, fin: true };
   }
@@ -96,6 +126,7 @@ async function warm() {
   warmT = Date.now();
   for (const d of meetingDays().slice(0, 2)) {
     const c = lsGet(d); if (c && c.fin) continue;
+    if (ended(d) && await archGet(d)) continue;           // já está arquivada no repositório: não gasta o Supabase
     try { await fetchDay(d); } catch (e) { if (onForbidden(e)) return; }
   }
 }
@@ -120,12 +151,18 @@ async function openMeet(day) {
   const c = lsGet(day);
   R.d = c ? c.d : empty(); R.fin = !!(c && c.fin); R.editor = roleGet();
   paintMeet();
+  const haveLocal = c && c.fin && (c.d.theme || c.d.video);
+  if (ended(day) && !haveLocal) {                          // reunião passada: tenta o arquivo do repositório antes do Supabase
+    const a = await archGet(day);
+    if (R.day !== day) return;
+    if (a) { R.d = a; R.fin = true; R.editor = roleGet(); paintMeet(); if (a.video) loadYT().catch(() => {}); return; }
+  }
   if (R.fin || !navigator.onLine || !sess()) return;
   if (R.d.video) loadYT().catch(() => {});                 // deixa o player pronto: o toque no card já toca
   await refresh();
 }
 async function refresh() {
-  const day = R.day; if (!day || !sess()) return;
+  const day = R.day; if (!day || !sess() || R.fin) return;   // finalizada: nada novo no servidor
   try {
     const m = await fetchDay(day);
     if (R.day !== day) return;
@@ -136,19 +173,19 @@ async function refresh() {
 }
 function paintMeet() {
   if (!R.day) return;
-  const d = R.d, ed = R.editor && !R.fin, nT = d.theme && d.theme.length, nP = (d.pedidos || []).length;
+  const d = R.d, ed = R.editor, nT = d.theme && d.theme.length, nP = (d.pedidos || []).length;
   q('#rmDate').textContent = wd(R.day) + ' · ' + fmtBR(R.day) + ' · ' + TIME;
   const chip = q('#rmChip');
   if (R.fin) { chip.hidden = false; chip.className = 'rmchip fin'; chip.textContent = 'Reunião finalizada'; }
   else if (ended(R.day)) { chip.hidden = false; chip.className = 'rmchip fin'; chip.textContent = 'Essa reunião já aconteceu'; }
   else chip.hidden = true;
   q('#rmTemaSt').textContent = nT ? (ed ? 'Ver ou enviar PDF' : 'Ler o tema') : (ed ? 'Enviar o PDF' : (R.fin ? 'Não salvo aqui' : 'Ainda não enviado'));
-  q('#rmOraSt').textContent = nP ? nP + (nP === 1 ? ' pedido' : ' pedidos') : 'Nenhum pedido';
+  q('#rmOraSt').textContent = R.fin ? 'Não exibidos' : nP ? nP + (nP === 1 ? ' pedido' : ' pedidos') : 'Nenhum pedido';
   q('#rmVidSt').textContent = d.video ? (ed ? 'Assistir ou trocar' : 'Assistir') : (ed ? 'Adicionar o link' : (R.fin ? 'Não salvo aqui' : 'Ainda não publicado'));
-  q('#rmFinish').hidden = !ed;
+  q('#rmFinish').hidden = !(ed && !R.fin);
   q('#rnMeet').classList.toggle('rfin', R.fin);
 }
-const noContent = (what) => modal(what, R.fin ? 'Esta reunião já foi finalizada e este conteúdo não está salvo neste aparelho.' : 'Este conteúdo ainda não foi publicado para esta reunião.', [['Ok', 1]]);
+const noContent = (what) => modal(what, R.fin ? 'Esta reunião já foi finalizada e este conteúdo não está salvo neste aparelho.' : ended(R.day) ? 'Este conteúdo não está mais disponível para esta reunião.' : 'Este conteúdo ainda não foi publicado para esta reunião.', [['Ok', 1]]);
 
 /* ---------- mini card (opções do editor) ---------- */
 function mini(title, opts) {
@@ -385,7 +422,7 @@ function viewTheme() {
   posRestore();
 }
 function themeClick() {
-  if (R.editor && !R.fin) {
+  if (R.editor) {
     return mini('Tema da reunião', [
       { label: 'Ver', svg: SV.eye, fn: viewTheme },
       { label: 'Fazer upload', svg: SV.up, fn: () => q('#rnPdf').click() },
@@ -417,6 +454,12 @@ q('#rnPdf').addEventListener('change', async (e) => {
       : 'O arquivo está corrompido ou protegido. Tente exportar o PDF de novo.', [['Ok', 1]], 'err');
   }
   const name = f.name.replace(/\.pdf$/i, '').slice(0, 120);
+  if (R.fin && R.day === day) {                            // finalizada: não vai ao servidor; fica no aparelho e vira arquivo
+    hideMd();
+    R.d.theme = blocks; R.d.theme_name = name; R.d.pedidos = []; lsSave(day, R.d, true); paintMeet();
+    await exportMeet(day);
+    return;
+  }
   try {
     const r = await rpc('emaus_reuniao_set_theme', callArgs({ p_day: day, p_name: name, p_theme: blocks }));
     hideMd();
@@ -455,7 +498,10 @@ function paintMural() {
   }).join('') : `<div class="orempty">${SV.candle}${R.fin ? 'Não há pedidos salvos neste aparelho para esta reunião.' : 'Ainda não há pedidos de oração.<br>Seja o primeiro a compartilhar o seu.'}</div>`;
 }
 function openMural() { paintMural(); q('#rnOra').classList.add('open'); q('#rnOra').scrollTop = 0; refresh(); }
-q('#rmOra').addEventListener('click', openMural);
+q('#rmOra').addEventListener('click', () => {
+  if (R.fin) return modal('Pedidos de oração', 'Os pedidos de oração de reuniões passadas não são exibidos. Eles ficam disponíveis só até a reunião ser finalizada.', [['Ok', 1]]);
+  openMural();
+});
 q('#orClose').onclick = () => q('#rnOra').classList.remove('open');
 
 /* abrir o perfil ao tocar no avatar ou no nome: fecha o mural (o "voltar" do aparelho trata janelas por popstate) e só então navega */
@@ -546,7 +592,7 @@ function ytId(s) {
 }
 
 q('#rmVid').addEventListener('click', () => {
-  if (R.editor && !R.fin) {
+  if (R.editor) {
     return mini('Resumo em vídeo', [
       { label: 'Ver', svg: SV.play, fn: openVideo },
       { label: R.d.video ? 'Trocar link' : 'Adicionar link', svg: SV.link, fn: openLink },
@@ -555,6 +601,17 @@ q('#rmVid').addEventListener('click', () => {
   openVideo();
 });
 
+/* editor mexeu numa reunião JÁ FINALIZADA (só existe no aparelho/repositório): baixa o arquivo atualizado para ir ao repositório */
+async function exportMeet(day) {
+  const d = R.d, name = day + '.json';
+  const file = { v: 1, kind: 'reuniao', day, theme_name: d.theme_name || null, theme: d.theme || null, video: d.video || null };
+  saveJSON(file, name);
+  for (;;) {
+    const c = await modal('Arquivo baixado', 'O conteúdo foi atualizado neste aparelho. Guarde “' + name + '” em data/reunioes/ do repositório (substituindo o anterior) para todos verem a versão nova.', [['Baixar de novo', 2, 'sec'], ['Ok', 1]]);
+    if (c === 2) { saveJSON(file, name); continue; }
+    break;
+  }
+}
 function openLink() {
   q('#lnkIn').value = ''; q('#lnkErr').textContent = '';
   q('#rnLink').classList.add('open'); setTimeout(() => q('#lnkIn').focus(), 200);
@@ -566,6 +623,12 @@ q('#lnkYes').addEventListener('click', async () => {
   if (!id) { q('#lnkErr').textContent = 'Cole um link válido do YouTube (youtube.com/watch?v=… ou youtu.be/…).'; return; }
   if (!navigator.onLine) { q('#lnkErr').textContent = 'Sem internet. Conecte-se para salvar o link.'; return; }
   const b = q('#lnkYes'), day = R.day; b.classList.add('busy'); q('#lnkErr').textContent = '';
+  if (R.fin) {                                             // finalizada: só local + arquivo
+    b.classList.remove('busy');
+    R.d.video = id; R.d.pedidos = []; lsSave(day, R.d, true); paintMeet(); q('#lnkX').click();
+    await exportMeet(day);
+    return;
+  }
   try {
     const r = await rpc('emaus_reuniao_set_video', callArgs({ p_day: day, p_video: id }));
     b.classList.remove('busy');
@@ -719,17 +782,34 @@ q('#vpFs').addEventListener('click', () => { VF.full = !VF.full; vpFrame(); show
 q('#rmFinish').addEventListener('click', async () => {
   if (!R.editor || R.fin) return;
   const day = R.day;
-  const ok = await modal('Finalizar reunião', 'Isso apaga do servidor o tema, o vídeo e os pedidos de oração de ' + fmtBR(day) + '. Cada pessoa continua com a cópia salva no próprio aparelho (as 5 últimas reuniões). Deseja finalizar?', [['Cancelar', 0, 'sec'], ['Finalizar', 1]]);
+  const ok = await modal('Finalizar reunião', 'Antes de apagar, o app vai baixar o arquivo ' + day + '.json com o tema e o vídeo de ' + fmtBR(day) + '. Coloque-o na pasta data/reunioes/ do repositório para o conteúdo ficar disponível para sempre. Os pedidos de oração NÃO entram no arquivo e serão apagados do servidor. Deseja continuar?', [['Cancelar', 0, 'sec'], ['Continuar', 1]]);
   if (ok !== 1) return;
   if (!navigator.onLine) return modal('Sem conexão', 'Conecte-se à internet para finalizar a reunião.', [['Ok', 1]], 'err');
+  modal('Preparando o arquivo…', '', [], 'spin');
+  let snap;
+  try { snap = await rpc('emaus_reuniao_get', callArgs({ p_day: day, p_ver: null })); }      // só leitura: nada foi apagado ainda
+  catch (err) { hideMd(); if (!onForbidden(err)) modal('Não foi possível finalizar', 'Verifique a conexão e tente de novo.', [['Ok', 1]], 'err'); return; }
+  hideMd();
+  const has = snap && !snap.finished && ((snap.theme && snap.theme.length) || snap.video);
+  if (has) {
+    const file = { v: 1, kind: 'reuniao', day, theme_name: snap.theme_name || null, theme: snap.theme || null, video: snap.video || null };
+    const name = day + '.json';
+    saveJSON(file, name);
+    for (;;) {                                             // só apaga depois que o editor confirmar que guardou o arquivo
+      const c = await modal('Arquivo baixado', 'Confira se “' + name + '” foi salvo no aparelho e guarde-o em data/reunioes/ do repositório. Só confirme depois disso: ao finalizar, o tema e o vídeo saem do servidor.', [['Cancelar', 0, 'sec'], ['Baixar de novo', 2, 'sec'], ['Já guardei, finalizar', 1]]);
+      if (c === 2) { saveJSON(file, name); continue; }
+      if (c !== 1) return;
+      break;
+    }
+  }
   modal('Finalizando…', '', [], 'spin');
   try {
     const r = await rpc('emaus_reuniao_finish', callArgs({ p_day: day }));
     hideMd();
-    const d = { theme: r.theme || null, theme_name: r.theme_name || null, video: r.video || null, pedidos: r.pedidos || [] };
+    const d = { theme: r.theme || null, theme_name: r.theme_name || null, video: r.video || null, pedidos: [] };
     lsSave(day, d, true);
     if (R.day === day) { R.d = d; R.fin = true; paintMeet(); paintMural(); }
-    modal('Reunião finalizada', 'Os dados foram removidos do servidor e ficaram salvos neste aparelho.', [['Ok', 1]], 'ok');
+    modal('Reunião finalizada', has ? 'Os dados saíram do servidor. Faça o commit de ' + day + '.json em data/reunioes/ para o conteúdo continuar disponível para todos.' : 'Os dados foram removidos do servidor. Não havia tema nem vídeo para arquivar.', [['Ok', 1]], 'ok');
   } catch (err) {
     hideMd();
     if (!onForbidden(err)) modal('Não foi possível finalizar', 'Verifique a conexão e tente de novo.', [['Ok', 1]], 'err');

@@ -4207,12 +4207,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now(
   async function detect(){
     if(isApp)return;
     let r=null;
-    if(navigator.getInstalledRelatedApps){try{r=(await navigator.getInstalledRelatedApps()).some(a=>a.platform==='webapp')}catch(e){}}
+    if(navigator.getInstalledRelatedApps){try{r=(await navigator.getInstalledRelatedApps()).some(a=>a.platform==='webapp'&&(!a.url||/cifras/i.test(a.url)))}catch(e){}}
     /* sem resposta da API (ou manifest sem related_applications): usa o marcador salvo, desde que o navegador não esteja oferecendo instalar */
     installed=r===true||(r!==true&&flag()&&!window.__dp);
     if(r===true)setFlag(true);
     paint();
   }
+  /* uma vez: apaga o marcador "instalado" que um falso positivo (app do Emaús, mesma origem) pode ter gravado */
+  try{if(!isApp&&localStorage.getItem('cifras.inst.v')!=='2'){localStorage.removeItem(KEY);localStorage.setItem('cifras.inst.v','2')}}catch(e){}
   if(isApp)setFlag(true);
   addEventListener('beforeinstallprompt',()=>{installed=false;setFlag(false);paint()});
   async function hintOpen(){

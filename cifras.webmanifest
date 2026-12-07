@@ -4,7 +4,7 @@
   "short_name": "Cifras PIBM",
   "description": "Ferramenta exclusiva para os músicos do Ministério de Louvor da PIB de Mesquita: cifras, partituras, setlists, afinador e avisos.",
   "start_url": "/cifras.html?source=pwa",
-  "scope": "/",
+  "scope": "/cifras",
   "display": "standalone",
   "launch_handler": {
     "client_mode": "navigate-existing"

@@ -5892,18 +5892,5 @@ void main(){
   window.CifrasNtFx = { destroy, sync, ring() { if (S) { S.ringStart = S.t; S.ringAmp = 1.4; S.nextRing = S.t + CYC; } } };
 })();
 </script>
-<script>
-/* Tela cheia no app instalado: se o Android abrir o app em "standalone" (atalho/WebAPK ainda sem o manifest novo),
-   entra em tela cheia no primeiro toque. Em display-mode fullscreen, no navegador comum ou no iPhone, não faz nada. */
-(function(){
-  try{
-    var de=document.documentElement;if(!de.requestFullscreen)return;
-    var mm=function(m){return matchMedia('(display-mode: '+m+')').matches};
-    if(mm('fullscreen')||!(mm('standalone')||mm('minimal-ui')))return;
-    var go=function(){if(document.fullscreenElement)return;try{var r=de.requestFullscreen({navigationUI:'hide'});if(r&&r.catch)r.catch(function(){})}catch(e){}};
-    addEventListener('pointerup',go,{passive:true});
-  }catch(e){}
-})();
-</script>
 </body>
 </html>

@@ -6,6 +6,10 @@
   "start_url": "/cifras.html?source=pwa",
   "scope": "/cifras",
   "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
   "launch_handler": {
     "client_mode": "navigate-existing"
   },

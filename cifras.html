@@ -5613,5 +5613,297 @@ window.Studio={open(){if(!S.p)setView('list');loadList()},leave(){if(S.view==='e
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
+<script type="module">
+/* Cifras — botão "Ativar notificações" chamando atenção (three.js).
+   Um único canvas WebGL sobre o botão #ntBtn (pointer-events:none) desenha:
+     • brilho vivo nas bordas do botão (linha pulsante + halo + 2 cometas dourados correndo pelo perímetro
+       + onda de choque saindo da borda + reflexo de luz cruzando o botão);
+     • um sino 3D dourado que balança e "toca" a cada poucos segundos, com ondas sonoras, faíscas e uma bolinha vermelha de aviso.
+   O botão HTML continua sendo o controle (cliques, acessibilidade). Sem WebGL/sem rede, o SVG original continua na tela.
+   O contexto WebGL só existe enquanto o botão está visível na tela inicial (o app tem muitos contextos; o navegador derruba o mais antigo). */
+import * as T from 'three';
+(() => {
+  const host = document.getElementById('ntBtn');
+  if (!host) return;
+  const BODY = document.body;
+  const RED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const CYC = 3.6;            // segundos entre um "toque" do sino e o próximo
+  const DOT_BADGE = true;     // bolinha vermelha ao lado do sino (false = desliga)
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const easeOut = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+  const backOut = (x) => { x = clamp(x, 0, 1) - 1; return 1 + x * x * (2.7 * x + 1.7); };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  const st = document.createElement('style');
+  st.textContent = '#ntBtn{z-index:3}#ntBtn>svg{transition:opacity .3s}#ntBtn.nt3d>svg{opacity:0}#ntBtn>canvas.ntfx{position:absolute;pointer-events:none;z-index:2}';
+  document.head.appendChild(st);
+
+  let RE = null;              // RoomEnvironment (reflexos do metal), carregado sob demanda
+  import('three/addons/environments/RoomEnvironment.js').then((m) => { RE = m.RoomEnvironment; if (S) { applyEnv(S); if (RED) render(S, performance.now()); } }).catch(() => {});
+
+  /* ───────── shader do brilho da borda ───────── */
+  const FS = `
+precision highp float;
+varying vec2 vU;
+uniform vec2 uSize; uniform vec4 uRect; uniform float uR,uT,uC,uAtt,uPulse,uPad;
+float sdRR(vec2 p,vec2 h,float r){vec2 q=abs(p)-h+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
+float perim(vec2 p,vec2 h){
+  vec2 c=clamp(p,-h,h),q=p/h;float s;
+  if(q.y>=abs(q.x))s=c.x+h.x;
+  else if(q.x>=abs(q.y))s=2.*h.x+(h.y-c.y);
+  else if(-q.y>=abs(q.x))s=2.*h.x+2.*h.y+(h.x-c.x);
+  else s=4.*h.x+2.*h.y+(c.y+h.y);
+  return s/(4.*(h.x+h.y));
+}
+void main(){
+  vec2 pix=vU*uSize,p=pix-uRect.xy,h=uRect.zw;
+  float d=sdRR(p,h,uR),ad=max(d,0.),id=max(-d,0.);
+  float out_=step(0.,d),in_=1.-out_;
+  float breath=.5+.5*sin(uT*2.4);
+  float fl=1.+1.8*exp(-uPulse*4.5);                       // clarão ao tocar
+  float line=exp(-d*d/1.7)*(.38+.42*breath);              // linha viva na borda
+  float halo=exp(-ad/(5.+3.*breath))*out_*(.30+.34*breath);
+  float inner=exp(-id/5.)*in_*(.13+.15*breath);
+  float u=perim(p,h);
+  float s1=fract(uT*.2),s2=fract(uT*.2+.5);               // dois cometas, lados opostos
+  float b1=fract(s1-u),b2=fract(s2-u);
+  float c1=exp(-b1*11.)*smoothstep(0.,.035,b1),c2=exp(-b2*11.)*smoothstep(0.,.035,b2),cm=max(c1,c2);
+  float prof=exp(-d*d/5.)*1.1+exp(-ad/9.)*out_*.55+exp(-id/6.)*in_*.35;
+  float comet=cm*prof;
+  float sw=uC<1.25?exp(-pow((d-uC*11.)/2.1,2.))*(1.-uC/1.25)*step(-2.,d):0.;     // onda de choque a cada toque
+  float pw=uPulse<1.?exp(-pow((d-uPulse*13.)/2.6,2.))*(1.-uPulse)*1.3*step(-2.,d):0.;
+  float sT=uC/1.4,dg=(pix.x+pix.y*.6)/(uSize.x+uSize.y*.6);                          // reflexo cruzando o botão
+  float shine=exp(-pow((dg-(-.12+sT*1.25))/.045,2.))*smoothstep(1.5,-1.5,d)*step(sT,1.05);
+  vec3 gold=vec3(1.,.78,.26),hot=vec3(1.,.95,.72);
+  vec3 col=gold*(line+halo+inner)*fl
+          +mix(gold,hot,clamp(cm*cm*1.3,0.,1.))*comet*1.2
+          +gold*sw*.95+hot*pw
+          +hot*shine*.22;
+  col*=uAtt;
+  float e=min(min(pix.x,uSize.x-pix.x),min(pix.y,uSize.y-pix.y));
+  col*=smoothstep(0.,uPad*.9,e);                            // some suavemente antes da borda do canvas
+  col=1.-exp(-col*1.15);
+  gl_FragColor=vec4(col,max(col.r,max(col.g,col.b)));      // premultiplicado (sobrepõe sem escurecer)
+}`;
+
+  /* ───────── cena ───────── */
+  let S = null, raf = 0, running = false, lastFail = -1e9;
+  const calm = () => { try { return Notification.permission === 'denied'; } catch (e) { return false; } };
+
+  function bellGeo() {
+    const pts = [[.001, .60], [.07, .595], [.13, .565], [.17, .50], [.20, .38], [.24, .22], [.30, .06], [.38, -.10], [.46, -.24], [.52, -.32], [.55, -.355], [.555, -.375], [.53, -.385], [.49, -.37],
+      [.43, -.30], [.34, -.14], [.26, .04], [.19, .22], [.14, .38], [.09, .46], [.001, .48]].map((a) => new T.Vector2(a[0], a[1]));
+    return new T.LatheGeometry(new T.SplineCurve(pts).getPoints(72), 56);
+  }
+
+  function build() {
+    const hr = host.getBoundingClientRect();
+    const pad = Math.max(4, Math.min(14, Math.floor(hr.left) - 1));
+    const cv = document.createElement('canvas');
+    cv.className = 'ntfx'; cv.setAttribute('aria-hidden', 'true');
+    host.appendChild(cv);
+    let r;
+    try { r = new T.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, powerPreference: 'low-power' }); }
+    catch (e) { cv.remove(); lastFail = performance.now(); return null; }
+    r.setClearColor(0, 0);
+    r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.25;
+    const dpr = Math.min(devicePixelRatio || 1, 2); r.setPixelRatio(dpr);
+
+    const sc = new T.Scene(), cam = new T.OrthographicCamera(0, 1, 1, 0, -400, 400);
+    const U = {
+      uSize: { value: new T.Vector2(1, 1) }, uRect: { value: new T.Vector4() }, uR: { value: 18 }, uT: { value: 1 }, uC: { value: 99 },
+      uAtt: { value: 1 }, uPulse: { value: 99 }, uPad: { value: pad },
+    };
+    const glow = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+      uniforms: U, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec2 vU;void main(){vU=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FS,
+    }));
+    glow.frustumCulled = false; glow.renderOrder = 5; sc.add(glow);
+
+    // sino
+    const gold = new T.MeshStandardMaterial({ color: 0xe6bc3c, metalness: 1, roughness: .3, side: T.DoubleSide, envMapIntensity: 1.35 });
+    const dark = new T.MeshStandardMaterial({ color: 0xb8902a, metalness: 1, roughness: .38, envMapIntensity: 1.2 });
+    const bellPivot = new T.Group(), clapPivot = new T.Group(), rig = new T.Group();
+    const bellG = new T.Group(); bellG.position.y = -.75;
+    bellG.add(new T.Mesh(bellGeo(), gold));
+    const ring = new T.Mesh(new T.TorusGeometry(.075, .028, 12, 28), dark); ring.position.y = .66; bellG.add(ring);
+    bellPivot.add(bellG);
+    const ball = new T.Mesh(new T.SphereGeometry(.11, 20, 14), dark); ball.position.y = -1.17; clapPivot.add(ball);
+    rig.add(bellPivot, clapPivot); sc.add(rig);
+    const L = new T.DirectionalLight(0xfff0d0, 2.2); L.position.set(-.5, 1, 1.4); sc.add(L, new T.AmbientLight(0xffffff, .5));
+
+    // ondas sonoras (arcos dos dois lados) + bolinha vermelha com halo
+    const arcMat = () => new T.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, depthWrite: false, depthTest: false, toneMapped: false });
+    const arcs = [];
+    [[Math.PI - .6, 0], [Math.PI - .6, .17], [-.6, 0], [-.6, .17]].forEach((a, i) => {
+      const m = new T.Mesh(new T.RingGeometry(.84, 1, 28, 1, a[0], 1.3), arcMat()); m.renderOrder = 6; m.userData.d = a[1]; sc.add(m); arcs.push(m);
+    });
+    const dot = new T.Mesh(new T.CircleGeometry(1, 24), new T.MeshBasicMaterial({ color: 0xe53935, toneMapped: false, depthTest: false }));
+    const dotHalo = new T.Mesh(new T.RingGeometry(.85, 1, 28), new T.MeshBasicMaterial({ color: 0xff5a4f, transparent: true, opacity: 0, depthWrite: false, depthTest: false, toneMapped: false }));
+    dot.renderOrder = 7; dotHalo.renderOrder = 6; dot.visible = dotHalo.visible = DOT_BADGE; sc.add(dot, dotHalo);
+
+    // faíscas
+    const N = 56, P = new Float32Array(N * 3), C = new Float32Array(N * 3), V = new Float32Array(N * 2), LF = new Float32Array(N);
+    const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(P, 3)); sg.setAttribute('aCol', new T.BufferAttribute(C, 3));
+    const sp = new T.Points(sg, new T.ShaderMaterial({
+      uniforms: { uPx: { value: 9 * dpr } }, transparent: true, premultipliedAlpha: true, depthTest: false, depthWrite: false,
+      vertexShader: 'attribute vec3 aCol;uniform float uPx;varying vec3 vC;void main(){vC=aCol;gl_PointSize=uPx;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*r*3.5)*(1.-smoothstep(.75,1.,r));vec3 c=vC*g;gl_FragColor=vec4(c,max(c.r,max(c.g,c.b)));}',
+    }));
+    sp.frustumCulled = false; sp.renderOrder = 8; sc.add(sp);
+    let si = 0;
+
+    const o = { host, pad, cv, r, sc, cam, U, rig, bellPivot, clapPivot, gold, dark, arcs, dot, dotHalo, sg, P, C, V, LF, N, env: null,
+      W: 0, H: 0, cx: 0, cy: 0, Hb: 30, t0: performance.now(), last: performance.now(), t: 0, ringStart: -99, ringAmp: 1, pressT: -99, att: 1, nextRing: .35,
+      emit(x, y, n, spd) {
+        if (RED) return;
+        for (let k = 0; k < n; k++) {
+          si = (si + 1) % N; const a = rnd(0, Math.PI * 2), s = rnd(.35, 1) * spd;
+          P[si * 3] = x + Math.cos(a) * 6; P[si * 3 + 1] = y + Math.sin(a) * 6; P[si * 3 + 2] = 40;
+          V[si * 2] = Math.cos(a) * s; V[si * 2 + 1] = Math.sin(a) * s + spd * .25; LF[si] = 1;
+        }
+      },
+      lost: null };
+    o.lost = (e) => { e.preventDefault(); lastFail = performance.now(); destroy(); };
+    cv.addEventListener('webglcontextlost', o.lost);
+    S = o;
+    applyEnv(o);
+    layout(o);
+    host.classList.add('nt3d');
+    return o;
+  }
+
+  function applyEnv(o) {
+    if (!RE || o.env) return;
+    try {
+      const pm = new T.PMREMGenerator(o.r);
+      o.env = pm.fromScene(new RE(), .04).texture; pm.dispose();
+      o.sc.environment = o.env;
+    } catch (e) { /* sem reflexos, fica só com as luzes */ }
+  }
+
+  function layout(o) {
+    const w = host.offsetWidth, h = host.offsetHeight, pad = o.pad, W = w + pad * 2, H = h + pad * 2;
+    o.W = W; o.H = H;
+    o.cv.style.left = -(pad + host.clientLeft) + 'px'; o.cv.style.top = -(pad + host.clientTop) + 'px';
+    o.cv.style.width = W + 'px'; o.cv.style.height = H + 'px';
+    o.r.setSize(W, H, false);
+    o.cam.right = W; o.cam.top = H; o.cam.updateProjectionMatrix();
+    o.U.uSize.value.set(W, H); o.U.uRect.value.set(W / 2, H / 2, w / 2, h / 2);
+    o.U.uR.value = parseFloat(getComputedStyle(host).borderTopLeftRadius) || 18;
+    // posição/tamanho do sino = onde está o ícone SVG original
+    const sv = host.querySelector(':scope > svg'), hr = host.getBoundingClientRect();
+    let cx = pad + 36, cy = H / 2, sh = 26;
+    if (sv) { const sr = sv.getBoundingClientRect(); if (sr.width) { cx = pad + (sr.left - hr.left) + sr.width / 2; cy = H - (pad + (sr.top - hr.top) + sr.height / 2); sh = sr.height; } }
+    o.cx = cx; o.cy = cy;
+    o.Hb = clamp(sh * 1.7, 30, Math.max(30, h - 10));          // altura total do sino em px
+    const Sc = o.Hb / 1.29;
+    o.rig.scale.setScalar(Sc); o.S = Sc;
+    o.rig.position.set(cx, cy + .64 * Sc, 0);                    // pivô no topo do sino
+  }
+
+  function render(o, now) {
+    const dt = Math.min(.05, (now - o.last) / 1000); o.last = now;
+    const t = RED ? 1 : (now - o.t0) / 1000; o.t = t;
+    const quiet = calm();
+    o.att += ((quiet ? .4 : 1) - o.att) * Math.min(1, dt * 4);
+    if (!RED && !quiet && t >= o.nextRing) { o.ringStart = t; o.ringAmp = 1; o.nextRing = t + CYC; o.emit(o.cx, o.cy - o.Hb * .35, 10, 55); }
+    const k = RED || quiet ? 99 : t - o.ringStart, A = (k < 2.6 ? Math.exp(-k * 2.5) : 0) * o.ringAmp;
+    const pop = backOut((t - .05) / .6);                        // entrada elástica
+    // glow
+    const U = o.U; U.uT.value = t; U.uC.value = RED ? 99 : Math.min(k, 99); U.uAtt.value = o.att; U.uPulse.value = Math.min(t - o.pressT, 99);
+    // sino
+    const idle = RED ? 0 : .05 * Math.sin(t * 1.9);
+    const sw = A * .6 * Math.sin(k * 19) + idle, sw2 = -A * .95 * Math.sin(k * 19 - .85) + idle * .6;
+    o.bellPivot.rotation.z = sw; o.clapPivot.rotation.z = sw2;
+    o.bellPivot.rotation.y = o.clapPivot.rotation.y = A * .5 * Math.sin(k * 11) + (RED ? .35 : .22 * Math.sin(t * .8));
+    o.rig.scale.setScalar(o.S * (RED ? 1 : pop));
+    const hop = Math.sin(clamp(k / .28, 0, 1) * Math.PI) * 3.2 * o.ringAmp * (k < 1 ? 1 : 0);
+    o.rig.position.y = o.cy + .64 * o.S * (RED ? 1 : pop) + hop;
+    // ondas
+    o.arcs.forEach((m) => {
+      const w = (k - m.userData.d) / .95, on = w > 0 && w < 1;
+      m.visible = on;
+      if (on) { const R = o.Hb * .56 * (1 + .42 * easeOut(w)); m.scale.set(R, R, 1); m.position.set(o.cx, o.cy - o.Hb * .08, 0); m.material.opacity = Math.pow(1 - w, 1.15) * Math.min(1, o.ringAmp); }
+    });
+    // bolinha vermelha
+    if (DOT_BADGE) {
+      const dr = Math.max(4.2, o.Hb * .14), ph = (t % 1.3) / 1.3, bump = 1 + .28 * Math.max(0, Math.sin(clamp(k / .35, 0, 1) * Math.PI)) * (k < 1 ? 1 : 0);
+      const px = o.cx + o.Hb * .38, py = o.cy + o.Hb * .38 + (pop - 1) * 0;
+      const vis = quiet ? 0 : clamp(pop, 0, 1.2);
+      o.dot.position.set(px, py, 0); o.dot.scale.setScalar(dr * bump * vis + .001);
+      o.dotHalo.position.set(px, py, 0); o.dotHalo.scale.setScalar(dr * (1 + 1.5 * ph) + .001); o.dotHalo.material.opacity = RED || quiet ? 0 : .7 * (1 - ph);
+    }
+    // faíscas
+    for (let n = 0; n < o.N; n++) {
+      const a = o.LF[n];
+      if (a <= 0) { o.C[n * 3] = o.C[n * 3 + 1] = o.C[n * 3 + 2] = 0; continue; }
+      const l = a - dt * 1.6; o.LF[n] = l;
+      o.V[n * 2 + 1] -= 40 * dt; o.P[n * 3] += o.V[n * 2] * dt; o.P[n * 3 + 1] += o.V[n * 2 + 1] * dt;
+      const f = Math.max(0, l); o.C[n * 3] = f; o.C[n * 3 + 1] = f * .8; o.C[n * 3 + 2] = f * .35;
+    }
+    o.sg.attributes.position.needsUpdate = o.sg.attributes.aCol.needsUpdate = true;
+    o.r.render(o.sc, o.cam);
+  }
+
+  function frame(now) {
+    if (!S || !shouldRun()) { running = false; return; }
+    render(S, now);
+    if (RED) { running = false; return; }
+    raf = requestAnimationFrame(frame);
+  }
+
+  function destroy() {
+    if (!S) return;
+    const o = S; S = null; running = false; cancelAnimationFrame(raf);
+    o.cv.removeEventListener('webglcontextlost', o.lost);
+    o.sc.traverse((n) => { if (n.geometry) n.geometry.dispose(); if (n.material) n.material.dispose(); });
+    if (o.env) o.env.dispose();
+    o.r.dispose(); try { o.r.forceContextLoss(); } catch (e) { /* já perdido */ }
+    o.cv.remove(); host.classList.remove('nt3d');
+  }
+
+  const onHome = () => BODY.classList.contains('onhome');
+  const exists = () => !host.hidden && onHome() && host.offsetWidth > 0;
+  const shouldRun = () => !!S && exists() && !document.hidden && !BODY.classList.contains('hud-hidden');
+
+  function sync() {
+    if (exists()) {
+      if (!S && performance.now() - lastFail > 4000) build();
+    } else if (S) destroy();
+    if (S && !running && shouldRun()) { running = true; S.last = performance.now(); raf = requestAnimationFrame(frame); }
+  }
+
+  // toque no botão: sino toca forte, clarão na borda e faíscas (o clique segue normal para o app)
+  host.addEventListener('pointerdown', () => {
+    if (!S) return;
+    S.pressT = S.t; S.ringStart = S.t; S.ringAmp = 1.7; S.nextRing = S.t + CYC; S.emit(S.cx, S.cy - S.Hb * .3, 26, 90);
+    if (RED) render(S, performance.now());
+  }, { passive: true });
+
+  new MutationObserver(sync).observe(BODY, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(sync).observe(host, { attributes: true, attributeFilter: ['hidden'] });
+  new ResizeObserver(() => { if (S) { layout(S); if (RED) render(S, performance.now()); } else sync(); }).observe(host);
+  document.addEventListener('visibilitychange', sync);
+  addEventListener('orientationchange', () => setTimeout(() => { if (S) layout(S); }, 150));
+  addEventListener('pageshow', sync);
+  sync(); setTimeout(sync, 600); setTimeout(sync, 2000);
+
+  window.CifrasNtFx = { destroy, sync, ring() { if (S) { S.ringStart = S.t; S.ringAmp = 1.4; S.nextRing = S.t + CYC; } } };
+})();
+</script>
+<script>
+/* Tela cheia no app instalado: se o Android abrir o app em "standalone" (atalho/WebAPK ainda sem o manifest novo),
+   entra em tela cheia no primeiro toque. Em display-mode fullscreen, no navegador comum ou no iPhone, não faz nada. */
+(function(){
+  try{
+    var de=document.documentElement;if(!de.requestFullscreen)return;
+    var mm=function(m){return matchMedia('(display-mode: '+m+')').matches};
+    if(mm('fullscreen')||!(mm('standalone')||mm('minimal-ui')))return;
+    var go=function(){if(document.fullscreenElement)return;try{var r=de.requestFullscreen({navigationUI:'hide'});if(r&&r.catch)r.catch(function(){})}catch(e){}};
+    addEventListener('pointerup',go,{passive:true});
+  }catch(e){}
+})();
+</script>
 </body>
 </html>

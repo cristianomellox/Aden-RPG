@@ -6,6 +6,10 @@
   "start_url": "/emaus.html?source=pwa",
   "scope": "/emaus",
   "display": "fullscreen",
+    "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
   "launch_handler": {
     "client_mode": "navigate-existing"
   },

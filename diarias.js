@@ -301,8 +301,8 @@ async function callFn(name, body) {
     const { data, error } = await supabase.functions.invoke(name, { body });
     if (error) {
         let msg = error.message, detail = '', retryAt = null;
-        try { const j = await error.context.json(); msg = j.error || msg; detail = j.detail || ''; retryAt = j.retry_at || null; } catch (_) { /* ignora */ }
-        const err = new Error(msg); err.detail = detail; err.retry_at = retryAt;
+        try { const j = await error.context.json(); msg = j.error || msg; detail = j.detail || j.message || j.msg || ''; retryAt = j.retry_at || null; } catch (_) { /* ignora */ }
+        const err = new Error(msg); err.status = error.context?.status; err.detail = detail; err.retry_at = retryAt;
         throw err;
     }
     if (data && data.error) throw new Error(data.error);
@@ -1227,7 +1227,13 @@ async function confirmCustomPass() {
         const r = await callFn('mission-token', { slot_id: my.id, action: 'custom_auth', password: pw });
         S.customProof = { slot: my.id, proof: r.proof };
         closeOv('customPassModal'); openCustomConfig();
-    } catch (e) { err.textContent = friendly(e.message); }
+    } catch (e) {
+        err.textContent = friendly(e.message);
+        if (!['wrong_password', 'too_many_attempts'].includes(e.message)) {   // erro inesperado: mostra o diagnóstico na tela (celular)
+            closeOv('customPassModal');
+            showDebug('Diagnóstico da senha', `erro: ${e.message}\nstatus HTTP: ${e.status || '-'}\nservidor: ${e.detail || '-'}\nvaga: ${my.id}`);
+        }
+    }
     finally { ok.disabled = false; $('customPass').value = ''; }
 }
 const isBaseTipo = (t) => !!t && t !== 'fanfic';                // tipo-base: regras originais + conteúdo adulto liberado; '' e 'fanfic': só diálogo

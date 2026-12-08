@@ -129,18 +129,43 @@ function listAll() {
   C.ax.forEach((x) => { if (!seen.has(x.id)) extra.push({ id: x.id, day: x.day, time: x.time, title: x.title, video: x.video, fin: true, upd: 0, arch: true }); });   // só existem no repositório
   return base.concat(extra);
 }
+/* texto da descrição para a busca: cópia do aparelho ou arquivo do repositório (nunca o Supabase) */
+const descRaw = (id) => String((C.det[id] && C.det[id].d && C.det[id].d.descr) || (AE[id] && AE[id].d && AE[id].d.descr) || '').replace(/\s+/g, ' ');
+let axSearching = false;
+async function searchArch() {                              // finalizados sem cópia local: lê o <id>.json do repositório e refaz a busca
+  if (axSearching || !navigator.onLine) return;
+  const need = listAll().filter((e) => (e.fin || e.arch) && !descRaw(e.id) && !(AE[e.id] && (AE[e.id].d || Date.now() - AE[e.id].t < 600000)));
+  if (!need.length) return;
+  axSearching = true;
+  try { for (let i = 0; i < need.length; i += 6) await Promise.all(need.slice(i, i + 6).map((e) => archEvent(e.id))); }
+  catch (_) {} finally { axSearching = false; }
+  if (q('#rnEvLista').classList.contains('open') && q('#evSearch').value.trim()) renderList(false);   // agora o AE tem o resultado (ou o 404 lembrado): não repete
+}
 function renderList(loading) {
   q('#evAddW').hidden = !roleGet();
   const qs = q('#evSearch').value.trim(), toks = norm(qs).split(/\s+/).filter(Boolean);
   const dateHit = (e, t) => { const d = fmtBR(e.day) + ' ' + e.day; return d.includes(t) || d.includes(t.replace(/[.\-]/g, '/')); };
-  const items = sorted(listAll()).filter((e) => !toks.length || toks.every((t) => dateHit(e, t) || norm(e.title).includes(t)));
+  const hit = (e, t, nd) => dateHit(e, t) || norm(e.title).includes(t) || nd.includes(t);
+  const items = [], snips = {};
+  sorted(listAll()).forEach((e) => {
+    if (!toks.length) return items.push(e);
+    const raw = descRaw(e.id), nd = norm(raw);
+    if (!toks.every((t) => hit(e, t, nd))) return;
+    items.push(e);
+    const own = toks.filter((t) => !dateHit(e, t) && !norm(e.title).includes(t));   // termos que só a descrição tem
+    if (own.length && nd.length === raw.length) {                                   // trecho em volta do primeiro termo achado
+      let at = -1; own.forEach((t) => { const i = nd.indexOf(t); if (i >= 0 && (at < 0 || i < at)) at = i; });
+      if (at >= 0) { const a = Math.max(0, at - 45), b = Math.min(raw.length, at + 75); snips[e.id] = (a > 0 ? '…' : '') + raw.slice(a, b).trim() + (b < raw.length ? '…' : ''); }
+    }
+  });
+  if (toks.length) searchArch();
   q('#evItems').innerHTML = items.length ? items.map((e, i) => {
     const st = statusOf(e.day, e.fin), lc = st.past ? '#8d879a' : '#f0d58a';
     return `<button class="rvc ev ${st.past ? 'past' : 'up'}" data-id="${esc(e.id)}" style="--i:${Math.min(i, 12)};--lc:${lc}">
       <span class="rvt"><span class="rvd">${fmtBR(e.day)}</span>${e.time ? `<span class="rvh">${hh(e.time)}</span>` : ''}</span>
       <span class="evt">${esc(e.title)}</span>
       <span class="rvw">${wd(e.day)}</span><span class="rvs">${st.txt}</span>
-      ${e.video ? `<span class="evv">${I.cam}Tem vídeo</span>` : ''}</button>`;
+      ${e.video ? `<span class="evv">${I.cam}Tem vídeo</span>` : ''}${snips[e.id] ? `<span class="rvsn">${esc(snips[e.id])}</span>` : ''}</button>`;
   }).join('') : `<div class="evempty">${loading ? 'Carregando…' : (toks.length ? 'Nenhum evento encontrado.' : roleGet() ? 'Nenhum evento ainda.<br>Toque em “Adicionar evento” para criar o primeiro.' : 'Nenhum evento por enquanto.<br>Volte em breve!')}</div>`;
 }
 let listBusy = false;

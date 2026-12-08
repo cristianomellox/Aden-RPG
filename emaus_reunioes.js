@@ -143,17 +143,174 @@ async function warm() {
 
 /* ---------- lista "Entrar" ---------- */
 function openList() { q('#rvSearch').value = ''; renderList(); warm(); }
+/* ---------- bloqueio das reuniões futuras ----------
+   A reunião só abre a partir da segunda-feira 00:00 (Brasília) que antecede a terça. Antes disso o card vai se
+   enchendo (esquerda → direita) com um líquido translúcido; o preenchimento começa quando a reunião anterior termina. */
+const spTs = (day, hm) => Date.parse(day + 'T' + (hm || '00:00') + ':00-03:00');        // Brasília = UTC-3 (sem horário de verão)
+const unlockTs = (day) => spTs(dayAdd(day, -1), '00:00');
+const startTs = (day) => spTs(dayAdd(day, -7), H().mc().end);
+const isLocked = (day) => !ended(day) && Date.now() < unlockTs(day);
+const fillOf = (day) => { const a = startTs(day), b = unlockTs(day); return Math.max(0, Math.min(1, (Date.now() - a) / (b - a))); };
+function parts(ms) {
+  const t = Math.max(0, ms), s = Math.floor(t / 1000);
+  return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60, ms: t };
+}
+const cdText = (p) => p.d + 'D ' + p.h + 'H ' + p.m + 'M' + (p.ms < 60000 ? ' ' + p.s + 'S' : '');   // segundos só no último minuto
+
+/* ---------- cards em three.js (um renderer compartilhado; cada card tem o seu canvas 2D) ---------- */
+const RV = { T: null, r: null, ok: false, tried: false, raf: 0, items: new Map(), t0: performance.now() };
+const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
+const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vUv;
+uniform vec2 uRes; uniform float uT, uFill, uMode, uDpr; uniform vec3 uLc;
+float h11(float n){return fract(sin(n*127.1)*43758.5453);}
+void main(){
+  vec2 p = vec2(vUv.x*uRes.x, (1.-vUv.y)*uRes.y);               // px CSS, origem no canto superior esquerdo
+  float k = clamp((p.x/uRes.x*.35 + p.y/uRes.y*.65), 0., 1.);
+  vec3 col = mix(vec3(.141,.118,.196), vec3(.039,.039,.063), k);  // mesmo fundo de antes
+  col += vec3(1.)*.035*smoothstep(3.,0.,p.y);                     // brilho de borda superior
+  if(uMode > 1.5){                                                // ---- bloqueada: líquido translúcido
+    float W = uRes.x, fx = uFill*W;
+    float amp = min(1., fx/10.) * min(1., (W-fx)/10.);
+    float w1 = (sin(p.y*.06 + uT*1.7)*3.2 + sin(p.y*.13 - uT*2.4)*1.6) * amp;
+    float w2 = (sin(p.y*.05 - uT*1.2 + 1.7)*4.2 + sin(p.y*.09 + uT*1.9)*1.8) * amp;
+    float d1 = fx + w1 - p.x, d2 = fx + 7.*amp + w2 - p.x;
+    vec3 gold = vec3(1.,.82,.25);
+    float back = smoothstep(-1.2,1.2,d2);                         // onda de trás (mais fraca)
+    col = mix(col, gold, back*.10);
+    float body = smoothstep(-1.2,1.2,d1);                         // corpo do líquido
+    float depth = .13 + .20*exp(-max(d1,0.)/55.);                 // mais denso perto da superfície
+    col = mix(col, gold, body*depth);
+    col += gold*.55*exp(-abs(d1)/2.2)*step(.5,fx);                // linha de brilho na superfície
+    float sh = smoothstep(.0,1., sin(p.x*.02 - uT*.8 + p.y*.015)*.5+.5);
+    col += gold*.035*sh*body;                                     // reflexo suave que passeia pelo líquido
+    for(int i=0;i<6;i++){                                         // bolhas subindo
+      float fi = float(i), sp = .06 + h11(fi)*.08;
+      float by = mod(uRes.y + 6. - (uT*sp*uRes.y*1.0 + h11(fi+9.)*uRes.y), uRes.y + 12.) - 3.;
+      float bx = fx*(.15 + .75*h11(fi+3.)) + sin(uT + fi)*3.;
+      float r = 1.4 + h11(fi+5.)*2.2;
+      float bd = length(p - vec2(bx, by)) - r;
+      col += gold*.38*smoothstep(1.2,-.2,bd)*step(bx, fx-3.)*(1.-smoothstep(.0,1.,bd+1.));
+    }
+  } else if(uMode > .5){                                          // ---- hoje / próxima: reflexo dourado discreto
+    float sw = sin(p.x*.012 - p.y*.008 - uT*.6)*.5+.5;
+    col += uLc*.030*smoothstep(.55,1.,sw);
+  }
+  float bw = 5.;                                                  // barra lateral + brilho
+  col = mix(col, uLc, step(p.x, bw));
+  col += uLc*.45*exp(-max(p.x-bw,0.)/12.)*.8;
+  gl_FragColor = vec4(col, 1.);
+}`;
+
+async function rvInit() {
+  if (RV.tried) return RV.ok;
+  RV.tried = true;
+  try {
+    const T = await import('three');
+    const r = new T.WebGLRenderer({ alpha: false, antialias: false, powerPreference: 'low-power' });
+    r.setClearColor(0x000000, 1);
+    RV.T = T; RV.r = r; RV.scene = new T.Scene(); RV.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    RV.mat = new T.ShaderMaterial({
+      vertexShader: VS, fragmentShader: FS, depthTest: false, depthWrite: false,
+      uniforms: { uRes: { value: new T.Vector2(1, 1) }, uT: { value: 0 }, uFill: { value: 0 }, uMode: { value: 0 }, uDpr: { value: 1 }, uLc: { value: new T.Vector3(1, 1, 1) } },
+    });
+    RV.scene.add(new T.Mesh(new T.PlaneGeometry(2, 2), RV.mat));
+    RV.ok = true;
+  } catch (_) { RV.ok = false; }
+  return RV.ok;
+}
+const LC = { past: [0.553, 0.529, 0.604], up: [0.941, 0.835, 0.541] };
+function rvDraw(el, now) {                                // desenha o card no seu canvas
+  const cv = el.querySelector('canvas.rvcv'); if (!cv) return;
+  const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w * dpr), Hh = Math.round(h * dpr);
+  const u = RV.mat.uniforms, day = el.dataset.day, lock = el.classList.contains('lock');
+  if (RV.r.domElement.width !== W || RV.r.domElement.height !== Hh) RV.r.setSize(W, Hh, false);
+  if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
+  u.uRes.value.set(w, h); u.uT.value = (now - RV.t0) / 1000 + (+el.dataset.i || 0) * 1.3; u.uDpr.value = dpr;
+  u.uMode.value = lock ? 2 : el.classList.contains('past') ? 0 : 1;
+  u.uFill.value = lock ? fillOf(day) : 0;
+  const c = el.classList.contains('past') ? LC.past : LC.up; u.uLc.value.set(c[0], c[1], c[2]);
+  RV.r.render(RV.scene, RV.cam);
+  const g = cv.getContext('2d'); g.drawImage(RV.r.domElement, 0, 0, W, Hh);
+}
+function rvFrame(now) {
+  RV.raf = 0;
+  const cards = [...document.querySelectorAll('#rvList .rvc.gl')];
+  if (!RV.ok || !cards.length || document.hidden || !cards[0].offsetParent) return;
+  const animated = cards.some((c) => !c.classList.contains('past'));
+  if (animated && now - (RV.last || 0) < 30) { RV.raf = requestAnimationFrame(rvFrame); return; }     // ~30 fps
+  RV.last = now;
+  for (const c of cards) {
+    const key = c.clientWidth + 'x' + c.clientHeight;
+    if (!c.classList.contains('past')) rvDraw(c, now);
+    else if (c.dataset.k !== key) { rvDraw(c, now); c.dataset.k = key; }               // passadas: só redesenha se o tamanho mudou
+  }
+  if (animated) RV.raf = requestAnimationFrame(rvFrame);
+}
+function rvKick() { if (RV.ok && !RV.raf) RV.raf = requestAnimationFrame(rvFrame); }
+async function rvAttach() {                               // liga o three.js aos cards recém-desenhados
+  const cards = [...document.querySelectorAll('#rvList .rvc')]; if (!cards.length) return;
+  if (!(await rvInit())) { cards.forEach((c) => c.classList.add('nogl')); return; }     // sem WebGL: o CSS faz o líquido
+  cards.forEach((c) => { c.classList.add('gl'); delete c.dataset.k; });
+  rvKick();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) rvKick(); });
+addEventListener('resize', () => { document.querySelectorAll('#rvList .rvc').forEach((c) => delete c.dataset.k); rvKick(); });
+
+/* ---------- cronômetro em tempo real ---------- */
+let tickT = 0;
+function lockTick() {
+  const locks = document.querySelectorAll('#rvList .rvc.lock');
+  const now = Date.now();
+  let unlocked = false;
+  locks.forEach((c) => {
+    const day = c.dataset.day, left = unlockTs(day) - now;
+    if (left <= 0) { unlocked = true; return; }
+    const t = c.querySelector('.rvlk'); if (t) t.textContent = 'Disponível para visualização em ' + cdText(parts(left));
+    if (c.classList.contains('nogl')) c.style.setProperty('--fill', (fillOf(day) * 100).toFixed(3) + '%');
+  });
+  if (lockDay) {                                          // janela "ainda não disponível" aberta: atualiza ao vivo
+    const m = q('#md');
+    if (m && !m.hidden && q('#mdx')) { const left = unlockTs(lockDay) - now; if (left <= 0) { m.hidden = true; lockDay = null; unlocked = true; } else q('#mdx').textContent = lockMsg(lockDay, left); }
+    else lockDay = null;
+  }
+  if (unlocked && !q('#rvSearch').value.trim()) renderList();                      // chegou a hora: o card destrava na hora
+  if (!locks.length && !lockDay) { clearInterval(tickT); tickT = 0; }
+}
+const startTick = () => { if (!tickT) tickT = setInterval(lockTick, 1000); lockTick(); };
+
+let lockDay = null;
+function lockMsg(day, left) {
+  const p = parts(left), wk = wd(dayAdd(day, -1)).toLowerCase();
+  return 'Essa reunião só estará disponível para visualização em ' + p.d + 'D e ' + p.h + 'H' + (p.d === 0 && p.h === 0 ? ' (' + p.m + 'M)' : '') + '. Ela só poderá ser acessada a partir de ' + wk + ' à meia-noite.';
+}
+function showLock(day) {
+  lockDay = day;
+  modal('Reunião ainda não disponível', lockMsg(day, unlockTs(day) - Date.now()), [['Ok', 1]]);
+  startTick();
+}
+
+/* ---------- cards da lista ---------- */
 function card(d, i, today, snip) {
-  const past = ended(d), sub = past ? 'Essa reunião já aconteceu' : (d === today ? 'Acontece hoje' : 'Próxima reunião');
-  return `<button class="rvc ${past ? 'past' : 'up'}" data-day="${d}" style="--i:${Math.min(i, 12)};--lc:${past ? '#8d879a' : '#f0d58a'}">
+  const past = ended(d), lock = isLocked(d);
+  const sub = past ? 'Essa reunião já aconteceu' : (d === today ? 'Acontece hoje' : 'Próxima reunião');
+  const lk = lock ? '<span class="rvlk">Disponível para visualização em ' + cdText(parts(unlockTs(d) - Date.now())) + '</span>' : '';
+  return `<button class="rvc ${past ? 'past' : 'up'}${lock ? ' lock' : ''}" data-day="${d}" data-i="${i}" style="--i:${Math.min(i, 12)};--lc:${past ? '#8d879a' : '#f0d58a'};--fill:${lock ? (fillOf(d) * 100).toFixed(3) : 0}%"${lock ? ' aria-disabled="true"' : ''}>
+      <canvas class="rvcv" aria-hidden="true"></canvas>${lock ? '<span class="rvliq" aria-hidden="true"></span>' : ''}
       <span class="rvt"><span class="rvd">${fmtBR(d)}</span><span class="rvh">${TIME}</span></span>
-      <span class="rvw">${wd(d)}</span><span class="rvs">${sub}</span>${snip ? `<span class="rvsn">${esc(snip)}</span>` : ''}</button>`;
+      <span class="rvw">${wd(d)}</span><span class="rvs">${sub}</span>${lk}${snip ? `<span class="rvsn">${esc(snip)}</span>` : ''}</button>`;
 }
 function renderList() {
   const qs = q('#rvSearch').value.trim();
   if (qs) return searchList(qs);
   const today = H().sp(Date.now()).day;
   q('#rvList').innerHTML = meetingDays().map((d, i) => card(d, i, today)).join('');
+  rvAttach(); startTick();
 }
 
 /* ---------- busca: pela data ou pelo conteúdo do tema (sem Supabase: cópias do aparelho + arquivos do repositório) ---------- */
@@ -192,6 +349,7 @@ async function searchList(qs) {
     });
     q('#rvList').innerHTML = hits.length ? hits.map((h, i) => card(h.d, i, today, h.snip)).join('')
       : `<div class="evempty">${loading ? 'Buscando…' : 'Nenhuma reunião encontrada.'}</div>`;
+    rvAttach(); startTick();
   };
   const need = days.filter((d) => !(texts[d]) && ended(d));    // passadas sem cópia local: lê o arquivo do repositório
   paint(need.length > 0 && navigator.onLine);
@@ -203,11 +361,16 @@ async function searchList(qs) {
   paint(false);
 }
 q('#rvSearch').addEventListener('input', () => { clearTimeout(srchT); srchT = setTimeout(renderList, 250); });
-q('#rvList').addEventListener('click', (e) => { const b = e.target.closest('.rvc'); if (b) H().go('reuniao-' + b.dataset.day); });
+q('#rvList').addEventListener('click', (e) => {
+  const b = e.target.closest('.rvc'); if (!b) return;
+  if (isLocked(b.dataset.day)) { showLock(b.dataset.day); return; }                // futura: só avisa
+  H().go('reuniao-' + b.dataset.day);
+});
 q('#rnEntrar').addEventListener('click', () => H().go('reunioes-entrar'));
 
 /* ---------- tela da reunião ---------- */
 async function openMeet(day) {
+  if (isLocked(day)) { showLock(day); if (H().back) H().back(); return; }          // link direto para reunião que ainda não abriu
   if (R.day !== day) { R.day = day; }
   const c = lsGet(day);
   R.d = c ? c.d : empty(); R.fin = !!(c && c.fin); R.editor = roleGet();

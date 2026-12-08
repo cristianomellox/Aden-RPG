@@ -167,3 +167,15 @@
 .prx.pre{border-color:rgba(217,180,90,.55);color:var(--gold2)}
 .prh .prx+.prx{margin-left:-3px}
 .rvc .rvsn{display:block;margin-top:2px;font-size:.78rem;line-height:1.45;color:var(--mut);overflow-wrap:anywhere}
+
+/* ---------- cards da lista em three.js + reunião futura bloqueada ---------- */
+.rvc canvas.rvcv{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:none;border-radius:inherit}
+.rvc.gl canvas.rvcv{display:block}
+.rvc.gl::before{display:none}                           /* a barra lateral passa a ser desenhada no shader */
+.rvc>span:not(.rvliq){position:relative;z-index:1}
+.rvc.lock{cursor:pointer}
+.rvc .rvlk{display:block;margin-top:4px;font-size:.84rem;font-weight:800;line-height:1.35;color:#ffd23f;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+/* reserva sem WebGL: líquido em CSS, mesma ideia (esquerda → direita) */
+.rvliq{display:none;position:absolute;left:0;top:0;bottom:0;width:var(--fill,0%);z-index:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,210,63,.10),rgba(255,210,63,.30));border-right:2px solid rgba(255,214,90,.8);box-shadow:6px 0 18px rgba(255,210,63,.35);transition:width 1s linear}
+.rvc.nogl .rvliq{display:block}

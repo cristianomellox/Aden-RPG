@@ -9,6 +9,7 @@
 // =====================================================================
 const q = (s) => document.querySelector(s);
 const H = () => window.Emaus || {};
+const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => { try { return H().me().id; } catch (_) { return null; } };
 
@@ -130,7 +131,9 @@ function listAll() {
 }
 function renderList(loading) {
   q('#evAddW').hidden = !roleGet();
-  const items = sorted(listAll());
+  const qs = q('#evSearch').value.trim(), toks = norm(qs).split(/\s+/).filter(Boolean);
+  const dateHit = (e, t) => { const d = fmtBR(e.day) + ' ' + e.day; return d.includes(t) || d.includes(t.replace(/[.\-]/g, '/')); };
+  const items = sorted(listAll()).filter((e) => !toks.length || toks.every((t) => dateHit(e, t) || norm(e.title).includes(t)));
   q('#evItems').innerHTML = items.length ? items.map((e, i) => {
     const st = statusOf(e.day, e.fin), lc = st.past ? '#8d879a' : '#f0d58a';
     return `<button class="rvc ev ${st.past ? 'past' : 'up'}" data-id="${esc(e.id)}" style="--i:${Math.min(i, 12)};--lc:${lc}">
@@ -138,7 +141,7 @@ function renderList(loading) {
       <span class="evt">${esc(e.title)}</span>
       <span class="rvw">${wd(e.day)}</span><span class="rvs">${st.txt}</span>
       ${e.video ? `<span class="evv">${I.cam}Tem vídeo</span>` : ''}</button>`;
-  }).join('') : `<div class="evempty">${loading ? 'Carregando…' : (roleGet() ? 'Nenhum evento ainda.<br>Toque em “Adicionar evento” para criar o primeiro.' : 'Nenhum evento por enquanto.<br>Volte em breve!')}</div>`;
+  }).join('') : `<div class="evempty">${loading ? 'Carregando…' : (toks.length ? 'Nenhum evento encontrado.' : roleGet() ? 'Nenhum evento ainda.<br>Toque em “Adicionar evento” para criar o primeiro.' : 'Nenhum evento por enquanto.<br>Volte em breve!')}</div>`;
 }
 let listBusy = false;
 async function refreshList(force) {
@@ -171,12 +174,13 @@ async function warmDetails() {
   catch (_) {} finally { warmBusy = false; }
 }
 function openList() {
-  C = load(); renderList(!C.items.length && !C.at); refreshList(true);
+  q('#evSearch').value = ''; C = load(); renderList(!C.items.length && !C.at); refreshList(true);
   loadArchIndex(false).then((ok) => { if (ok && q('#rnEvLista').classList.contains('open')) renderList(false); });
 }
 q('#evItems').addEventListener('click', (e) => { const b = e.target.closest('.rvc.ev'); if (b && H().go) H().go('evento-' + b.dataset.id); });
 q('#rnEv').addEventListener('click', () => H().go('reunioes-eventos'));
 q('#evAdd').addEventListener('click', () => openForm(null));
+q('#evSearch').addEventListener('input', () => renderList(false));
 
 /* =====================================================================
    EVENTO (vídeo + descrição)

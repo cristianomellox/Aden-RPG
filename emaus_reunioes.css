@@ -166,3 +166,4 @@
 .prav[data-prof]:active{transform:scale(.94)}
 .prx.pre{border-color:rgba(217,180,90,.55);color:var(--gold2)}
 .prh .prx+.prx{margin-left:-3px}
+.rvc .rvsn{display:block;margin-top:2px;font-size:.78rem;line-height:1.45;color:var(--mut);overflow-wrap:anywhere}

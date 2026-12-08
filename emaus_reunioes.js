@@ -9,6 +9,7 @@
 const q = (s) => document.querySelector(s);
 const H = () => window.Emaus || {};
 const TIME = '19h30';
+const FIRST_DAY = '2026-12-08';                            // o app começou nesta data: nada anterior aparece na lista
 const KEEP = 5;                                           // reuniões guardadas no aparelho
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
 const PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -29,12 +30,21 @@ const dayAdd = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDat
 const fmtBR = (iso) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
 const WD = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 const wd = (iso) => WD[new Date(iso + 'T12:00:00Z').getUTCDay()];
-function meetingDays() {      // [próxima reunião, e as 4 anteriores]
+const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function nextMeeting() {
   const h = H(), mc = h.mc(), t = h.sp(Date.now());
   let ahead = (((mc.dow - t.dow) % 7) + 7) % 7;
   if (ahead === 0 && t.min >= h.toMin(mc.end)) ahead = 7;          // hoje já acabou: a próxima é a da semana que vem
-  const f = dayAdd(t.day, ahead);
-  return [0, 1, 2, 3, 4].map((i) => dayAdd(f, -7 * i));
+  return dayAdd(t.day, ahead);
+}
+function allMeetingDays() {   // todas as reuniões desde FIRST_DAY até a próxima (usado só na busca)
+  const out = []; let d = nextMeeting();
+  while (d >= FIRST_DAY && out.length < 200) { out.push(d); d = dayAdd(d, -7); }
+  return out;
+}
+function meetingDays() {      // [próxima reunião, e as 4 anteriores]
+  const f = nextMeeting();
+  return [0, 1, 2, 3, 4].map((i) => dayAdd(f, -7 * i)).filter((d) => d >= FIRST_DAY);   // até 5; só chega a 5 quando a 5ª for FIRST_DAY
 }
 function ended(day) {
   const h = H(), t = h.sp(Date.now());
@@ -132,16 +142,67 @@ async function warm() {
 }
 
 /* ---------- lista "Entrar" ---------- */
-function openList() { renderList(); warm(); }
-function renderList() {
-  const days = meetingDays(), today = H().sp(Date.now()).day;
-  q('#rvList').innerHTML = days.map((d, i) => {
-    const past = ended(d), sub = past ? 'Essa reunião já aconteceu' : (d === today ? 'Acontece hoje' : 'Próxima reunião');
-    return `<button class="rvc ${past ? 'past' : 'up'}" data-day="${d}" style="--i:${i};--lc:${past ? '#8d879a' : '#f0d58a'}">
+function openList() { q('#rvSearch').value = ''; renderList(); warm(); }
+function card(d, i, today, snip) {
+  const past = ended(d), sub = past ? 'Essa reunião já aconteceu' : (d === today ? 'Acontece hoje' : 'Próxima reunião');
+  return `<button class="rvc ${past ? 'past' : 'up'}" data-day="${d}" style="--i:${Math.min(i, 12)};--lc:${past ? '#8d879a' : '#f0d58a'}">
       <span class="rvt"><span class="rvd">${fmtBR(d)}</span><span class="rvh">${TIME}</span></span>
-      <span class="rvw">${wd(d)}</span><span class="rvs">${sub}</span></button>`;
-  }).join('');
+      <span class="rvw">${wd(d)}</span><span class="rvs">${sub}</span>${snip ? `<span class="rvsn">${esc(snip)}</span>` : ''}</button>`;
 }
+function renderList() {
+  const qs = q('#rvSearch').value.trim();
+  if (qs) return searchList(qs);
+  const today = H().sp(Date.now()).day;
+  q('#rvList').innerHTML = meetingDays().map((d, i) => card(d, i, today)).join('');
+}
+
+/* ---------- busca: pela data ou pelo conteúdo do tema (sem Supabase: cópias do aparelho + arquivos do repositório) ---------- */
+const TXT = {};                                            // day → { k, raw, n }  (texto do tema, normalizado)
+function themeText(day, d) {
+  const th = d && d.theme;
+  if (!th || !th.length) return null;
+  const k = (d.ver || '') + '|' + th.length + '|' + (d.theme_name || '');
+  if (TXT[day] && TXT[day].k === k) return TXT[day];
+  const raw = ((d.theme_name || '') + '\n' + th.map((b) => (b.r || []).map((x) => x[0]).join('')).join('\n')).replace(/\s+/g, ' ');
+  return (TXT[day] = { k, raw, n: norm(raw) });
+}
+const dateHit = (day, t) => { const s = fmtBR(day) + ' ' + day; return s.includes(t) || s.includes(t.replace(/[.\-]/g, '/')); };
+function snippet(tx, toks) {
+  if (!tx || tx.n.length !== tx.raw.length) return '';     // normalização mudou o tamanho: sem trecho (evita cortar no lugar errado)
+  let at = -1;
+  for (const t of toks) { const i = tx.n.indexOf(t); if (i >= 0 && (at < 0 || i < at)) at = i; }
+  if (at < 0) return '';
+  const a = Math.max(0, at - 45), b = Math.min(tx.raw.length, at + 75);
+  return (a > 0 ? '…' : '') + tx.raw.slice(a, b).trim() + (b < tx.raw.length ? '…' : '');
+}
+let srchTok = 0, srchT = 0;
+async function searchList(qs) {
+  const tok = ++srchTok, toks = norm(qs).split(/\s+/).filter(Boolean), today = H().sp(Date.now()).day;
+  const days = allMeetingDays(), st = store().m;
+  const texts = {};                                        // day → texto do tema conhecido
+  days.forEach((d) => { const c = st[d]; if (c && c.d) texts[d] = themeText(d, c.d); });
+  const paint = (loading) => {
+    const hits = [];
+    days.forEach((d) => {
+      const tx = texts[d] || null;
+      if (toks.every((t) => dateHit(d, t) || (tx && tx.n.includes(t)))) {
+        const onlyContent = toks.some((t) => !dateHit(d, t));
+        hits.push({ d, snip: onlyContent || toks.some((t) => tx && tx.n.includes(t) && !dateHit(d, t)) ? snippet(tx, toks.filter((t) => !dateHit(d, t))) : '' });
+      }
+    });
+    q('#rvList').innerHTML = hits.length ? hits.map((h, i) => card(h.d, i, today, h.snip)).join('')
+      : `<div class="evempty">${loading ? 'Buscando…' : 'Nenhuma reunião encontrada.'}</div>`;
+  };
+  const need = days.filter((d) => !(texts[d]) && ended(d));    // passadas sem cópia local: lê o arquivo do repositório
+  paint(need.length > 0 && navigator.onLine);
+  if (!need.length || !navigator.onLine) return;
+  for (let i = 0; i < need.length; i += 6) {
+    await Promise.all(need.slice(i, i + 6).map(async (d) => { const a = await archGet(d); if (a) texts[d] = themeText(d, a); }));
+    if (tok !== srchTok) return;                           // a pessoa mudou o texto: abandona esta busca
+  }
+  paint(false);
+}
+q('#rvSearch').addEventListener('input', () => { clearTimeout(srchT); srchT = setTimeout(renderList, 250); });
 q('#rvList').addEventListener('click', (e) => { const b = e.target.closest('.rvc'); if (b) H().go('reuniao-' + b.dataset.day); });
 q('#rnEntrar').addEventListener('click', () => H().go('reunioes-entrar'));
 
@@ -613,13 +674,39 @@ async function exportMeet(day) {
   }
 }
 function openLink() {
-  q('#lnkIn').value = ''; q('#lnkErr').textContent = '';
+  q('#lnkIn').value = R.d.video ? 'https://youtu.be/' + R.d.video : ''; q('#lnkErr').textContent = '';
   q('#rnLink').classList.add('open'); setTimeout(() => q('#lnkIn').focus(), 200);
 }
 q('#lnkX').onclick = () => q('#rnLink').classList.remove('open');
 q('#lnkNo').onclick = () => q('#lnkX').click();
+async function removeVideo() {                             // link deixado em branco: apaga o vídeo da reunião
+  const day = R.day;
+  const ok = await modal('Remover vídeo', 'O link em branco remove o resumo em vídeo desta reunião. Deseja remover?', [['Cancelar', 0, 'sec'], ['Remover', 1]]);
+  if (ok !== 1) return;
+  const b = q('#lnkYes');
+  if (R.fin) {                                             // finalizada: só local + arquivo atualizado
+    R.d.video = null; R.d.pedidos = []; lsSave(day, R.d, true); paintMeet(); q('#lnkX').click();
+    await exportMeet(day);
+    return;
+  }
+  if (!navigator.onLine) { q('#lnkErr').textContent = 'Sem internet. Conecte-se para remover o vídeo.'; return; }
+  b.classList.add('busy'); q('#lnkErr').textContent = '';
+  try {
+    const r = await rpc('emaus_reuniao_set_video', callArgs({ p_day: day, p_video: '' }));
+    b.classList.remove('busy');
+    if (r && r.status === 'finished') { q('#lnkErr').textContent = 'Esta reunião já foi finalizada.'; return; }
+    if (R.day === day) { R.d.video = null; lsSave(day, R.d, false); paintMeet(); }
+    q('#lnkX').click();
+    modal('Vídeo removido', 'O resumo em vídeo foi removido desta reunião.', [['Ok', 1]], 'ok');
+  } catch (err) {
+    b.classList.remove('busy');
+    if (!onForbidden(err)) q('#lnkErr').textContent = /forbidden|42501|invalid/i.test(String(err && err.message)) ? 'O servidor ainda não aceita remover vídeo (falta atualizar o SQL).' : 'Não foi possível remover agora. Tente de novo.';
+  }
+}
 q('#lnkYes').addEventListener('click', async () => {
-  const id = ytId(q('#lnkIn').value);
+  const raw = q('#lnkIn').value.trim();
+  if (!raw && R.d.video) return removeVideo();
+  const id = ytId(raw);
   if (!id) { q('#lnkErr').textContent = 'Cole um link válido do YouTube (youtube.com/watch?v=… ou youtu.be/…).'; return; }
   if (!navigator.onLine) { q('#lnkErr').textContent = 'Sem internet. Conecte-se para salvar o link.'; return; }
   const b = q('#lnkYes'), day = R.day; b.classList.add('busy'); q('#lnkErr').textContent = '';

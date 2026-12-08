@@ -1568,7 +1568,7 @@ async function warmCache(){
 }
 
 /* ---------- check-in de presença (GPS, com fila offline) ---------- */
-const DEF={lat:-22.779380,lng:-43.427751,lat2:-22.772480,lng2:-43.431710,radius:100,points:50,dow:2,start:'19:00',end:'22:00'};
+const DEF={lat:-22.779380,lng:-43.427751,lat2:-22.772480,lng2:-43.431710,radius:100,points:150,dow:2,start:'19:00',end:'22:00'};
 let MC=(()=>{try{return Object.assign({},DEF,(JSON.parse(LS.get('emaus.meet')||'null')||{}).c)}catch(e){return Object.assign({},DEF)}})();
 async function loadMeet(){
   try{const o=JSON.parse(LS.get('emaus.meet')||'null');if(o&&Date.now()-o.t<86400000)return}catch(e){}

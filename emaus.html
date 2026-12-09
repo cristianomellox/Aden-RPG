@@ -665,7 +665,9 @@ raf=requestAnimationFrame(frame);
     <div id="gate">
       <h2>Bem-vindo(a) ao Emaús</h2>
       <p>Este é o aplicativo exclusivo do nosso grupo. Toque no botão abaixo para instalar no seu aparelho. Depois, abra pelo ícone <b>Emaús</b>, entre com seu nome e senha e permita as notificações para receber os avisos do grupo.</p>
+      <ol id="gateTut" hidden style="text-align:left;padding-left:22px;margin:0 0 18px;line-height:1.6;color:#e9e3d2;font-size:.92rem"></ol>
       <button class="btn" id="gateBtn">Instalar aplicativo</button>
+      <button class="btn sec" id="gateWeb" hidden style="margin-top:10px">Acessar pelo site</button>
     </div>
     <div class="cards">
       <button class="card" data-go="reunioes"><span class="ic3" data-i3="reunioes"><svg viewBox="0 0 64 64"><rect x="8" y="12" width="48" height="44" rx="6"/><path d="M8 26h48M20 6v10M44 6v10M20 36h6M32 36h6M44 36h4M20 46h6M32 46h6"/></svg></span><span class="nm">Reuniões</span></button>
@@ -1076,9 +1078,16 @@ $('#hud').onclick=()=>document.body.classList.toggle('hud-hidden');
 /* ===== instalação do PWA (obrigatória), notificações e entrada ===== */
 (function(){
   const standalone=()=>{try{return['standalone','fullscreen','minimal-ui','window-controls-overlay'].some(m=>matchMedia('(display-mode: '+m+')').matches)||navigator.standalone===true}catch(e){return false}};
-  const isApp=standalone(),UA=navigator.userAgent;
+  const real=standalone(),UA=navigator.userAgent;
   const ios=/iPhone|iPad|iPod/i.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const iosSafari=ios&&/Safari/.test(UA)&&!/CriOS|FxiOS|EdgiOS|OPiOS|Instagram|FBAN|FBAV/.test(UA);
+  /* ---- modo SITE: liberado só quando o navegador NÃO consegue instalar ----
+     Incompatível = (iPhone/iPad fora do Safari) OU (navegador embutido de rede social/webview) OU (sem suporte a instalação: Firefox, Safari de Mac…)
+     OU (Chrome/Edge/Samsung que não ofereceu a instalação em 4 s e o app não está instalado). Safari do iPhone NÃO entra aqui: lá a instalação manual funciona. */
+  const WEBK='emaus.web',webview=/; wv\)|FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly|Bytedance|Snapchat|Twitter|MicroMessenger|GSA\//i.test(UA);
+  const noBIP=!('onbeforeinstallprompt' in window);
+  const web=!real&&LS.get(WEBK)==='1'&&LS.get('emaus.inst')!=='1';          // quem já escolheu "Acessar pelo site" neste navegador
+  const isApp=real||web;                                                     // a partir daqui "isApp" = pode usar o app (instalado ou site liberado)
   const B=document.body;B.classList.toggle('needinstall',!isApp);
 
   /* ---- instalar ---- */
@@ -1086,37 +1095,42 @@ $('#hud').onclick=()=>document.body.classList.toggle('hud-hidden');
   const flag=()=>LS.get(KEY)==='1',setFlag=v=>v?LS.set(KEY,'1'):LS.del(KEY);
   let installed=false;
   addEventListener('appinstalled',()=>{setFlag(true);$('#gate').innerHTML='<h2>Aplicativo instalado! 🎉</h2><p>Abra pelo ícone <b>Emaús</b> na tela inicial do seu aparelho para entrar.</p>'});
-  async function diag(){
-    const L=[],ok=(c,t)=>L.push((c?'✅ ':'❌ ')+t);
-    ok(isSecureContext,'Conexão segura (HTTPS)');
-    const mf=document.querySelector('link[rel=manifest]');ok(!!mf,'Manifest ligado à página');
-    if(mf){try{const r=await fetch(mf.href,{cache:'no-store'});ok(r.ok,'Manifest carregou (HTTP '+r.status+')');const j=await r.json();ok(true,'Manifest é um JSON válido');
-      for(const ic of(j.icons||[]).filter(i=>i.purpose==='any')){const x=await fetch(new URL(ic.src,mf.href),{cache:'no-store'});ok(x.ok&&/image/.test(x.headers.get('content-type')||''),'Ícone '+ic.sizes+' (HTTP '+x.status+')')}}catch(e){ok(false,'Não consegui ler o manifest')}}
-    let reg=null;try{reg=await navigator.serviceWorker.getRegistration()}catch(e){}ok(!!reg,'Service worker registrado');
-    return '<div style="margin-top:14px;text-align:left;font-size:.8rem;line-height:1.6;color:#aaa;border-top:1px solid #333;padding-top:10px"><b>Diagnóstico</b><br>'+L.join('<br>')+'</div>';
+  let waited=false;                                                          // true = o navegador (Chromium) já teve 4 s e não ofereceu a instalação
+  const incompat=()=>!real&&!isApp&&!installed&&!window.__dp&&!iosSafari&&(ios||webview||noBIP||waited);
+  function tutSteps(){
+    const an=/Android/i.test(UA),fx=/Firefox/i.test(UA);
+    if(ios)return ['Copie o link desta página e abra no <b>Safari</b>.','Toque em <b>Compartilhar</b> (o quadrado com a seta para cima).','Role para baixo e toque em <b>“Adicionar à Tela de Início”</b>.','Toque em <b>“Adicionar”</b> e abra o <b>Emaús</b> pelo novo ícone.'];
+    if(webview)return ['Toque no menu (⋮ ou “…”) e escolha <b>“Abrir no navegador”</b> (de preferência o Chrome).','No Chrome, abra o menu (⋮) e toque em <b>“Instalar app”</b> ou <b>“Adicionar à tela inicial”</b>.','Abra o <b>Emaús</b> pelo novo ícone.'];
+    if(fx&&!an)return ['O Firefox para computador não instala aplicativos web.','Abra esta página no <b>Chrome</b> ou no <b>Edge</b> e instale por lá.'];
+    if(fx)return ['Abra o menu do Firefox (⋮).','Toque em <b>“Instalar”</b> (ou “Adicionar à tela de início”).','Abra o <b>Emaús</b> pelo novo ícone.'];
+    return ['Abra o menu do navegador (⋮).','Toque em <b>“Instalar app”</b> ou <b>“Adicionar à tela inicial”</b>.','Abra o <b>Emaús</b> pelo novo ícone.'];
   }
-  function paint(){if(isApp)return;gateP.innerHTML=installed?'Bem-vindo(a) de volta! O aplicativo <b>Emaús</b> já está instalado neste aparelho. Toque no botão abaixo para abri-lo.':P0;gateBtn.textContent=installed?'Abrir aplicativo':B0}
+  function paint(){if(isApp)return;
+    if(incompat()){gateP.innerHTML='Seu navegador não permite instalar o aplicativo automaticamente. Para instalar, adicione o <b>Emaús</b> à tela inicial:';
+      const t=$('#gateTut');t.innerHTML=tutSteps().map(x=>'<li>'+x+'</li>').join('');t.hidden=false;gateBtn.hidden=true;$('#gateWeb').hidden=false;return}
+    $('#gateTut').hidden=true;gateBtn.hidden=false;$('#gateWeb').hidden=true;
+    gateP.innerHTML=installed?'Bem-vindo(a) de volta! O aplicativo <b>Emaús</b> já está instalado neste aparelho. Toque no botão abaixo para abri-lo.':P0;gateBtn.textContent=installed?'Abrir aplicativo':B0}
   async function detect(){if(isApp)return;let r=null;
     if(navigator.getInstalledRelatedApps){try{r=(await navigator.getInstalledRelatedApps()).some(a=>a.platform==='webapp')}catch(e){}}
     installed=r===true||(r!==true&&flag()&&!window.__dp);if(r===true)setFlag(true);paint()}
-  if(isApp)setFlag(true);
-  addEventListener('beforeinstallprompt',()=>{installed=false;setFlag(false);paint()});
+  if(real)setFlag(true);
+  addEventListener('beforeinstallprompt',()=>{installed=false;setFlag(false);LS.del(WEBK);waited=false;paint()});   // o navegador voltou a ser compatível: o modo site deixa de valer no próximo acesso
   const hintOpen=()=>tut('Abrir o aplicativo',['Procure o ícone <b>Emaús</b> na tela inicial, na gaveta de apps ou no menu iniciar e toque nele.','No Chrome, se aparecer, use também o menu (⋮) → <b>“Abrir no app”</b> ou o ícone de abrir app na barra de endereço.'],'O navegador não abriu o app automaticamente.');
   function openApp(){const u=new URL(location.pathname,location.origin);u.searchParams.set('abrir','1');window.open(u.href,'_blank');setTimeout(()=>{if(!document.hidden)hintOpen()},1500)}
   if(/[?&]abrir=1/.test(location.search)){try{history.replaceState(null,'',location.pathname+location.hash)}catch(e){}if(!isApp)setTimeout(hintOpen,700)}
   detect();setTimeout(detect,2500);
+  if(!isApp)setTimeout(()=>{if(!window.__dp){waited=true;paint()}},4000);
+  $('#gateWeb').onclick=()=>{LS.set(WEBK,'1');location.reload()};
   async function install(){
     if(installed&&!isApp)return openApp();
     const dp=window.__dp;if(dp){window.__dp=null;dp.prompt();try{await dp.userChoice}catch(e){}return}
     if(ios){
       if(iosSafari)return tut('Instalar na Tela de Início',['Toque em <b>Compartilhar</b> (o quadrado com a seta para cima) na barra do Safari.','Role para baixo e toque em <b>“Adicionar à Tela de Início”</b>.','Toque em <b>“Adicionar”</b> no canto superior direito.','Abra o app <b>Emaús</b> pelo novo ícone.'],'No iPhone/iPad a instalação é manual, pelo Safari:');
-      return tut('Abra no Safari',['Copie o link desta página e abra no <b>Safari</b>.','Toque em Compartilhar → <b>“Adicionar à Tela de Início”</b>.'],'Para instalar no iPhone/iPad é preciso usar o Safari.');
+      paint();return;
     }
-    const fx=/Firefox/i.test(UA),an=/Android/i.test(UA),d=await diag();
-    const p=tut('Instalar o app',fx&&!an?['O Firefox para computador não instala aplicativos web.','Abra esta página no <b>Chrome</b> ou no <b>Edge</b> e instale por lá.']:fx?['Abra o menu do Firefox (⋮).','Toque em <b>“Instalar”</b> (ou “Adicionar à tela de início”).']:['Abra o menu do navegador (⋮).','Toque em <b>“Instalar app”</b> ou <b>“Adicionar à tela inicial”</b>.','Se já instalou, abra pelo ícone <b>Emaús</b>.'],'O navegador não ofereceu a instalação automática. Faça manualmente:');
-    $('#mdx').insertAdjacentHTML('beforeend',d);
-    const cb=el('button','btn');cb.textContent='Limpar dados do Emaús e tentar de novo';cb.style.cssText='background:transparent;border:1px solid var(--ln);color:#d8d2c2;margin-top:10px';
-    cb.onclick=cleanEmaus;$('#mdbt').append(cb);await p;
+    if(!waited){gateBtn.disabled=true;await new Promise(r=>{const t=setTimeout(r,2500),f=()=>{clearTimeout(t);r()};addEventListener('beforeinstallprompt',f,{once:true})});gateBtn.disabled=false;
+      if(window.__dp)return install();waited=true;paint();return}
+    paint();
   }
   /* limpa SÓ o que é do Emaús (login, fila de check-in, caches e service worker) e recarrega; o jogo Aden não perde dados */
   async function cleanEmaus(){
@@ -1252,11 +1266,24 @@ $('#hud').onclick=()=>document.body.classList.toggle('hud-hidden');
   async function ping(open){
     if(!navigator.onLine)return;const s=sess();let ep=null;
     try{if(isApp&&nsup()){const reg=await navigator.serviceWorker.getRegistration();const sb=reg&&await reg.pushManager.getSubscription();ep=sb&&sb.endpoint||null}}catch(e){}
-    try{await rpc('emaus_device_ping',{p_device:devId(),p_member:s?s.id:null,p_token:s?s.token:null,p_installed:isApp,p_platform:ios?'ios':/Android/i.test(UA)?'android':'outro',p_open:!!open,p_endpoint:ep});lastPing=Date.now()}catch(e){}
+    try{await rpc('emaus_device_ping',{p_device:devId(),p_member:s?s.id:null,p_token:s?s.token:null,p_installed:real,p_platform:ios?'ios':/Android/i.test(UA)?'android':'outro',p_open:!!open,p_endpoint:ep});lastPing=Date.now()}catch(e){}
   }
   function hello(n){const s=sess();$('#hn').dataset.fn=(s&&s.id)||'';$('#hn').textContent=n;$('#hello').hidden=!n}
   function clearBadge(){try{navigator.clearAppBadge&&navigator.clearAppBadge()}catch(e){}}
 
+  /* ---- modo site: tenta instalar sozinho. Navegadores só liberam o pedido de instalação com um toque do usuário, então:
+     (1) se o navegador oferecer a instalação, ela é disparada no PRIMEIRO toque na tela; (2) senão, 1x por visita aparece o passo a passo de "Adicionar à tela inicial". */
+  function webInstall(){
+    const go=()=>{const dp=window.__dp;if(dp){window.__dp=null;try{dp.prompt()}catch(e){}}};
+    addEventListener('pointerup',function f(){if(window.__dp){removeEventListener('pointerup',f,true);go()}},true);
+    if(sessionStorage.getItem('emaus.autotut'))return;
+    let n=0;const show=()=>{
+      if(window.__dp)return;
+      if(!$('#md').hidden||!$('#auth').hidden){if(++n<6)setTimeout(show,3000);return}
+      try{sessionStorage.setItem('emaus.autotut','1')}catch(e){}
+      tut('Instale o Emaús',tutSteps(),'Instalando na tela inicial você recebe os avisos do grupo e abre o app com um toque:');
+    };setTimeout(show,2500);
+  }
   async function boot(){
     if(!isApp)return;
     let s=sess();
@@ -1264,6 +1291,7 @@ $('#hud').onclick=()=>document.body.classList.toggle('hud-hidden');
       if(r&&r.ok===false){LS.del('emaus.sess');s=null}else if(r&&r.ok){LS.set('emaus.role',JSON.stringify({u:s.id,e:!!r.editor}));if(r.name&&r.name!==s.name){s.name=r.name;saveSess(s)}}}catch(e){}}
     if(!s){B.classList.add('needlogin');s=await askLogin()}
     B.classList.remove('needlogin');hello(s.name);ntRefresh();ping(true);clearBadge();window.__emausReady=true;if(window.Emaus&&window.Emaus.ready)window.Emaus.ready();offerNotif();
+    if(web)webInstall();
   }
   if(!isApp)B.classList.remove('needlogin');
   boot();

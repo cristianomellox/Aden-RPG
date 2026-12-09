@@ -1012,8 +1012,15 @@ q('#lnkYes').addEventListener('click', async () => {
 let ytLoading = null, yt = null, ytTimer = 0, hideT = 0, drag = false, ytCur = '', seekT = 0;
 /* tela cheia no estilo do Estúdio (cifras): em retrato gira 90° por CSS; em paisagem real não gira */
 const VF = { full: true, k: 'N', rot: (() => { try { return localStorage.getItem('emaus.vp.rot') === 'R' ? 'R' : 'L'; } catch (_) { return 'L'; } })() };
+function ytFit(v) {          // iframe MAIOR que a janela (sobra em cima e embaixo): o título e os controles do YouTube caem fora da área visível
+  const f = v && v.querySelector('iframe'); if (!f) return;
+  const W = v.clientWidth, H = v.clientHeight; if (!W || !H) return;
+  const vw = Math.min(W, H * 16 / 9), vh = vw * 9 / 16;
+  f.style.cssText = 'position:absolute;border:0;display:block;left:' + ((W - vw) / 2) + 'px;top:-90px;width:' + vw + 'px;height:' + (H + 180) + 'px';
+}
 function vpFrame() {
   const v = q('#vp'); if (!v) return;
+  setTimeout(() => ytFit(v), 0);
   if (!VF.full || !q('#rnVid').classList.contains('open')) { v.classList.remove('full'); v.style.cssText = ''; VF.k = 'N'; q('#vpRot').hidden = true; return; }
   const w = innerWidth, h = innerHeight; v.classList.add('full');
   if (matchMedia('(orientation:landscape)').matches) { VF.k = 'N'; v.style.cssText = 'width:' + w + 'px;height:' + h + 'px;transform:none'; }
@@ -1045,7 +1052,7 @@ function vpError(msg, id) {
 }
 function showBar() {
   vp().classList.remove('hide'); clearTimeout(hideT);
-  hideT = setTimeout(() => vp().classList.add('hide'), 2800);
+  hideT = setTimeout(() => vp().classList.add('hide'), 5800);   /* +3 s: cobre os controles do YouTube */
 }
 function tick() {
   if (!yt || !yt.getCurrentTime) return;
@@ -1060,6 +1067,7 @@ function onState(e) {
   const v = vp(), s = e.data;
   v.classList.toggle('playing', s === 1);
   v.classList.toggle('buf', s === 3);
+  ytFit(v);
   if (s === 1) { showBar(); q('#vpsw').classList.remove('on'); }
   if (s === 2 || s === 0) { v.classList.remove('hide'); clearTimeout(hideT); }
   tick();
@@ -1071,6 +1079,7 @@ function buildPlayer(id) {
     playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0, origin: location.origin },
     events: {
       onReady: (e) => {
+        ytFit(vp());
         e.target.playVideo();
         clearInterval(ytTimer); ytTimer = setInterval(tick, 250);
         setTimeout(() => {          // o navegador não deixou tocar com som? toca mudo e oferece ativar o som

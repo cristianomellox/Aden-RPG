@@ -468,10 +468,17 @@ async function mountPlayer(id, title, host, ovEl) {      // host/ovEl opcionais:
   let rotDir = 'L'; try { rotDir = localStorage.getItem('emaus.vp.rot') === 'R' ? 'R' : 'L'; } catch (_) {}
   $('.evpTT').textContent = title;
 
-  const showBar = () => { v.classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => v.classList.add('hide'), 2800); };
+  const showBar = () => { v.classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => v.classList.add('hide'), 5800); };   // +3 s: cobre os controles do YouTube
+  const fit = () => {          // iframe MAIOR que a janela (sobra em cima e embaixo): título e controles do YouTube caem fora da área visível
+    const f = v.querySelector('iframe'); if (!f) return;
+    const W = v.clientWidth, H = v.clientHeight; if (!W || !H) return;
+    const vw = Math.min(W, H * 16 / 9);
+    f.style.cssText = 'position:absolute;border:0;display:block;left:' + ((W - vw) / 2) + 'px;top:-90px;width:' + vw + 'px;height:' + (H + 180) + 'px';
+  };
   const frame = () => {                                        // tela cheia: em retrato gira 90° por CSS (igual às Reuniões)
     if (dead) return;
     ovr.classList.toggle('evfull', full);          // tela cheia fica acima de tudo
+    setTimeout(fit, 0);
     if (!full) { v.classList.remove('full'); v.style.cssText = ''; k = 'N'; $('.evpRot').hidden = true; return; }
     const w = innerWidth, h = innerHeight; v.classList.add('full');
     if (matchMedia('(orientation:landscape)').matches) { k = 'N'; v.style.cssText = 'width:' + w + 'px;height:' + h + 'px;transform:none'; }
@@ -556,9 +563,10 @@ async function mountPlayer(id, title, host, ovEl) {      // host/ovEl opcionais:
     host: 'https://www.youtube-nocookie.com', videoId: id, width: '100%', height: '100%',
     playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, modestbranding: 1, iv_load_policy: 3, playsinline: 1, cc_load_policy: 0, origin: location.origin },
     events: {
-      onReady: () => { if (dead) return; clearInterval(tmr); tmr = setInterval(tick, 250); tick(); },     // pronto, mas PARADO: só toca quando a pessoa tocar no play
+      onReady: () => { if (dead) return; fit(); clearInterval(tmr); tmr = setInterval(tick, 250); tick(); },     // pronto, mas PARADO: só toca quando a pessoa tocar no play
       onStateChange: (e) => {
         const s = e.data;
+        fit();
         v.classList.toggle('playing', s === 1); v.classList.toggle('buf', s === 3);
         if (s === 1) { showBar(); $('.evpsw').classList.remove('on'); }
         if (s === 2 || s === 0) { v.classList.remove('hide'); clearTimeout(hideT); }

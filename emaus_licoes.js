@@ -474,8 +474,16 @@ function startPre() {
 function hideCount() { const c = g$('#lcCount'); c.hidden = true; c.classList.remove('warn', 'crit'); }
 function startAnswerCountdown() {
   const a = S.adv; if (!a) return;
+  // o Narrador contou o contexto e calou sem perguntar? (sem "?" na fala) → pede a pergunta, UMA vez por pergunta, antes de contar o tempo
+  a.qfix = a.qfix || {};
+  if (a.phase === 'asking' && a.n >= 1 && (a.masterBuf || '').length > 20 && !/\?/.test(a.masterBuf) && !a.qfix[a.n]) {
+    a.qfix[a.n] = 1;
+    sendNote(`[SISTEMA] Você terminou sem fazer a pergunta. Diga AGORA, só a pergunta ${a.n} de ${TOTAL}, clara, em forma de pergunta, terminando com \"Qual é a sua resposta?\", e CALE-SE.`, true);
+    return;
+  }
   a.phase = 'answering'; a.vadN = 0; a.cdEnd = Date.now() + a.L.seg * 1000;
   const c = g$('#lcCount'); c.hidden = false; c.classList.remove('warn', 'crit'); c.dataset.max = a.L.seg;
+  setOrb('listening', 'Sua vez · fale a sua resposta');
   updateCount();
 }
 function updateCount() {

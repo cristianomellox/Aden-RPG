@@ -39,13 +39,16 @@ function nextMeeting() {
   if (ahead === 0 && t.min >= h.toMin(mc.end)) ahead = 7;          // hoje já acabou: a próxima é a da semana que vem
   return dayAdd(t.day, ahead);
 }
+/* A próxima reunião só aparece na lista a partir da SEXTA-feira 00:00 (Brasília) que antecede a terça (dia da reunião − 4). */
+const showTs = (day) => Date.parse(dayAdd(day, -4) + 'T00:00:00-03:00');
+const notShown = (day) => !ended(day) && Date.now() < showTs(day);
 function allMeetingDays() {   // todas as reuniões desde FIRST_DAY até a próxima (usado só na busca)
-  const out = []; let d = nextMeeting();
+  const out = []; let d = nextMeeting(); if (notShown(d)) d = dayAdd(d, -7);
   while (d >= FIRST_DAY && out.length < 200) { out.push(d); d = dayAdd(d, -7); }
   return out;
 }
 function meetingDays() {      // [próxima reunião, e as 4 anteriores]
-  const f = nextMeeting();
+  let f = nextMeeting(); if (notShown(f)) f = dayAdd(f, -7);      // antes da sexta, a lista começa na última reunião que já passou
   return [0, 1, 2, 3, 4].map((i) => dayAdd(f, -7 * i)).filter((d) => d >= FIRST_DAY);   // até 5; só chega a 5 quando a 5ª for FIRST_DAY
 }
 function ended(day) {
@@ -156,7 +159,7 @@ function openList() { q('#rvSearch').value = ''; renderList(); warm(); }
    enchendo (esquerda → direita) com um líquido translúcido; o preenchimento começa quando a reunião anterior termina. */
 const spTs = (day, hm) => Date.parse(day + 'T' + (hm || '00:00') + ':00-03:00');        // Brasília = UTC-3 (sem horário de verão)
 const unlockTs = (day) => spTs(dayAdd(day, -1), '00:00');
-const startTs = (day) => spTs(dayAdd(day, -7), H().mc().end);
+const startTs = (day) => showTs(day);                  // o líquido começa a encher quando o card aparece (sexta 00:00)
 const isLocked = (day) => !ended(day) && Date.now() < unlockTs(day);
 const fillOf = (day) => { const a = startTs(day), b = unlockTs(day); return Math.max(0, Math.min(1, (Date.now() - a) / (b - a))); };
 function parts(ms) {
@@ -319,7 +322,11 @@ function renderList() {
   const today = H().sp(Date.now()).day;
   q('#rvList').innerHTML = meetingDays().map((d, i) => card(d, i, today)).join('');
   rvAttach(); startTick();
+  clearTimeout(showT);                                     // na sexta 00:00 o card da próxima reunião aparece sozinho
+  const nx = nextMeeting();
+  if (notShown(nx)) showT = setTimeout(() => { if (q('#rvList')) renderList(); }, Math.min(showTs(nx) - Date.now() + 1000, 2147483000));
 }
+let showT = 0;
 
 /* ---------- busca: pela data ou pelo conteúdo do tema (sem Supabase: cópias do aparelho + arquivos do repositório) ---------- */
 const TXT = {};                                            // day → { k, raw, n }  (texto do tema, normalizado)

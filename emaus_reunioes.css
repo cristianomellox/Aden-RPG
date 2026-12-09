@@ -179,3 +179,38 @@
 .rvliq{display:none;position:absolute;left:0;top:0;bottom:0;width:var(--fill,0%);z-index:0;pointer-events:none;
   background:linear-gradient(90deg,rgba(255,210,63,.10),rgba(255,210,63,.30));border-right:2px solid rgba(255,214,90,.8);box-shadow:6px 0 18px rgba(255,210,63,.35);transition:width 1s linear}
 .rvc.nogl .rvliq{display:block}
+
+/* ---------- LOUVOR DA NOITE (tela com o palco das cifras ao fundo + formulário do editor) ---------- */
+#rnLouv{z-index:355;background:#02030a;overflow:hidden}
+#rnLouv.evfull{z-index:358}
+.lvstage{position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse at 50% 16%,rgba(78,58,22,.55) 0%,#07070f 52%,#02030a 100%)}
+.lvstage canvas{width:100%;height:100%;display:block}
+.lvveil{position:absolute;inset:0;z-index:1;pointer-events:none;background:
+  linear-gradient(to bottom,rgba(0,0,0,.40),rgba(0,0,0,.26) 28%,rgba(0,0,0,.26) 66%,rgba(0,0,0,.58)),
+  linear-gradient(90deg,rgba(0,0,0,.18),rgba(0,0,0,.50) calc(50% - 400px),rgba(0,0,0,.50) calc(50% + 400px),rgba(0,0,0,.18))}
+.lvtop,.lvscroll,.lvbar{position:relative;z-index:2}
+.lvtop{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;flex:none;background:linear-gradient(to bottom,rgba(0,0,0,.7),transparent)}
+.lvtop button{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;padding:0;background:rgba(12,12,12,.8);border:1px solid var(--gold);color:var(--gold2)}
+.lvtop svg{width:18px;height:18px;stroke-width:2.4}
+.lvtop .lvn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--serif);font-weight:700;font-size:1rem;color:var(--gold2);letter-spacing:.04em}
+.lvscroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.lvbody{--lfs:20px;max-width:720px;margin:0 auto;padding:6px 20px 48px;color:#fff;font-family:Georgia,'Times New Roman',serif;font-size:var(--lfs);line-height:1.6;text-align:left;overflow-wrap:anywhere}
+.lvpl{margin:6px 0 4px}.lvpl .vp{margin-top:0}
+/* título no mesmo estilo do h1 do tema */
+.lvh{font-family:var(--serif);font-weight:700;font-size:1.6em;line-height:1.25;color:#22a553;border-bottom:1px solid #123d1f;padding-bottom:.3em;margin:.9em 0 .9em;text-align:left;text-shadow:0 2px 10px #000,0 0 14px rgba(0,0,0,.9)}
+.lvly{text-align:left;text-shadow:0 1px 2px #000,0 0 12px rgba(0,0,0,.9)}
+.lvst{margin:0 0 1.35em}
+.lvl{white-space:pre-wrap;text-align:left}
+.lvlb{margin:0 0 .35em;font-family:var(--serif);font-weight:700;font-size:.72em;letter-spacing:.2em;text-transform:uppercase;color:var(--gold2)}
+.lvbar{background:rgba(5,5,5,.78);border-top-color:rgba(217,180,90,.3)}
+.lvbar button{border-color:var(--gold);color:var(--gold2)}
+.lvbar .tmsz{color:var(--gold2)}
+/* formulário */
+#lvForm{z-index:357;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.8);overflow-y:auto}
+#lvForm .rnbox{max-height:100%;overflow-y:auto}
+#lvForm label{display:block;margin:12px 2px 5px;font-size:.78rem;letter-spacing:.06em;color:var(--mut);text-align:left}
+#lvForm input{width:100%;background:#0b0a11;color:#fff;border:1px solid #2c2838;border-radius:14px;padding:12px 14px;font:inherit;font-size:16px;line-height:1.45;outline:none;transition:border-color .2s,box-shadow .2s;color-scheme:dark}
+#lvForm input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,180,90,.16)}
+#lvForm textarea{min-height:220px;text-align:left}
+#lvForm .lvhint{margin:5px 2px 0;font-size:.74rem;color:var(--mut);line-height:1.4;text-align:left}
+#lvForm .busy{opacity:.6;pointer-events:none}

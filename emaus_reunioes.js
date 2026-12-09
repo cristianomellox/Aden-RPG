@@ -1,8 +1,8 @@
 // =====================================================================
-// emaus_reunioes.js — REUNIÕES do Emaús: lista (Entrar), Tema (PDF → texto), Pedidos de Oração, Resumo em Vídeo.
+// emaus_reunioes.js — REUNIÕES do Emaús: lista (Entrar), Tema (PDF → texto), Pedidos de Oração, Louvor da Noite (letra + vídeo), Resumo em Vídeo.
 // Usa as globais do emaus.html: $, rpc, sess, modal, LS, e window.Emaus (go/back/esc/avHTML/me/sp/toMin/mc/forbidden/relogin).
 // Banco: emaus_reunioes.sql. O PDF NUNCA vai para o servidor: o texto é extraído aqui (pdf.js) e enviado já estruturado.
-// ARQUIVO NO REPOSITÓRIO: ao finalizar, o editor baixa /data/reunioes/AAAA-MM-DD.json (tema + vídeo; SEM pedidos de oração).
+// ARQUIVO NO REPOSITÓRIO: ao finalizar, o editor baixa /data/reunioes/AAAA-MM-DD.json (tema + vídeo + louvor; SEM pedidos de oração).
 // Reuniões passadas leem esse arquivo (estático, sem egress do Supabase); sem arquivo, vale a lógica antiga (cache do aparelho).
 // =====================================================================
 
@@ -22,6 +22,8 @@ const SV = {
   up: '<svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>',
   link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>',
   play: '<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
   candle: '<svg viewBox="0 0 64 64"><path d="M32 6c5 7 7 11 7 15a7 7 0 01-14 0c0-4 2-8 7-15zM22 34h20v22H22zM18 56h28"/></svg>',
 };
 
@@ -53,7 +55,10 @@ function ended(day) {
 
 /* ---------- localStorage: no máximo as 5 últimas reuniões ---------- */
 const KEY = 'emaus.rn';
-const empty = () => ({ theme: null, theme_name: null, video: null, pedidos: [] });
+const empty = () => ({ theme: null, theme_name: null, video: null, louvor: null, lver: null, pedidos: [] });
+/* Louvor da Noite: { title, video (id ou ''), lyrics } — qualquer origem (servidor, aparelho, repositório) passa por aqui */
+const normLouvor = (o) => (o && typeof o.lyrics === 'string' && o.lyrics.trim()
+  ? { title: String(o.title || '').slice(0, 120), video: /^[A-Za-z0-9_-]{11}$/.test(o.video || '') ? o.video : '', lyrics: o.lyrics.slice(0, 20000) } : null);
 function store() {
   const u = uid();
   try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && u && o.u === u && o.m) return o; } catch (_) {}
@@ -88,8 +93,8 @@ async function archGet(day) {
     const r = await fetch(ARCH_DIR + day + '.json', { cache: 'no-cache' });   // revalida (304 barato): correções no repositório aparecem
     if (r.ok) {
       const j = await r.json();                            // hospedagem que devolve HTML no lugar do 404 cai no catch
-      if (j && j.v === 1 && j.day === day && (Array.isArray(j.theme) || /^[A-Za-z0-9_-]{11}$/.test(j.video || ''))) {
-        d = { theme: Array.isArray(j.theme) && j.theme.length ? j.theme : null, theme_name: j.theme_name || null, ver: null, video: j.video || null, pedidos: [] };
+      if (j && j.v === 1 && j.day === day && (Array.isArray(j.theme) || /^[A-Za-z0-9_-]{11}$/.test(j.video || '') || normLouvor(j.louvor))) {
+        d = { theme: Array.isArray(j.theme) && j.theme.length ? j.theme : null, theme_name: j.theme_name || null, ver: null, video: j.video || null, louvor: normLouvor(j.louvor), lver: null, pedidos: [] };
       }
     }
   } catch (_) {}
@@ -117,13 +122,16 @@ function merge(day, r) {           // resposta do servidor → aparelho
     return { d, fin: true };
   }
   const keep = r.theme_same && had && had.d.theme;          // tema não mudou: usa a cópia do aparelho (não baixa de novo)
-  const d = { theme: keep ? had.d.theme : (r.theme || null), theme_name: r.theme_name || null, ver: r.ver || null, video: r.video || null, pedidos: r.pedidos || [] };
+  const lkeep = r.louvor_same && had && had.d.louvor;       // louvor não mudou: usa a cópia do aparelho
+  const d = { theme: keep ? had.d.theme : (r.theme || null), theme_name: r.theme_name || null, ver: r.ver || null, video: r.video || null,
+              louvor: lkeep ? had.d.louvor : normLouvor(r.louvor), lver: r.lver || null, pedidos: r.pedidos || [] };
   lsSave(day, d, false);
   return { d, fin: false };
 }
 async function fetchDay(day) {
   const had = lsGet(day), args = { p_day: day };
   if (had && !had.fin && had.d.theme && had.d.ver) args.p_ver = had.d.ver;      // só baixa o tema se ele mudou
+  if (had && !had.fin && had.d.louvor && had.d.lver) args.p_lver = had.d.lver;   // idem para a letra do louvor
   const r = await rpc('emaus_reuniao_get', callArgs(args));
   return merge(day, r || {});
 }
@@ -405,6 +413,7 @@ function paintMeet() {
   else chip.hidden = true;
   q('#rmTemaSt').textContent = nT ? (ed ? 'Ver ou enviar PDF' : 'Ler o tema') : (ed ? 'Enviar o PDF' : (R.fin ? 'Não salvo aqui' : 'Ainda não enviado'));
   q('#rmOraSt').textContent = R.fin ? 'Não exibidos' : nP ? nP + (nP === 1 ? ' pedido' : ' pedidos') : 'Nenhum pedido';
+  q('#rmLouSt').textContent = d.louvor ? (ed ? 'Ver ou editar' : 'Ver a letra') : (ed ? 'Adicionar a letra' : (R.fin ? 'Não salvo aqui' : 'Ainda não publicado'));
   q('#rmVidSt').textContent = d.video ? (ed ? 'Assistir ou trocar' : 'Assistir') : (ed ? 'Adicionar o link' : (R.fin ? 'Não salvo aqui' : 'Ainda não publicado'));
   q('#rmFinish').hidden = !(ed && !R.fin);
   q('#rnMeet').classList.toggle('rfin', R.fin);
@@ -800,6 +809,113 @@ q('#pedSend').addEventListener('click', async () => {
 });
 
 /* =====================================================================
+   LOUVOR DA NOITE — título + letra (alinhada à esquerda) + vídeo opcional no topo (player das Eventos) sobre o palco das cifras
+   ===================================================================== */
+const LB = /^(?:\[[^\]]{1,40}\]|[\[(]?\s*(?:pr[eé][\s-]*)?(?:refr[aã]o|coro|ponte|verso|estrofe|intro(?:du[cç][aã]o)?|final|solo|interl[uú]dio|instrumental|bridge|chorus|verse|tag|outro)\s*\d*\s*[\])]?\s*:?\s*(?:\(?\s*\d+\s*x\s*\)?)?)$/i;
+function lyricsHTML(text) {                                // estrofes = blocos separados por linha em branco; [Refrão] etc. viram rótulos
+  return String(text || '').replace(/\r/g, '').split(/\n[ \t]*\n+/).map((b) => {
+    const ls = b.split('\n').map((x) => x.replace(/\s+$/, '')).filter((x) => x.trim());
+    if (!ls.length) return '';
+    return '<div class="lvst">' + ls.map((ln) => {
+      const t = ln.trim();
+      return LB.test(t) ? '<div class="lvlb">' + esc(t.replace(/^\[\s*(.*?)\s*\]$/, '$1').replace(/^\(\s*(.*?)\s*\)$/, '$1').replace(/\s*:$/, '')) + '</div>' : '<div class="lvl">' + esc(ln) + '</div>';
+    }).join('') + '</div>';
+  }).join('');
+}
+const LV_MIN = 14, LV_MAX = 36;
+let lvs = (() => { const n = parseInt(LS.get('emaus.lv.fs'), 10); return n >= LV_MIN && n <= LV_MAX ? n : 20; })();
+function lvApply(n) {
+  lvs = Math.max(LV_MIN, Math.min(LV_MAX, n)); LS.set('emaus.lv.fs', String(lvs));
+  q('#lvBody').style.setProperty('--lfs', lvs + 'px');
+  q('#lvSz').textContent = Math.round(lvs / 20 * 100) + '%';
+  q('#lvMinus').disabled = lvs <= LV_MIN; q('#lvPlus').disabled = lvs >= LV_MAX;
+}
+q('#lvMinus').onclick = () => lvApply(lvs - 2);
+q('#lvPlus').onclick = () => lvApply(lvs + 2);
+q('#lvClose').onclick = () => q('#rnLouv').classList.remove('open');
+/* qualquer caminho que feche a janela (botão, voltar do aparelho, rota): para o vídeo e desliga o palco */
+new MutationObserver(() => {
+  if (q('#rnLouv').classList.contains('open')) return;
+  const E = window.EmausEv; if (E && E.killPlayer) E.killPlayer();
+  const F = window.EmausLouvorFX; if (F) F.stop();
+}).observe(q('#rnLouv'), { attributes: true, attributeFilter: ['class'] });
+
+function viewLouvor() {
+  const l = R.d.louvor;
+  if (!l) return noContent('Louvor da Noite');
+  q('#lvBody').innerHTML = (l.video ? '<div class="lvpl" id="lvPl"></div>' : '') +
+    '<h1 class="lvh">' + esc(l.title || 'Louvor da Noite') + '</h1><div class="lvly">' + lyricsHTML(l.lyrics) + '</div>';
+  lvApply(lvs);
+  q('#rnLouv').classList.add('open');
+  q('#lvScroll').scrollTop = 0;
+  const F = window.EmausLouvorFX; if (F) F.start(q('#lvStage'), q('#lvScroll'));
+  const E = window.EmausEv;
+  if (l.video && E && E.mountPlayer) E.mountPlayer(l.video, l.title || 'Louvor da Noite', q('#lvPl'), q('#rnLouv'));   // NÃO começa sozinho
+}
+q('#rmLou').addEventListener('click', () => {
+  if (R.editor) {
+    return mini('Louvor da Noite', [
+      { label: 'Ver', svg: SV.eye, fn: viewLouvor },
+      { label: R.d.louvor ? 'Editar' : 'Adicionar', svg: R.d.louvor ? SV.edit : SV.plus, fn: openLouvForm },
+    ]);
+  }
+  viewLouvor();
+});
+
+/* formulário do editor */
+const lfT = q('#lvfTitle'), lfV = q('#lvfVid'), lfX = q('#lvfTxt');
+const lfCnt = () => { q('#lvfCnt').textContent = lfX.value.length + '/6000'; };
+lfX.addEventListener('input', lfCnt);
+function openLouvForm() {
+  if (!R.editor) return;
+  const l = R.d.louvor;
+  q('#lvfT').textContent = l ? 'Editar louvor' : 'Adicionar louvor';
+  lfT.value = l ? l.title : ''; lfV.value = l && l.video ? 'https://youtu.be/' + l.video : ''; lfX.value = l ? l.lyrics : '';
+  q('#lvfErr').textContent = ''; lfCnt(); q('#lvForm').classList.add('open');
+  setTimeout(() => lfT.focus(), 200);
+}
+q('#lvfX').onclick = () => q('#lvForm').classList.remove('open');
+q('#lvfNo').onclick = () => q('#lvfX').click();
+q('#lvForm').addEventListener('click', (e) => { if (e.target.id === 'lvForm') q('#lvfX').click(); });
+q('#lvfOk').addEventListener('click', async () => {
+  const err = (m) => { q('#lvfErr').textContent = m; };
+  const title = lfT.value.trim(), raw = lfV.value.trim(), lyrics = lfX.value.replace(/\r/g, '').trim(), day = R.day;
+  const had = R.d.louvor;
+  if (!title && !raw && !lyrics) {                         // tudo em branco: remover o louvor
+    if (!had) return err('Escreva o título e a letra da música.');
+    const ok = await modal('Remover louvor', 'Os campos em branco removem o louvor desta reunião. Deseja remover?', [['Cancelar', 0, 'sec'], ['Remover', 1]]);
+    if (ok !== 1) return;
+  } else {
+    if (!title) return err('Escreva o título da música.');
+    if (!lyrics) return err('Escreva a letra da música.');
+  }
+  const vid = raw ? ytId(raw) : '';
+  if (raw && !vid) return err('Cole um link válido do YouTube (youtube.com/watch?v=… ou youtu.be/…).');
+  const next = title || lyrics ? { title, video: vid || '', lyrics } : null;
+  if (R.fin) {                                             // finalizada: só local + arquivo atualizado
+    R.d.louvor = next; R.d.pedidos = []; lsSave(day, R.d, true); paintMeet(); q('#lvfX').click();
+    await exportMeet(day);
+    return;
+  }
+  if (!navigator.onLine) return err('Sem internet. Conecte-se para salvar o louvor.');
+  const b = q('#lvfOk'); b.classList.add('busy'); err('');
+  try {
+    const r = await rpc('emaus_reuniao_set_louvor', callArgs({ p_day: day, p_title: title, p_video: vid || '', p_lyrics: lyrics }));
+    b.classList.remove('busy');
+    if (r && r.status === 'finished') return err('Esta reunião já foi finalizada: não dá mais para editar.');
+    if (!r || r.status !== 'ok') return err('Não foi possível salvar agora.');
+    if (R.day === day) { R.d.louvor = next; R.d.lver = (r && r.lver) || null; lsSave(day, R.d, false); paintMeet(); }
+    q('#lvfX').click();
+    const c = await modal(next ? (had ? 'Louvor atualizado!' : 'Louvor publicado!') : 'Louvor removido', next ? 'A letra já está disponível para todos.' : 'O louvor foi removido desta reunião.', next ? [['Ver agora', 1]] : [['Ok', 1]], 'ok');
+    if (next && c === 1 && R.day === day) viewLouvor();
+  } catch (e) {
+    b.classList.remove('busy');
+    if (onForbidden(e)) return;
+    err(/forbidden|42501/i.test(String(e && e.message)) ? 'Só editores podem editar o louvor.' : /function|schema|not find/i.test(String(e && e.message)) ? 'O servidor ainda não aceita o louvor (falta atualizar o SQL).' : 'Não foi possível salvar agora. Tente de novo.');
+  }
+});
+
+/* =====================================================================
    RESUMO EM VÍDEO — link do YouTube (curto ou longo) + player próprio
    ===================================================================== */
 function ytId(s) {
@@ -828,7 +944,7 @@ q('#rmVid').addEventListener('click', () => {
 /* editor mexeu numa reunião JÁ FINALIZADA (só existe no aparelho/repositório): baixa o arquivo atualizado para ir ao repositório */
 async function exportMeet(day) {
   const d = R.d, name = day + '.json';
-  const file = { v: 1, kind: 'reuniao', day, theme_name: d.theme_name || null, theme: d.theme || null, video: d.video || null };
+  const file = { v: 1, kind: 'reuniao', day, theme_name: d.theme_name || null, theme: d.theme || null, video: d.video || null, louvor: d.louvor || null };
   saveJSON(file, name);
   for (;;) {
     const c = await modal('Arquivo baixado', 'O conteúdo foi atualizado neste aparelho. Guarde “' + name + '” em data/reunioes/ do repositório (substituindo o anterior) para todos verem a versão nova.', [['Baixar de novo', 2, 'sec'], ['Ok', 1]]);
@@ -1032,7 +1148,7 @@ q('#vpFs').addEventListener('click', () => { VF.full = !VF.full; vpFrame(); show
 q('#rmFinish').addEventListener('click', async () => {
   if (!R.editor || R.fin) return;
   const day = R.day;
-  const ok = await modal('Finalizar reunião', 'Antes de apagar, o app vai baixar o arquivo ' + day + '.json com o tema e o vídeo de ' + fmtBR(day) + '. Coloque-o na pasta data/reunioes/ do repositório para o conteúdo ficar disponível para sempre. Os pedidos de oração NÃO entram no arquivo e serão apagados do servidor. Deseja continuar?', [['Cancelar', 0, 'sec'], ['Continuar', 1]]);
+  const ok = await modal('Finalizar reunião', 'Antes de apagar, o app vai baixar o arquivo ' + day + '.json com o tema, o louvor e o vídeo de ' + fmtBR(day) + '. Coloque-o na pasta data/reunioes/ do repositório para o conteúdo ficar disponível para sempre. Os pedidos de oração NÃO entram no arquivo e serão apagados do servidor. Deseja continuar?', [['Cancelar', 0, 'sec'], ['Continuar', 1]]);
   if (ok !== 1) return;
   if (!navigator.onLine) return modal('Sem conexão', 'Conecte-se à internet para finalizar a reunião.', [['Ok', 1]], 'err');
   modal('Preparando o arquivo…', '', [], 'spin');
@@ -1040,13 +1156,13 @@ q('#rmFinish').addEventListener('click', async () => {
   try { snap = await rpc('emaus_reuniao_get', callArgs({ p_day: day, p_ver: null })); }      // só leitura: nada foi apagado ainda
   catch (err) { hideMd(); if (!onForbidden(err)) modal('Não foi possível finalizar', 'Verifique a conexão e tente de novo.', [['Ok', 1]], 'err'); return; }
   hideMd();
-  const has = snap && !snap.finished && ((snap.theme && snap.theme.length) || snap.video);
+  const has = snap && !snap.finished && ((snap.theme && snap.theme.length) || snap.video || snap.louvor);
   if (has) {
-    const file = { v: 1, kind: 'reuniao', day, theme_name: snap.theme_name || null, theme: snap.theme || null, video: snap.video || null };
+    const file = { v: 1, kind: 'reuniao', day, theme_name: snap.theme_name || null, theme: snap.theme || null, video: snap.video || null, louvor: normLouvor(snap.louvor) };
     const name = day + '.json';
     saveJSON(file, name);
     for (;;) {                                             // só apaga depois que o editor confirmar que guardou o arquivo
-      const c = await modal('Arquivo baixado', 'Confira se “' + name + '” foi salvo no aparelho e guarde-o em data/reunioes/ do repositório. Só confirme depois disso: ao finalizar, o tema e o vídeo saem do servidor.', [['Cancelar', 0, 'sec'], ['Baixar de novo', 2, 'sec'], ['Já guardei, finalizar', 1]]);
+      const c = await modal('Arquivo baixado', 'Confira se “' + name + '” foi salvo no aparelho e guarde-o em data/reunioes/ do repositório. Só confirme depois disso: ao finalizar, o tema, o louvor e o vídeo saem do servidor.', [['Cancelar', 0, 'sec'], ['Baixar de novo', 2, 'sec'], ['Já guardei, finalizar', 1]]);
       if (c === 2) { saveJSON(file, name); continue; }
       if (c !== 1) return;
       break;
@@ -1056,10 +1172,10 @@ q('#rmFinish').addEventListener('click', async () => {
   try {
     const r = await rpc('emaus_reuniao_finish', callArgs({ p_day: day }));
     hideMd();
-    const d = { theme: r.theme || null, theme_name: r.theme_name || null, video: r.video || null, pedidos: [] };
+    const d = { theme: r.theme || null, theme_name: r.theme_name || null, video: r.video || null, louvor: normLouvor(r.louvor), lver: null, pedidos: [] };
     lsSave(day, d, true);
     if (R.day === day) { R.d = d; R.fin = true; paintMeet(); paintMural(); }
-    modal('Reunião finalizada', has ? 'Os dados saíram do servidor. Faça o commit de ' + day + '.json em data/reunioes/ para o conteúdo continuar disponível para todos.' : 'Os dados foram removidos do servidor. Não havia tema nem vídeo para arquivar.', [['Ok', 1]], 'ok');
+    modal('Reunião finalizada', has ? 'Os dados saíram do servidor. Faça o commit de ' + day + '.json em data/reunioes/ para o conteúdo continuar disponível para todos.' : 'Os dados foram removidos do servidor. Não havia tema, louvor nem vídeo para arquivar.', [['Ok', 1]], 'ok');
   } catch (err) {
     hideMd();
     if (!onForbidden(err)) modal('Não foi possível finalizar', 'Verifique a conexão e tente de novo.', [['Ok', 1]], 'err');

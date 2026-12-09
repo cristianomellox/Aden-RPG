@@ -458,9 +458,10 @@ const PLAYER = `
 </div>`;
 let player = null;
 function killPlayer() { if (player) { try { player.destroy(); } catch (_) {} player = null; } }
-async function mountPlayer(id, title) {
+async function mountPlayer(id, title, host, ovEl) {      // host/ovEl opcionais: o Louvor da Noite (Reuniões) reaproveita este player
   killPlayer();
-  const hostEl = q('#evPl'); if (!hostEl) return;
+  const hostEl = host || q('#evPl'); if (!hostEl) return;
+  const ovr = ovEl || q('#rnEvento');
   hostEl.innerHTML = PLAYER;
   const v = hostEl.querySelector('.vp'), $ = (s) => v.querySelector(s);
   let yt = null, tmr = 0, hideT = 0, drag = false, seekT = 0, full = false, k = 'N', dead = false;
@@ -470,7 +471,7 @@ async function mountPlayer(id, title) {
   const showBar = () => { v.classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => v.classList.add('hide'), 2800); };
   const frame = () => {                                        // tela cheia: em retrato gira 90° por CSS (igual às Reuniões)
     if (dead) return;
-    q('#rnEvento').classList.toggle('evfull', full);          // tela cheia fica acima de tudo
+    ovr.classList.toggle('evfull', full);          // tela cheia fica acima de tudo
     if (!full) { v.classList.remove('full'); v.style.cssText = ''; k = 'N'; $('.evpRot').hidden = true; return; }
     const w = innerWidth, h = innerHeight; v.classList.add('full');
     if (matchMedia('(orientation:landscape)').matches) { k = 'N'; v.style.cssText = 'width:' + w + 'px;height:' + h + 'px;transform:none'; }
@@ -545,7 +546,7 @@ async function mountPlayer(id, title) {
       dead = true; clearInterval(tmr); clearTimeout(hideT);
       removeEventListener('resize', onRes); removeEventListener('orientationchange', onOri);
       try { if (yt && yt.destroy) yt.destroy(); } catch (_) {}
-      yt = null; v.className = 'vp'; v.style.cssText = ''; q('#rnEvento').classList.remove('evfull');
+      yt = null; v.className = 'vp'; v.style.cssText = ''; ovr.classList.remove('evfull');
       if (hostEl.isConnected) hostEl.innerHTML = '';
     },
   };
@@ -570,5 +571,5 @@ async function mountPlayer(id, title) {
 
 /* ---------- API ---------- */
 const pend = (window.EmausEv && window.EmausEv.q) || [];
-window.EmausEv = { openList, openEvent };
+window.EmausEv = { openList, openEvent, mountPlayer, killPlayer };
 pend.forEach(([fn, a]) => { try { window.EmausEv[fn](...a); } catch (e) { console.warn('EmausEv', fn, e); } });

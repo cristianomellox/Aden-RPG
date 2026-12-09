@@ -387,6 +387,14 @@ video(){ /* tela dourada com botão de play e barra de progresso */
   const bar=me(BX(1,.05,.03),mat(0xf0c850,.6,.3,{emissive:0xffc94a,emissiveIntensity:.7}),0,-.33,.1);bar.geometry.translate(.5,0,0);bar.position.x=-.5;sc.add(bar);
   g.add(sc,me(CY(.07,.07,.3,14),BRONZE,0,-.52,0),me(CY(.4,.46,.08,32),GOLD,0,-.72,0));
   return{g,fit:.92,tick(t){g.rotation.y=Math.sin(t*.8)*.5;g.rotation.x=-.06;play.scale.setScalar(1+.1*Math.sin(t*3));bar.scale.x=Math.max(.02,(t*.3)%1)}}},
+louvor(){ /* duas colcheias douradas que balançam e brilham */
+  const g=new T.Group(),m=new T.Group();g.add(m);
+  const hd=(x,y)=>{const h=me(new T.SphereGeometry(.2,24,18),GOLD,x,y,0);h.scale.set(1.25,.9,.8);h.rotation.z=.4;return h};
+  const GL=mat(0xf0c850,.6,.3,{emissive:0xffc94a,emissiveIntensity:.4});
+  m.add(hd(-.45,-.5),hd(.4,-.68),me(BX(.07,1.25,.07),BRONZE,-.28,.12,0),me(BX(.07,1.25,.07),BRONZE,.57,-.06,0));
+  const bm=me(BX(.95,.16,.08),GL,.15,.74,0,0,0,-.2);m.add(bm);
+  m.rotation.z=.08;
+  return{g,fit:.9,tick(t){g.rotation.y=Math.sin(t*.8)*.5;g.rotation.x=-.08;m.position.y=Math.sin(t*2.4)*.05;GL.emissiveIntensity=.5+.5*Math.max(0,Math.sin(t*3))}}},
 eventos(){ /* megafone dourado com ondas de som */
   const g=new T.Group(),m=new T.Group();g.add(m);
   m.add(me(CY(.2,.2,.5,24),BRONZE,-.55,0,0,0,0,-Math.PI/2),me(CY(.68,.22,.8,36),GOLD,.1,0,0,0,0,-Math.PI/2),me(new T.TorusGeometry(.68,.05,12,40),PEARL,.5,0,0,0,Math.PI/2,0),me(BX(.17,.5,.17),DARK,-.32,-.42,0,0,0,.25));
@@ -740,6 +748,7 @@ raf=requestAnimationFrame(frame);
   <div class="pfcards" style="margin-top:22px">
     <button class="pc" id="rmTema"><span class="ic3" data-i3="tema"><svg viewBox="0 0 64 64"><path d="M14 6h28l10 10v42H14zM42 6v10h10M22 28h24M22 38h24M22 48h14"/></svg></span><span class="pcn">Tema</span><span class="pcs" id="rmTemaSt">&nbsp;</span></button>
     <button class="pc" id="rmOra"><span class="ic3" data-i3="oracao"><svg viewBox="0 0 64 64"><path d="M32 6c5 7 7 11 7 15a7 7 0 01-14 0c0-4 2-8 7-15zM22 34h20v22H22zM18 56h28"/></svg></span><span class="pcn">Pedidos de Oração</span><span class="pcs" id="rmOraSt">&nbsp;</span></button>
+    <button class="pc" id="rmLou"><span class="ic3" data-i3="louvor"><svg viewBox="0 0 64 64"><path d="M26 46V14l26-6v32"/><circle cx="19" cy="46" r="7"/><circle cx="45" cy="40" r="7"/></svg></span><span class="pcn">Louvor da Noite</span><span class="pcs" id="rmLouSt">&nbsp;</span></button>
     <button class="pc" id="rmVid"><span class="ic3" data-i3="video"><svg viewBox="0 0 64 64"><rect x="6" y="12" width="52" height="38" rx="6"/><path d="M26 22l16 9-16 9zM20 58h24"/></svg></span><span class="pcn">Resumo em Vídeo</span><span class="pcs" id="rmVidSt">&nbsp;</span></button>
   </div>
   <div class="rmfin"><button class="btn sec" id="rmFinish" hidden>Finalizar reunião</button></div>
@@ -954,6 +963,27 @@ raf=requestAnimationFrame(frame);
   <button id="evfX" hidden></button>
 </div></div>
 
+<!-- LOUVOR DA NOITE · tela (palco das cifras ao fundo, vídeo no topo, letra à esquerda) -->
+<div class="ov" id="rnLouv">
+  <div class="lvstage" id="lvStage" aria-hidden="true"></div><div class="lvveil" aria-hidden="true"></div>
+  <div class="lvtop"><button id="lvClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button><div class="lvn">Louvor da Noite</div></div>
+  <div class="lvscroll" id="lvScroll"><div class="lvbody" id="lvBody"></div></div>
+  <div class="tmbar lvbar"><button id="lvMinus" aria-label="Diminuir a letra"><span class="a1">A</span><span style="margin-left:2px">−</span></button><span class="tmsz" id="lvSz">100%</span><button id="lvPlus" aria-label="Aumentar a letra"><span class="a2">A</span><span style="margin-left:2px">+</span></button></div>
+</div>
+
+<div class="ov" id="lvForm"><div class="rnbox">
+  <div class="ct" id="lvfT">Adicionar louvor</div>
+  <label for="lvfTitle">Título da música</label><input id="lvfTitle" type="text" maxlength="120" autocomplete="off" placeholder="Ex.: Aleluia">
+  <label for="lvfVid">Vídeo do YouTube (opcional)</label><input id="lvfVid" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="youtube.com/watch?v=… ou youtu.be/…">
+  <div class="lvhint">O vídeo aparece no topo e não começa sozinho: quem abrir toca quando quiser.</div>
+  <label for="lvfTxt">Letra</label><textarea id="lvfTxt" maxlength="6000" placeholder="[Verso]&#10;Primeira linha&#10;Segunda linha&#10;&#10;[Refrão]&#10;…"></textarea>
+  <div class="lvhint">Deixe uma linha em branco entre as estrofes. Uma linha como [Refrão] ou [Ponte] vira um subtítulo. Para remover o louvor, apague todos os campos.</div>
+  <div class="rncnt"><span></span><span id="lvfCnt">0/6000</span></div>
+  <div class="rnerr" id="lvfErr" role="alert"></div>
+  <div class="row-btns"><button class="btn sec" id="lvfNo">Cancelar</button><button class="btn" id="lvfOk">Salvar</button></div>
+  <button id="lvfX" hidden></button>
+</div></div>
+
 <div class="ov" id="rnVid"><div class="vpw">
   <div class="pht"><span>&nbsp;</span><button id="vpClose" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
   <div class="vptt"><b id="vpTitle">Resumo da reunião</b><span id="vpSub"></span></div>
@@ -1011,6 +1041,7 @@ raf=requestAnimationFrame(frame);
 <script type="module" src="/emaus_licoes.js"></script>
 <script type="module" src="/emaus_fx.js"></script>
 <script type="module" src="/emaus_reunioes.js"></script>
+<script type="module" src="/emaus_louvor_fx.js"></script>
 <script type="module" src="/emaus_eventos.js"></script>
 <script type="module" src="/emaus_notif.js"></script>
 
@@ -1312,11 +1343,13 @@ const OVS=[
   {id:'cenaRes',el:$('#cenaRes'),open:clsOpen,close:()=>{const b=$('#rsBack');if(b)b.click()}},
   {id:'licPalco',el:$('#licPalco'),open:clsOpen,close:()=>{},guard:()=>{const C=window.EmausLicao;return C&&C.confirmExit?C.confirmExit():Promise.resolve(true)}},
   {id:'licRes',el:$('#licRes'),open:clsOpen,close:()=>{const b=$('#lrBack');if(b)b.click()}},
+  {id:'lvForm',el:$('#lvForm'),open:clsOpen,close:()=>$('#lvfX').click()},
   {id:'evForm',el:$('#evForm'),open:clsOpen,close:()=>$('#evfX').click()},
   {id:'rnLink',el:$('#rnLink'),open:clsOpen,close:()=>$('#lnkX').click()},
   {id:'rnPed',el:$('#rnPed'),open:clsOpen,close:()=>$('#pedX').click()},
   {id:'rnMini',el:$('#rnMini'),open:clsOpen,close:()=>$('#rnMiniX').click()},
   {id:'rnVid',el:$('#rnVid'),open:clsOpen,close:()=>$('#vpClose').click()},
+  {id:'rnLouv',el:$('#rnLouv'),open:clsOpen,close:()=>$('#lvClose').click()},
   {id:'rnOra',el:$('#rnOra'),open:clsOpen,close:()=>$('#orClose').click()},
   {id:'rnTema',el:$('#rnTema'),open:clsOpen,close:()=>$('#tmClose').click()},
   {id:'ntf',el:$('#ntf'),open:clsOpen,close:()=>$('#ntfClose').click()},

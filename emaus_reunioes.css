@@ -214,3 +214,6 @@
 #lvForm textarea{min-height:220px;text-align:left}
 #lvForm .lvhint{margin:5px 2px 0;font-size:.74rem;color:var(--mut);line-height:1.4;text-align:left}
 #lvForm .busy{opacity:.6;pointer-events:none}
+
+.rvc .evv{display:inline-flex;align-items:center;gap:5px;font-size:.72rem;color:var(--gold2)}
+.rvc .evv svg{width:13px;height:13px;fill:currentColor;stroke:none}

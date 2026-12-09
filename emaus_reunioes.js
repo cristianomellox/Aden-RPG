@@ -150,6 +150,7 @@ async function warm() {
     if (ended(d) && await archGet(d)) continue;           // já está arquivada no repositório: não gasta o Supabase
     try { await fetchDay(d); } catch (e) { if (onForbidden(e)) return; }
   }
+  if (q('#rvList') && !q('#rvSearch').value.trim()) badges();     // o que acabou de chegar do servidor
 }
 
 /* ---------- lista "Entrar" ---------- */
@@ -307,6 +308,19 @@ function showLock(day) {
 }
 
 /* ---------- cards da lista ---------- */
+/* "Tem vídeo": resumo em vídeo da reunião (cópia do aparelho ou arquivo do repositório; as outras o warm/badges descobrem) */
+const VID_HTML = '<span class="evv"><svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20"/></svg>Tem vídeo</span>';
+const hasVid = (d) => { const c = lsGet(d), a = ARCH[d]; return !!((c && c.d && c.d.video) || (a && a.d && a.d.video)); };
+function badges() {
+  const L = q('#rvList'); if (!L) return;
+  L.querySelectorAll('.rvc[data-day]').forEach((el) => {
+    const day = el.dataset.day;
+    const put = () => { if (!el.querySelector('.evv')) el.querySelector('.rvs').insertAdjacentHTML('afterend', VID_HTML); };
+    if (hasVid(day)) return put();
+    if (isLocked(day)) return;
+    archGet(day).then((a) => { if (a && a.video && el.isConnected) put(); }).catch(() => {});
+  });
+}
 function card(d, i, today, snip) {
   const past = ended(d), lock = isLocked(d);
   const sub = past ? 'Essa reunião já aconteceu' : (d === today ? 'Acontece hoje' : 'Próxima reunião');
@@ -314,14 +328,14 @@ function card(d, i, today, snip) {
   return `<button class="rvc ${past ? 'past' : 'up'}${lock ? ' lock' : ''}" data-day="${d}" data-i="${i}" style="--i:${Math.min(i, 12)};--lc:${past ? '#8d879a' : '#f0d58a'};--fill:${lock ? (fillOf(d) * 100).toFixed(3) : 0}%"${lock ? ' aria-disabled="true"' : ''}>
       <canvas class="rvcv" aria-hidden="true"></canvas>${lock ? '<span class="rvliq" aria-hidden="true"></span>' : ''}
       <span class="rvt"><span class="rvd">${fmtBR(d)}</span><span class="rvh">${TIME}</span></span>
-      <span class="rvw">${wd(d)}</span><span class="rvs">${sub}</span>${lk}${snip ? `<span class="rvsn">${esc(snip)}</span>` : ''}</button>`;
+      <span class="rvw">${wd(d)}</span><span class="rvs">${sub}</span>${hasVid(d) ? VID_HTML : ''}${lk}${snip ? `<span class="rvsn">${esc(snip)}</span>` : ''}</button>`;
 }
 function renderList() {
   const qs = q('#rvSearch').value.trim();
   if (qs) return searchList(qs);
   const today = H().sp(Date.now()).day;
   q('#rvList').innerHTML = meetingDays().map((d, i) => card(d, i, today)).join('');
-  rvAttach(); startTick();
+  rvAttach(); startTick(); badges();
   clearTimeout(showT);                                     // na sexta 00:00 o card da próxima reunião aparece sozinho
   const nx = nextMeeting();
   if (notShown(nx)) showT = setTimeout(() => { if (q('#rvList')) renderList(); }, Math.min(showTs(nx) - Date.now() + 1000, 2147483000));

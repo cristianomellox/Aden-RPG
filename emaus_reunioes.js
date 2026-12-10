@@ -1148,7 +1148,9 @@ q('#vpClick').addEventListener('click', () => {              // qualquer outro t
   else showBar();
 });
 q('#vp').addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') showBar(); });
-q('#vpX').addEventListener('click', () => q('#vpClose').click());
+/* a setinha da tela cheia volta para o player em pé (o X do cabeçalho é que fecha o vídeo) */
+function exitFull() { if (!VF.full || !q('#rnVid').classList.contains('open')) return false; VF.full = false; vpFrame(); showBar(); return true; }
+q('#vpX').addEventListener('click', () => { exitFull(); });
 q('#vpRot').addEventListener('click', () => { VF.rot = VF.rot === 'L' ? 'R' : 'L'; try { localStorage.setItem('emaus.vp.rot', VF.rot); } catch (_) {} vpFrame(); showBar(); });
 q('#vpBack').addEventListener('click', () => { if (yt) { yt.seekTo(Math.max(0, yt.getCurrentTime() - 10), true); showBar(); } });
 q('#vpFwd').addEventListener('click', () => { if (yt) { yt.seekTo(yt.getCurrentTime() + 10, true); showBar(); } });
@@ -1214,5 +1216,5 @@ q('#rmFinish').addEventListener('click', async () => {
 
 /* ---------- API para o emaus.html (rotas) ---------- */
 const pend = (window.EmausReun && window.EmausReun.q) || [];
-window.EmausReun = { openList, openMeet, warm, setRole: roleSet };
+window.EmausReun = { openList, openMeet, warm, setRole: roleSet, exitFull };
 pend.forEach(([fn, a]) => { try { window.EmausReun[fn](...a); } catch (e) { console.warn('EmausReun', fn, e); } });

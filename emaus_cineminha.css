@@ -1,0 +1,86 @@
+/* Emaús · CINEMINHA (player no topo + chat; em tela cheia o chat fica à direita, como na live do YouTube) */
+#cineminha.open{display:flex;flex-direction:column}
+#cineminha.cfull{z-index:355}
+#cineminha .mh{flex:none}
+.cnwrap{flex:1;min-height:0;display:flex;flex-direction:column;width:100%;max-width:760px;margin:0 auto;padding:14px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+.cnwrap>.vp{flex:none;margin-top:0}
+.cnempty{flex:none;padding:34px 18px;text-align:center;color:var(--mut);line-height:1.6;font-size:.92rem;border-radius:18px;border:1px solid var(--ln);background:linear-gradient(160deg,rgba(36,30,50,.7),rgba(10,10,16,.9))}
+.cnedit{flex:none;display:flex;justify-content:center;margin-top:10px}
+.cnedit .btn{min-width:200px;padding:10px 18px;font-size:.88rem}
+.cnedit .btn svg{width:16px;height:16px;vertical-align:-3px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:2.4}
+
+/* o player é montado dentro de .cnpl (área do vídeo); em tela cheia o chat ocupa a direita */
+.vp.cn{--cw:clamp(230px,36%,340px)}
+.vp.cn .cnpl{position:absolute;left:0;top:0;bottom:0;right:0;overflow:hidden;background:#000}
+.vp.cn.full.chat .cnpl{right:var(--cw)}
+.vp.cn .cnpl>iframe,.vp.cn #cnYT{position:absolute}
+
+/* chat (um só elemento: fica embaixo do vídeo e, em tela cheia, é movido para o painel da direita) */
+.cnchat{flex:1;min-height:170px;display:flex;flex-direction:column;margin-top:12px;border-radius:18px;border:1px solid var(--ln);overflow:hidden;
+  background:linear-gradient(160deg,rgba(30,24,42,.82),rgba(8,8,13,.94));box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 10px 24px rgba(0,0,0,.5)}
+.cnmsgs{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 10px 4px;display:flex;flex-direction:column;gap:9px}
+.cnm{display:flex;align-items:flex-end;gap:8px}
+.cnm.me{flex-direction:row-reverse}
+.cnm .cav{flex:none;width:30px;height:30px;border-radius:50%;overflow:hidden;border:1px solid var(--ln);background:#1a1624}
+.cnm .cav>img{width:100%;height:100%;object-fit:cover;display:block}
+.cnm .cav .ini{width:100%;height:100%;display:grid;place-items:center;font-size:.8rem;font-weight:700;color:var(--gold2)}
+.cnm .cb{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:calc(100% - 44px)}
+.cnm.me .cb{align-items:flex-end}
+.cnm .cn{font-size:.68rem;letter-spacing:.04em;color:var(--gold2);margin:0 4px 2px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cnm .ct2{padding:6px 11px;font-size:.9rem;line-height:1.4;color:#f1ebdc;overflow-wrap:anywhere;white-space:pre-wrap;background:rgba(60,45,25,.55);border:1px solid rgba(201,169,74,.15);border-radius:2px 12px 12px 12px}
+.cnm.me .ct2{background:rgba(30,50,80,.55);border-color:rgba(120,160,220,.18);border-radius:12px 2px 12px 12px}
+.cns{align-self:center;max-width:92%;text-align:center;font-size:.72rem;color:var(--mut);padding:2px 10px;line-height:1.4}
+.cnin{flex:none;display:flex;gap:8px;padding:8px;border-top:1px solid var(--ln);background:rgba(6,6,11,.55)}
+.cnin input{flex:1;min-width:0;background:#0b0a11;color:#fff;border:1px solid #2c2838;border-radius:999px;padding:10px 14px;font:inherit;font-size:16px;outline:none;margin:0}
+.cnin input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,180,90,.16)}
+.cnin button{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;padding:0;border:0;background:linear-gradient(180deg,#ecca78,#c89f48);color:#1a1405}
+.cnin button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.cnin button:active{transform:scale(.92)}
+
+/* painel do chat em tela cheia */
+.cnfc{display:none;position:absolute;right:0;top:0;bottom:0;width:var(--cw);z-index:6;flex-direction:column;background:rgba(8,7,12,.9);border-left:1px solid var(--ln);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.vp.full.chat .cnfc{display:flex}
+.cnfh{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 14px;border-bottom:1px solid var(--ln)}
+.cnfh b{font-family:var(--serif);font-size:.95rem;color:var(--gold2);letter-spacing:.04em}
+.cnfh button{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;padding:0;background:rgba(255,255,255,.08);border:0;color:#f6f0df}
+.cnfh button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.cnfb{flex:1;min-height:0;display:flex;flex-direction:column}
+.cnfb .cnchat{margin:0;border:0;border-radius:0;background:none;box-shadow:none;min-height:0;flex:1}
+
+/* botão translúcido para reabrir o chat (canto direito) + número de novas mensagens */
+.cnfo{display:none;position:absolute;right:12px;top:58px;z-index:5;width:46px;height:46px;border-radius:50%;place-items:center;padding:0;
+  background:rgba(8,7,12,.5);border:1px solid rgba(255,255,255,.22);color:#f6f0df;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);transition:opacity .3s}
+.cnfo svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.vp.full:not(.chat) .cnfo{display:grid}
+.vp.hide.playing .cnfo:not(.has){opacity:0;pointer-events:none}
+.cnbadge{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;display:none;place-items:center;font:800 .68rem system-ui,sans-serif;color:#fff;background:#e5322d;box-shadow:0 0 0 2px rgba(8,7,12,.8)}
+.cnfo.has .cnbadge{display:grid}
+
+/* etiqueta "Em sessão" no card da tela inicial */
+.card{position:relative}
+.card .sess{position:absolute;top:8px;right:8px;z-index:3;padding:3px 9px;border-radius:999px;background:#e5322d;color:#fff;font:800 .62rem system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;box-shadow:0 2px 10px rgba(229,50,45,.5);animation:cnlive 1.6s ease-in-out infinite}
+.card .sess[hidden]{display:none}
+@keyframes cnlive{50%{opacity:.72}}
+
+/* quem está assistindo */
+.bk .cnwn{position:absolute;right:-4px;bottom:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:grid;place-items:center;font:800 .66rem system-ui,sans-serif;font-style:normal;color:#1a1405;background:linear-gradient(180deg,#ecca78,#c89f48)}
+.cnwl{max-height:50vh;overflow-y:auto;margin:6px 0 14px;display:flex;flex-direction:column;gap:8px;text-align:left}
+.cnwr{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,.04)}
+.cnwr .cav{flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden;border:1px solid var(--ln);background:#1a1624}
+.cnwr .cav>img{width:100%;height:100%;object-fit:cover;display:block}
+.cnwr .cav .ini{width:100%;height:100%;display:grid;place-items:center;font-weight:700;color:var(--gold2)}
+.cnwr .cwn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f1ebdc}
+.cnwr em{color:var(--mut);font-style:normal;font-size:.8rem}
+.cnwr .cwh{flex:none;padding:2px 9px;border-radius:999px;font-size:.68rem;font-weight:800;letter-spacing:.04em;color:#1a1405;background:linear-gradient(180deg,#ecca78,#c89f48)}
+
+/* convidado: só o host controla o vídeo */
+.vp.guest .cnCenter,.vp.guest .cnPlay,.vp.guest .cnBack,.vp.guest .cnFwd,.vp.guest .cnSpd{display:none}
+.vp.guest .cnProg{pointer-events:none}
+
+/* contagem regressiva (three.js) */
+.cncd{position:absolute;inset:0;z-index:3;background:radial-gradient(ellipse at 50% 45%,rgba(62,44,14,.92),#050408 78%);overflow:hidden}
+.vp.cdon .vpbar,.vp.cdon .vpbig,.vp.cdon .vpclick,.vp.cdon .cnsw{display:none}
+.cncd .cnfb2{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-family:var(--serif);color:var(--gold2)}
+.cncd .cnfb2 span{font-size:1.1rem}
+.cncd .cnfb2 b{font-size:3.4rem;line-height:1}

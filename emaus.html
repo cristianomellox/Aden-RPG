@@ -257,6 +257,12 @@ body.needinstall #ckBtn{display:none!important}
 .pc.lit{border-color:var(--gold2);background:linear-gradient(160deg,rgba(80,60,20,.62),rgba(14,11,6,.88));animation:ckp 2.4s ease-in-out infinite}
 .pc .pcs.on{color:var(--gold2)}
 
+/* Membros & Ranking: abas */
+.mtabs{display:flex;gap:6px;max-width:420px;margin:14px auto 12px;padding:4px;border-radius:999px;border:1px solid var(--ln);background:rgba(8,8,14,.7)}
+.mtabs button{flex:1;padding:10px 8px;border-radius:999px;border:0;background:none;font-family:var(--serif);font-weight:700;font-size:.98rem;letter-spacing:.04em;color:var(--mut);transition:background .2s,color .2s}
+.mtabs button.on{background:linear-gradient(180deg,#ecca78,#c89f48);color:#1a1405;box-shadow:0 2px 12px rgba(201,160,74,.35)}
+.mpane[hidden]{display:none}
+.mpane>.ms{text-align:center;margin:2px 0 4px}
 @media (max-height:640px){.logo{max-height:20dvh}#hello{margin-bottom:8px}.cards{gap:8px}.card{padding:6px}}
 @media (min-width:700px){.logo{max-height:28dvh}}
 </style>
@@ -290,10 +296,16 @@ reunioes(){ /* calendário com marcação que percorre os dias */
   const cells=[];for(let j=0;j<3;j++)for(let i=0;i<4;i++){const m=mat(0xb99238,.8,.4,{emissive:0xffc94a,emissiveIntensity:0});const c=me(BX(.25,.25,.06),m,(i-1.5)*.36,.14-j*.36,.1);g.add(c);cells.push({c,m})}
   g.rotation.x=-.12;let k=-1;
   return{g,fit:.95,tick(t){g.rotation.y=Math.sin(t*.8)*.5;const n=Math.floor(t*1.1)%12;cells.forEach((o,i)=>{const a=i===n?1:Math.max(0,o.a||0)*.9;o.a=i===n?1:a;o.m.emissiveIntensity=o.a*.9;o.c.position.z=.1+o.a*.07;o.c.scale.setScalar(1+o.a*.12)})}}},
-membros(){ /* três pessoas */
+membros(){ /* três pessoas + troféu do ranking à frente */
   const g=new T.Group();const person=(m,s,x,y,z)=>{const p=new T.Group();p.add(me(new T.SphereGeometry(.24,28,20),m,0,.38,0),me(new T.CapsuleGeometry(.3,.2,6,22),m,0,-.12,0));p.scale.set(s,s*.95,s);p.position.set(x,y,z);g.add(p);return p};
-  const c=person(GOLD,1.2,0,-.02,.1),l=person(PEARL,.9,-.66,-.2,-.15),r=person(BRONZE,.9,.66,-.2,-.15);
-  return{g,fit:.92,tick(t){g.rotation.y=Math.sin(t*.8)*.4;g.rotation.x=-.08;[c,l,r].forEach((p,i)=>p.position.y=(i?-.2:-.02)+Math.sin(t*1.6+i*1.8)*.04)}}},
+  const c=person(GOLD,.98,0,.14,-.25),l=person(PEARL,.76,-.74,0,-.4),r=person(BRONZE,.76,.74,0,-.4);
+  const tr=new T.Group();tr.add(me(CY(.5,.56,.14,32),GOLD,0,-.92,0),me(CY(.34,.4,.1,32),BRONZE,0,-.8,0),me(CY(.09,.12,.5,20),GOLD,0,-.5,0));
+  const pr=[[.0,-.3],[.12,-.28],[.32,-.1],[.5,.25],[.58,.62],[.5,.66],[.0,.66]].map(p=>new T.Vector2(p[0],p[1]));
+  tr.add(me(new T.LatheGeometry(pr.slice().reverse(),40),new T.MeshStandardMaterial({color:0xd9b45a,metalness:1,roughness:.24,side:T.DoubleSide}),0,0,0));
+  [-1,1].forEach(s=>tr.add(me(new T.TorusGeometry(.22,.05,12,28),GOLD,s*.68,.38,0,0,0,s>0?-Math.PI/2:Math.PI/2)));
+  const st=me(star(.3,.13,.07),mat(0xffe08a,.6,.3,{emissive:0xffb830,emissiveIntensity:.5}),0,1.12,0);tr.add(st);
+  tr.scale.setScalar(.5);tr.position.set(0,-.36,.6);g.add(tr);
+  return{g,fit:.86,tick(t){g.rotation.y=Math.sin(t*.8)*.4;g.rotation.x=-.08;[c,l,r].forEach((p,i)=>p.position.y=(i?0:.14)+Math.sin(t*1.6+i*1.8)*.04);tr.rotation.y=t*.9;st.rotation.y=-t*2.2;st.position.y=1.1+Math.sin(t*2)*.05}}},
 licoes(){ /* livro aberto com cruz de luz */
   const g=new T.Group(),book=new T.Group();g.add(book);
   const side=s=>{const p=new T.Group();p.add(me(BX(.82,1.1,.06),GOLD,.41*s,0,-.06),me(BX(.76,1.02,.12),PEARL,.4*s,0,.03));for(let i=0;i<5;i++)p.add(me(BX(.5,.028,.01),NAVY,.4*s,.3-i*.17,.095));book.add(p);return p};
@@ -651,6 +663,7 @@ raf=requestAnimationFrame(frame);
 <link rel="stylesheet" href="/emaus_fx.css">
 <link rel="stylesheet" href="/emaus_reunioes.css">
 <link rel="stylesheet" href="/emaus_eventos.css">
+<link rel="stylesheet" href="/emaus_cineminha.css">
 <link rel="stylesheet" href="/emaus_pontos.css">
 <script>window.EmausFX=window.EmausFX||{q:[],setTop(t){this.q.push(['setTop',[t]])},scan(){}}</script>
 </head>
@@ -671,9 +684,9 @@ raf=requestAnimationFrame(frame);
     </div>
     <div class="cards">
       <button class="card" data-go="reunioes"><span class="ic3" data-i3="reunioes"><svg viewBox="0 0 64 64"><rect x="8" y="12" width="48" height="44" rx="6"/><path d="M8 26h48M20 6v10M44 6v10M20 36h6M32 36h6M44 36h4M20 46h6M32 46h6"/></svg></span><span class="nm">Reuniões</span></button>
-      <button class="card" data-go="membros"><span class="ic3" data-i3="membros"><svg viewBox="0 0 64 64"><circle cx="32" cy="22" r="9"/><path d="M14 52c0-10 8-16 18-16s18 6 18 16"/><circle cx="12" cy="26" r="5"/><circle cx="52" cy="26" r="5"/></svg></span><span class="nm">Membros</span></button>
+      <button class="card" data-go="membros"><span class="ic3" data-i3="membros"><svg viewBox="0 0 64 64"><circle cx="32" cy="22" r="9"/><path d="M14 52c0-10 8-16 18-16s18 6 18 16"/><circle cx="12" cy="26" r="5"/><circle cx="52" cy="26" r="5"/></svg></span><span class="nm">Membros &amp; Ranking</span></button>
       <button class="card" data-go="licoes"><span class="ic3" data-i3="licoes"><svg viewBox="0 0 64 64"><path d="M8 12h18a6 6 0 016 6v34a5 5 0 00-5-5H8zM56 12H38a6 6 0 00-6 6v34a5 5 0 015-5h19z"/></svg></span><span class="nm">Lições</span><span class="avl" id="avLicao" hidden>Disponível</span></button>
-      <button class="card" data-go="ranking"><span class="ic3" data-i3="ranking"><svg viewBox="0 0 64 64"><path d="M20 8h24v16a12 12 0 01-24 0zM20 14H10v4a8 8 0 008 8M44 14h10v4a8 8 0 01-8 8M32 36v10M22 56h20M26 46h12v10H26z"/></svg></span><span class="nm">Ranking</span></button>
+      <button class="card" data-go="cineminha"><span class="ic3" data-i3="video"><svg viewBox="0 0 64 64"><rect x="6" y="12" width="52" height="38" rx="6"/><path d="M26 22l16 9-16 9zM20 58h24"/></svg></span><span class="nm">Cineminha Emaús</span><span class="sess" id="avCine" hidden>Em sessão</span></button>
       <button class="card feat" data-go="cenarios"><span class="ic3" data-i3="reviver"><svg viewBox="0 0 64 64"><path d="M32 6l20 12v24L32 58 12 42V18z"/><path d="M32 6v52M12 18l40 24M52 18L12 42"/></svg></span><span class="nm">Cenários da Fé</span><span class="avl" id="avCena" hidden>Disponível</span></button>
       <button class="card" data-go="perfil"><span class="ic3" data-i3="perfil"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26"/><circle cx="32" cy="25" r="8"/><path d="M16 50c3-9 10-12 16-12s13 3 16 12"/></svg></span><span class="nm">Meu Perfil</span></button>
     </div>
@@ -697,12 +710,23 @@ raf=requestAnimationFrame(frame);
 </div></div>
 
 
-<!-- MEMBROS -->
+<!-- MEMBROS & RANKING (abas) -->
 <section class="pg" id="membros">
   <button class="bk" data-back aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button>
-  <div class="mh"><div class="mt">Membros</div><div class="ms" id="mcount">Nossa comunidade</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
-  <label class="srch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="msearch" type="search" placeholder="Buscar membro" autocomplete="off" aria-label="Buscar membro"></label>
-  <div class="mgrid" id="mgrid"></div>
+  <div class="mh"><div class="mt">Membros &amp; Ranking</div><div class="ms" id="mcount">Nossa comunidade</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
+  <div class="mtabs" role="tablist"><button type="button" role="tab" id="mtM" class="on" aria-selected="true">Membros</button><button type="button" role="tab" id="mtR" aria-selected="false">Ranking</button></div>
+  <div class="mpane" id="mpM" role="tabpanel">
+    <label class="srch"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="msearch" type="search" placeholder="Buscar membro" autocomplete="off" aria-label="Buscar membro"></label>
+    <div class="mgrid" id="mgrid"></div>
+  </div>
+  <div class="mpane" id="mpR" role="tabpanel" hidden>
+    <div class="ms" id="rkMonth">&nbsp;</div>
+    <div id="rkPodium"><button class="rkbtn" data-i="1" aria-label="2º lugar" hidden></button><button class="rkbtn" data-i="0" aria-label="1º lugar" hidden></button><button class="rkbtn" data-i="2" aria-label="3º lugar" hidden></button></div>
+    <div class="rkreset" id="rkReset"></div>
+    <div class="rkupd" id="rkUpd">O ranking é atualizado a cada 1 hora.</div>
+    <div class="rkme" id="rkMe"></div>
+    <div class="rklist" id="rkList"></div>
+  </div>
 </section>
 
 <!-- PERFIL -->
@@ -793,16 +817,32 @@ raf=requestAnimationFrame(frame);
   <button id="nsX" hidden></button>
 </div></div>
 
-<!-- RANKING -->
-<section class="pg" id="ranking">
+<!-- CINEMINHA EMAÚS -->
+<section class="pg" id="cineminha">
   <button class="bk" data-back aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button>
-  <div class="mh"><div class="mt">Ranking</div><div class="ms" id="rkMonth">&nbsp;</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
-  <div id="rkPodium"><button class="rkbtn" data-i="1" aria-label="2º lugar" hidden></button><button class="rkbtn" data-i="0" aria-label="1º lugar" hidden></button><button class="rkbtn" data-i="2" aria-label="3º lugar" hidden></button></div>
-  <div class="rkreset" id="rkReset"></div>
-  <div class="rkupd" id="rkUpd">O ranking é atualizado a cada 1 hora.</div>
-  <div class="rkme" id="rkMe"></div>
-  <div class="rklist" id="rkList"></div>
+  <button class="bk r" id="cnWhoB" type="button" aria-label="Quem está assistindo"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.6-4 3.4-6 7-6s6.4 2 7 6"/></svg><i class="cnwn" id="cnWhoN">1</i></button>
+  <div class="mh"><div class="mt">Cineminha Emaús</div><div class="ms" id="cnSub">Assistam juntos</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
+  <div class="cnwrap">
+    <div id="cnHost"></div>
+    <div class="cnempty" id="cnEmpty" hidden>Nenhuma sessão no momento.<br>A sessão começa quando o editor escolher o vídeo. Você será avisado por notificação.</div>
+    <div class="cnedit" id="cnEdW" hidden><button class="btn" id="cnEdBtn" type="button"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>Definir vídeo</button></div>
+    <div id="cnChatHome"><div class="cnchat" id="cnChat">
+      <div class="cnmsgs" id="cnMsgs" aria-live="polite"></div>
+      <div class="cnin"><input id="cnIn" type="text" maxlength="300" placeholder="Diga algo…" autocomplete="off" enterkeyhint="send"><button type="button" id="cnSend" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></button></div>
+    </div></div>
+  </div>
 </section>
+
+<div class="ov" id="cnWho"><div class="rnbox"><div class="ct">Assistindo agora</div><div class="cnwl" id="cnWhoL"></div><div class="row-btns"><button class="btn" id="cnWhoC" type="button">Fechar</button></div><button id="cnWhoX" hidden></button></div></div>
+
+<div class="ov" id="cnLink"><div class="rnbox">
+  <div class="ct">Vídeo do Cineminha</div>
+  <p class="rnhint">Cole o link do YouTube. Todos recebem um aviso e uma contagem de 5 minutos antes do vídeo começar. Deixe em branco para encerrar a sessão.</p>
+  <input id="cnlIn" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://youtu.be/…">
+  <div class="rnerr" id="cnlErr" role="alert"></div>
+  <div class="row-btns"><button class="btn sec" id="cnlNo" type="button">Cancelar</button><button class="btn" id="cnlYes" type="button">Salvar</button></div>
+  <button id="cnlX" hidden></button>
+</div></div>
 
 <!-- CENÁRIOS DA FÉ (hub) -->
 <section class="pg sky" id="cenarios">
@@ -1045,6 +1085,7 @@ raf=requestAnimationFrame(frame);
 <script type="module" src="/emaus_reunioes.js"></script>
 <script type="module" src="/emaus_louvor_fx.js"></script>
 <script type="module" src="/emaus_eventos.js"></script>
+<script type="module" src="/emaus_cineminha.js"></script>
 <script type="module" src="/emaus_notif.js"></script>
 
 <script>
@@ -1297,7 +1338,7 @@ $('#hud').onclick=()=>document.body.classList.toggle('hud-hidden');
   boot();
   document.addEventListener('visibilitychange',()=>{if(document.hidden||!isApp)return;clearBadge();recheck();if(Date.now()-lastPing>30*60*1000&&sess())ping(true)});
   addEventListener('online',()=>{if(isApp&&sess()&&!lastPing)ping(true)});
-  if(isApp&&'serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(!e.data)return;if(e.data.type==='emaus-push'){if(window.EmausNotif&&window.EmausNotif.sync)window.EmausNotif.sync()}else if(e.data.type==='emaus-nav'){const hh=String(e.data.url||'').split('#')[1];if(hh&&window.Emaus&&window.Emaus.go&&location.hash.replace(/^#/,'')!==hh)window.Emaus.go(hh)}});
+  if(isApp&&'serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(!e.data)return;if(e.data.type==='emaus-push'){cine('poke');if(window.EmausNotif&&window.EmausNotif.sync)window.EmausNotif.sync()}else if(e.data.type==='emaus-nav'){const hh=String(e.data.url||'').split('#')[1];if(hh&&window.Emaus&&window.Emaus.go&&location.hash.replace(/^#/,'')!==hh)window.Emaus.go(hh)}});
 })();
 </script>
 <script>
@@ -1322,9 +1363,10 @@ const forbidden=e=>/42501|forbidden/i.test(String(e&&e.message||e));
 function relogin(){LS.del('emaus.sess');try{Object.keys(localStorage).filter(k=>k.indexOf('emaus.c.')===0).forEach(k=>localStorage.removeItem(k))}catch(e){}location.hash='';location.reload()}
 
 /* ---------- rotas ---------- */
-function parse(){const h=location.hash.replace(/^#/,'');if(h==='membros')return{s:'membros'};if(h==='ranking')return{s:'ranking'};if(h==='reunioes')return{s:'reunioes'};if(h==='reunioes-entrar')return{s:'rlist'};if(h==='reunioes-eventos')return{s:'evlist'};{const me2=h.match(/^evento-([0-9a-f-]{36})$/i);if(me2)return{s:'evento',id:me2[1].toLowerCase()}}{const mr=h.match(/^reuniao-(\d{4}-\d{2}-\d{2})$/);if(mr)return{s:'rmeet',day:mr[1]}}if(h==='cenarios')return{s:'cenarios'};if(h==='licoes')return{s:'licoes'};if(h==='cenarios-biblico')return{s:'cena',m:'biblico'};if(h==='cenarios-ateu')return{s:'cena',m:'ateu'};if(h==='perfil')return{s:'perfil',id:null};
+function parse(){const h=location.hash.replace(/^#/,'');if(h==='membros')return{s:'membros'};if(h==='ranking')return{s:'ranking'};if(h==='cineminha')return{s:'cine'};if(h==='reunioes')return{s:'reunioes'};if(h==='reunioes-entrar')return{s:'rlist'};if(h==='reunioes-eventos')return{s:'evlist'};{const me2=h.match(/^evento-([0-9a-f-]{36})$/i);if(me2)return{s:'evento',id:me2[1].toLowerCase()}}{const mr=h.match(/^reuniao-(\d{4}-\d{2}-\d{2})$/);if(mr)return{s:'rmeet',day:mr[1]}}if(h==='cenarios')return{s:'cenarios'};if(h==='licoes')return{s:'licoes'};if(h==='cenarios-biblico')return{s:'cena',m:'biblico'};if(h==='cenarios-ateu')return{s:'cena',m:'ateu'};if(h==='perfil')return{s:'perfil',id:null};
   const m=h.match(/^perfil-([0-9a-f-]{36})$/i);return m?{s:'perfil',id:m[1].toLowerCase()}:{s:'home'}}
-function show(n){const ID={cena:'cenaLobby',rlist:'rnLista',rmeet:'rnMeet',evlist:'rnEvLista',evento:'rnEvento'};['membros','perfil','ranking','reunioes','cenarios','cenaLobby','licoes','rnLista','rnMeet','rnEvLista','rnEvento'].forEach(x=>$('#'+x).classList.toggle('open',x===(ID[n]||n)));
+function show(n){const ID={cena:'cenaLobby',rlist:'rnLista',rmeet:'rnMeet',evlist:'rnEvLista',evento:'rnEvento',ranking:'membros',cine:'cineminha'};['membros','perfil','reunioes','cenarios','cenaLobby','licoes','rnLista','rnMeet','rnEvLista','rnEvento','cineminha'].forEach(x=>$('#'+x).classList.toggle('open',x===(ID[n]||n)));
+  if(n!=='cine')cine('leave');
   if(window.EmausPodium){if(n==='ranking')EmausPodium.start();else EmausPodium.stop()}B.classList.toggle('onhome',!n);if(n!=='perfil')stopCover($('#pfCover'));
   const keep=n==='cenarios'||n==='cena'||n==='licoes';B.classList.toggle('skyon',keep);   /* cenários: o MESMO skybox da tela inicial continua girando */
   const sky=window.EmausSkybox;if(sky&&sky.pause){if(n&&!keep)sky.pause();else sky.resume()}}
@@ -1332,12 +1374,14 @@ const licao=(fn,...a)=>{const C=window.EmausLicao;if(C&&C[fn])C[fn](...a);else(w
 const ev=(fn,...a)=>{const C=window.EmausEv;if(C&&C[fn])C[fn](...a);else(window.EmausEv=C||{q:[]}).q.push([fn,a])};
 const reun=(fn,...a)=>{const C=window.EmausReun;if(C&&C[fn])C[fn](...a);else(window.EmausReun=C||{q:[]}).q.push([fn,a])};
 const ntf=(fn,...a)=>{const C=window.EmausNotif;if(C&&C[fn])C[fn](...a);else(window.EmausNotif=C||{q:[]}).q.push([fn,a])};
+const cine=(fn,...a)=>{const C=window.EmausCine;if(C&&C[fn])C[fn](...a);else if(fn!=='leave')(window.EmausCine=C||{q:[]}).q.push([fn,a])};
 const cena=(fn,...a)=>{const C=window.EmausCena;if(C&&C[fn])C[fn](...a);else(window.EmausCena=C||{q:[]}).q.push([fn,a])};
 function route(){
   if(!ready||!logged()){show(null);return}
   const r=parse();
-  if(r.s==='membros'){show('membros');openMembers()}
-  else if(r.s==='ranking'){show('ranking');openRanking()}
+  if(r.s==='membros'){show('membros');setTab('m');openMembers()}
+  else if(r.s==='ranking'){show('ranking');setTab('r');openRanking()}
+  else if(r.s==='cine'){show('cine');cine('open')}
   else if(r.s==='reunioes'){show('reunioes');ckPaint();reun('warm')}
   else if(r.s==='rlist'){show('rlist');reun('openList')}
   else if(r.s==='rmeet'){show('rmeet');reun('openMeet',r.day)}
@@ -1374,10 +1418,15 @@ const OVS=[
   {id:'lvForm',el:$('#lvForm'),open:clsOpen,close:()=>$('#lvfX').click()},
   {id:'evForm',el:$('#evForm'),open:clsOpen,close:()=>$('#evfX').click()},
   {id:'rnLink',el:$('#rnLink'),open:clsOpen,close:()=>$('#lnkX').click()},
+  {id:'cnLink',el:$('#cnLink'),open:clsOpen,close:()=>$('#cnlX').click()},
+  {id:'cnWho',el:$('#cnWho'),open:clsOpen,close:()=>$('#cnWhoX').click()},
+  /* tela cheia dos players: o voltar do aparelho primeiro volta para o player em pé */
+  {id:'evFull',el:$('#rnEvento'),open:e=>e.classList.contains('evfull'),close:()=>{const C=window.EmausEv;if(C&&C.exitFull)C.exitFull()}},
+  {id:'cineFull',el:$('#cineminha'),open:e=>e.classList.contains('cfull'),close:()=>{const C=window.EmausCine;if(C&&C.exitFull)C.exitFull()}},
   {id:'rnPed',el:$('#rnPed'),open:clsOpen,close:()=>$('#pedX').click()},
   {id:'rnMini',el:$('#rnMini'),open:clsOpen,close:()=>$('#rnMiniX').click()},
-  {id:'rnVid',el:$('#rnVid'),open:clsOpen,close:()=>$('#vpClose').click()},
-  {id:'rnLouv',el:$('#rnLouv'),open:clsOpen,close:()=>$('#lvClose').click()},
+  {id:'rnVid',el:$('#rnVid'),open:clsOpen,close:()=>$('#vpClose').click(),guard:()=>{const C=window.EmausReun;return Promise.resolve(!(C&&C.exitFull&&C.exitFull()))}},
+  {id:'rnLouv',el:$('#rnLouv'),open:clsOpen,close:()=>$('#lvClose').click(),guard:()=>{const C=window.EmausEv;return Promise.resolve(!(C&&C.exitFull&&C.exitFull()))}},
   {id:'rnOra',el:$('#rnOra'),open:clsOpen,close:()=>$('#orClose').click()},
   {id:'rnTema',el:$('#rnTema'),open:clsOpen,close:()=>$('#tmClose').click()},
   {id:'ntf',el:$('#ntf'),open:clsOpen,close:()=>$('#ntfClose').click()},
@@ -1405,7 +1454,7 @@ addEventListener('popstate',async()=>{
     syncOv();return}
   route()});
 document.addEventListener('click',e=>{if(e.target.closest('[data-back]'))back()});
-document.querySelectorAll('.card[data-go]').forEach(c=>c.addEventListener('click',()=>{const g=c.dataset.go;if(g==='membros')go('membros');else if(g==='perfil')go('perfil');else if(g==='ranking')go('ranking');else if(g==='reunioes')go('reunioes');else if(g==='cenarios')go('cenarios');else if(g==='licoes')go('licoes')}));
+document.querySelectorAll('.card[data-go]').forEach(c=>c.addEventListener('click',()=>{const g=c.dataset.go;if(g==='membros')go('membros');else if(g==='perfil')go('perfil');else if(g==='cineminha')go('cineminha');else if(g==='reunioes')go('reunioes');else if(g==='cenarios')go('cenarios');else if(g==='licoes')go('licoes')}));
 /* ---------- etiqueta "Disponível" (Lições e Cenários da Fé): puramente no aparelho ---------- */
 const dayKey=()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date())}catch(e){const d=new Date(Date.now()-3*36e5);return d.toISOString().slice(0,10)}};
 const doneK=k=>'emaus.done.'+((sess()&&sess().id)||'x')+'.'+k;
@@ -1416,7 +1465,7 @@ setInterval(()=>{if(window.__emausReady)paintAvail()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)paintAvail()});
 /* gravações de sessões por voz que não terminaram de ser enviadas (app fechado no meio, sem rede...) */
 function flushRec(){if(!navigator.onLine||!logged())return;import('/emaus_rec.js').then(m=>m.flushPending()).catch(()=>{})}
-window.Emaus={ready(){ready=true;loadTopCache();normNav();route();ckInit();paintAvail();ntf('start');ensureTop();setTimeout(warmCache,3000);setTimeout(flushRec,7000)},go,back,markDone,unmarkDone,paintAvail,dropCaches(){return dropCaches()},esc,avHTML,me,forbidden,relogin,sp:t=>sp(t),toMin:x=>toMin(x),mc:()=>MC};
+window.Emaus={ready(){ready=true;loadTopCache();normNav();route();ckInit();paintAvail();ntf('start');ensureTop();setTimeout(()=>cine('warm'),1500);setTimeout(warmCache,3000);setTimeout(flushRec,7000)},go,back,markDone,unmarkDone,paintAvail,dropCaches(){return dropCaches()},esc,avHTML,avOf(id){const m=(typeof MEM!=='undefined'&&MEM||[]).find(x=>x.id===id);return m&&m.avatar_url||null},me,forbidden,relogin,sp:t=>sp(t),toMin:x=>toMin(x),mc:()=>MC};
 /* (o ready() só é chamado no FIM deste script, quando tudo já foi declarado: ver o final) */
 
 /* ---------- membros ---------- */
@@ -1545,6 +1594,11 @@ $('#ptsBody').addEventListener('click',e=>{const g=e.target.closest('#ptGoC,#ptG
 $('#pcPts').addEventListener('click',()=>{if(P)openPts()});
 
 
+/* ---------- abas Membros | Ranking ---------- */
+function setTab(t){const r=t==='r';$('#mtM').classList.toggle('on',!r);$('#mtR').classList.toggle('on',r);$('#mtM').setAttribute('aria-selected',String(!r));$('#mtR').setAttribute('aria-selected',String(r));
+  $('#mpM').hidden=r;$('#mpR').hidden=!r;if(window.EmausPodium){if(r)EmausPodium.start();else EmausPodium.stop()}}
+function pickTab(t){if(parse().s===(t==='r'?'ranking':'membros'))return;try{history.replaceState(history.state,'','#'+(t==='r'?'ranking':'membros'))}catch(e){}setTab(t);if(t==='r')openRanking();else openMembers()}
+$('#mtM').addEventListener('click',()=>pickTab('m'));$('#mtR').addEventListener('click',()=>pickTab('r'));
 /* ---------- ranking do mês ---------- */
 let RK=null,rkT=0;
 async function openRanking(){

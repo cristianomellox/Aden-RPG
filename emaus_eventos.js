@@ -549,6 +549,7 @@ async function mountPlayer(id, title, host, ovEl) {      // host/ovEl opcionais:
   prog.addEventListener('pointerup', seekEnd); prog.addEventListener('pointercancel', seekEnd);
 
   player = {
+    exitFull() { if (!full) return false; full = false; frame(); showBar(); return true; },
     destroy() {
       dead = true; clearInterval(tmr); clearTimeout(hideT);
       removeEventListener('resize', onRes); removeEventListener('orientationchange', onOri);
@@ -579,5 +580,5 @@ async function mountPlayer(id, title, host, ovEl) {      // host/ovEl opcionais:
 
 /* ---------- API ---------- */
 const pend = (window.EmausEv && window.EmausEv.q) || [];
-window.EmausEv = { openList, openEvent, mountPlayer, killPlayer };
+window.EmausEv = { openList, openEvent, mountPlayer, killPlayer, exitFull: () => !!(player && player.exitFull && player.exitFull()) };
 pend.forEach(([fn, a]) => { try { window.EmausEv[fn](...a); } catch (e) { console.warn('EmausEv', fn, e); } });

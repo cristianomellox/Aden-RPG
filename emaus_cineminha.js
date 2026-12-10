@@ -311,6 +311,7 @@ const TPL = `
     <div class="vptop"><button class="cnX" aria-label="Sair da tela cheia"><svg viewBox="0 0 24 24"><path d="M19 12H5"/><polyline points="12 5 5 12 12 19"/></svg></button><span>Cineminha Emaús</span></div>
     <button class="vpbig cnCenter" aria-label="Reproduzir ou pausar">${I.play}${I.pause}</button>
     <div class="vpspin"></div>
+    <div class="cnendw"><button type="button" class="btn cnEnd">Finalizar sessão</button></div>
     <div class="vpsw cnsw"><button type="button">Toque para ativar o som</button></div>
     <div class="vpsw cnjoin"><button type="button">Toque para entrar na sessão</button></div>
     <div class="vperr cnerr"></div>
@@ -619,7 +620,7 @@ async function mount(id) {
       },
       onStateChange: (e) => {
         const s = e.data, x = vpEl(); if (!x) return;
-        fit(); x.classList.toggle('playing', s === 1); x.classList.toggle('buf', s === 3);
+        fit(); x.classList.toggle('playing', s === 1); x.classList.toggle('buf', s === 3); x.classList.toggle('ended', s === 0 && !cdOn);
         if (s === 1) { showBar(); const sw = P('.cnsw'); sw && sw.classList.remove('on'); const j = P('.cnjoin'); j && j.classList.remove('on'); }
         if (s === 2 || s === 0) { x.classList.remove('hide'); clearTimeout(hideT); }
         tick();
@@ -637,6 +638,7 @@ function joinNow() {      // o toque libera o autoplay: entra no ponto em que a 
 function wire(v) {
   const $ = (s) => v.querySelector(s);
   $('.cnCenter').onclick = toggle; $('.cnPlay').onclick = toggle;
+  $('.cnEnd').onclick = endSession;
   let lastPT = 'touch';
   $('.vpclick').addEventListener('pointerdown', (e) => { lastPT = e.pointerType; });
   $('.vpclick').addEventListener('click', () => {
@@ -746,7 +748,7 @@ function buildAgScene(T, o) {
   mc.font = '700 22px ' + SERIF; const tl = wrapLines(mc, C.title, W - pad * 2);
   mc.font = '400 15px ' + SANS; const sl = wrapLines(mc, C.syn, W - pad * 2);
   const tH = pad + tl.length * 28 + (sl.length ? 10 : 0) + sl.length * 22 + pad, H = imgH + tH;
-  const r = new T.WebGLRenderer({ antialias: true });
+  const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   r.setPixelRatio(S); r.setSize(W, H); r.setClearColor(0x0a0a10, 1);
   r.domElement.style.cssText = 'display:block;width:100%;height:auto';
   el.appendChild(r.domElement); o.r = r;
@@ -756,12 +758,13 @@ function buildAgScene(T, o) {
   const plane = (w, h, t, z, add) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending })); m.position.z = z; sc.add(m); return m; };
   const put = (m, x, top, w, h) => m.position.set(x + w / 2, H - top - h / 2, m.position.z);
   /* fundo do cartão */
-  { const [c, x] = cv(W, H); const g = x.createLinearGradient(0, imgH, 0, H); g.addColorStop(0, '#1c1626'); g.addColorStop(1, '#0b0a11'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(217,180,90,.5)'; x.fillRect(0, imgH, W, 1); put(plane(W, H, tex(c), -5), 0, 0, W, H); }
+  { const [c, x] = cv(W, H); const g = x.createLinearGradient(0, imgH, 0, H); g.addColorStop(0, '#1c1626'); g.addColorStop(1, '#0b0a11'); x.fillStyle = g; x.fillRect(0, imgH, W, tH); x.fillStyle = 'rgba(217,180,90,.5)'; x.fillRect(0, imgH, W, 1); put(plane(W, H, tex(c), -5), 0, 0, W, H); }
   /* pôster 16:9 (imagem cortada em "cover", seja qual for o tamanho dela) */
   const [pc, px] = cv(W, imgH), pt = tex(pc);
   const drawPoster = (im) => {
     px.clearRect(0, 0, W, imgH);
-    if (im) { const k = Math.max(W / im.naturalWidth, imgH / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; px.drawImage(im, (W - w) / 2, (imgH - h) / 2, w, h); }
+    if (im === false) { /* reserva em HTML: só o degradê do topo, a imagem fica atrás do canvas */ }
+    else if (im) { const k = Math.max(W / im.naturalWidth, imgH / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; px.drawImage(im, (W - w) / 2, (imgH - h) / 2, w, h); }
     else {
       const g = px.createRadialGradient(W / 2, imgH / 2, 0, W / 2, imgH / 2, W * .6); g.addColorStop(0, '#4a3512'); g.addColorStop(1, '#0d0b12'); px.fillStyle = g; px.fillRect(0, 0, W, imgH);
       const R = imgH * .2, rr = R * .45; px.save(); px.translate(W / 2, imgH * .6); px.beginPath();
@@ -774,9 +777,26 @@ function buildAgScene(T, o) {
   drawPoster(null);
   put(plane(W, imgH, pt, -4), 0, 0, W, imgH);
   if (C.img && okAv(C.img)) {
-    const im = new Image(); im.crossOrigin = 'anonymous';
-    im.onload = () => { if (ag === o) drawPoster(im); };
-    im.src = agImg(C.img, 960);
+    /* a capa pode falhar a carregar (rede do celular, CORS, cache): tenta a versão 16:9 do Cloudinary, depois a original, repete algumas vezes
+       e, por último, mostra a imagem por HTML comum (atrás do canvas) */
+    const urls = [agImg(C.img, 960), C.img + (C.img.indexOf('?') > 0 ? '&' : '?') + '_a=cn']; let round = 0;
+    const htmlPoster = () => {
+      if (ag !== o) return;
+      const im = document.createElement('img'); im.alt = ''; im.src = urls[0];
+      im.onerror = () => { im.onerror = null; im.src = C.img; };
+      im.style.cssText = 'position:absolute;left:0;top:0;width:100%;aspect-ratio:16/9;object-fit:cover;z-index:0';
+      el.insertBefore(im, el.firstChild); r.domElement.style.cssText += ';position:relative;z-index:1';
+      r.setClearColor(0x0a0a10, 0); drawPoster(false);
+    };
+    const tryLoad = (i) => {
+      if (ag !== o) return;
+      if (i >= urls.length) { if (++round < 3) setTimeout(() => tryLoad(0), 2500 * round); else htmlPoster(); return; }
+      const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => { if (ag === o) drawPoster(im); };
+      im.onerror = () => tryLoad(i + 1);
+      im.src = urls[i];
+    };
+    tryLoad(0);
   }
   /* brilho atrás do cronômetro */
   const TH = 78;
@@ -983,10 +1003,10 @@ async function saveLink() {
       try { extra.p_img = await uploadImg(imgBlob); }
       catch (_) { btn.classList.remove('busy'); err.textContent = 'Não foi possível enviar a imagem. Tente outra ou salve sem imagem.'; return; }
     }
-    const t0 = Date.now(), r = await rpc('emaus_cine_set', args(extra));
+    const oldImg = C.img, t0 = Date.now(), r = await rpc('emaus_cine_set', args(extra));
     btn.classList.remove('busy');
     if (r && r.ok) {
-      C = parseC(r, t0); saveC(); paintBadge();
+      C = parseC(r, t0); if (oldImg && oldImg !== C.img) delImg(); saveC(); paintBadge();
       gotSt = false; pend = null;
       q('#cnlX').click();
       showVideo(true);
@@ -1001,6 +1021,29 @@ async function saveLink() {
       err.textContent = /forbidden|42501/i.test(m) ? 'Só editores podem escolher o vídeo.' : /invalid time/i.test(m) ? 'Escolha uma data e hora futuras.' : /invalid title/i.test(m) ? 'Informe o título do filme.' : 'Não foi possível salvar agora. Tente de novo.';
     }
   }
+}
+
+async function delImg() {          // a imagem antiga já foi para a emaus_trash (no emaus_cine_set); a Edge Function existente apaga do Cloudinary
+  if (typeof SB === 'undefined' || typeof SBH === 'undefined') return;
+  const s = sess(); if (!s) return;
+  try { await fetch(SB + '/functions/v1/delete-cloudinary-image', { method: 'POST', headers: SBH, body: JSON.stringify({ emaus: { id: s.id, token: s.token } }) }); } catch (_) {}
+}
+async function endSession() {          // fim do filme: encerra a sessão para todos e apaga a imagem
+  const b = P('.cnEnd'); if (!b || !roleGet() || !navigator.onLine) return;
+  b.classList.add('busy'); const old = C.img;
+  try {
+    const t0 = Date.now(), r = await rpc('emaus_cine_set', args({ p_video: '' }));
+    if (r && r.ok) {
+      C = parseC(r, t0); saveC(); paintBadge();
+      gotSt = false; pend = null;
+      showVideo(true);
+      sys('Sessão finalizada');
+      bcast({ t: 'vid', ver: C.ver });
+      if (chMain) chMain.publish('video', { ver: C.ver }).catch(() => {});
+      if (old) delImg();
+    }
+  } catch (e) { onForbidden(e); }
+  finally { b.classList.remove('busy'); }
 }
 
 /* =====================================================================

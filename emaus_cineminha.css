@@ -102,7 +102,7 @@
 @keyframes cntOut{from{transform:none;opacity:1}to{transform:translateX(130%);opacity:0}}
 
 /* ---------- EM CARTAZ (filme programado): imagem 16:9 + contagem D/H/M + sinopse (three.js); o chat fica menor ---------- */
-.cnag{flex:none;margin:0 0 12px;min-height:min(56vw,400px);border-radius:18px;overflow:hidden;border:1px solid var(--ln);background:#0a0a10;box-shadow:0 10px 24px rgba(0,0,0,.5)}
+.cnag{position:relative;flex:none;margin:0 0 12px;min-height:min(56vw,400px);border-radius:18px;overflow:hidden;border:1px solid var(--ln);background:#0a0a10;box-shadow:0 10px 24px rgba(0,0,0,.5)}
 .cnag[hidden]{display:none}
 .cnag>canvas{display:block;width:100%;height:auto}
 .cnwrap.ag{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
@@ -140,3 +140,8 @@
 #cnSnd .cnsndi svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #cnSnd p{margin:0 0 14px;line-height:1.55;color:#e8e1cf;font-size:.95rem;text-align:center}
 #cnSnd p svg{width:16px;height:16px;vertical-align:-3px;fill:none;stroke:var(--gold2);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+
+/* fim do filme: botão só para o editor */
+.vp .cnendw{display:none;position:absolute;inset:0;z-index:4;place-items:center;background:rgba(0,0,0,.6)}
+.vp.ended:not(.guest) .cnendw{display:grid}
+.vp .cnendw .btn{min-width:200px}

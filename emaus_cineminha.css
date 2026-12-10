@@ -84,3 +84,7 @@
 .cncd .cnfb2{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-family:var(--serif);color:var(--gold2)}
 .cncd .cnfb2 span{font-size:1.1rem}
 .cncd .cnfb2 b{font-size:3.4rem;line-height:1}
+
+/* mensagem não enviada */
+.cnm.fail .ct2{opacity:.6;border-color:rgba(229,50,45,.5)}
+.cnfl{margin:3px 4px 0;padding:0;background:none;border:0;font-size:.7rem;color:#f2a49c;text-decoration:underline;text-underline-offset:2px;text-align:right}

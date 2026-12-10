@@ -81,12 +81,13 @@ function loadAbly() {
   });
   return ablyP;
 }
-function pubTo(id, ev, data) {            // mensagem só para a caixa de entrada de UMA pessoa
-  if (!ably || ably.connection.state !== 'connected') return;
+function pubTo(id, ev, data) {            // mensagem só para a caixa de entrada de UMA pessoa (devolve false se não há conexão)
+  if (!ably || ably.connection.state !== 'connected') return false;
   try {
     const name = inboxOf(id), ch = ably.channels.get(name);
     ch.publish(ev, data).then(() => { try { ch.detach().then(() => ably && ably.channels.release(name)).catch(() => {}); } catch (_) {} }).catch(() => {});
-  } catch (_) {}
+    return true;
+  } catch (_) { return false; }
 }
 async function connect() {
   if (ably || !active) return;
@@ -202,10 +203,11 @@ async function onAnswer(from, data) {
 }
 
 /* ---- envio: P2P primeiro; quem não tem canal aberto recebe pela caixa de entrada (Ably) ---- */
-function bcast(m, fb) {
-  const s = JSON.stringify(m), got = new Set();
-  Object.values(peers).forEach((p) => { if (p.open && p.dc.readyState === 'open') { try { p.dc.send(s); got.add(p.id); } catch (_) {} } });
-  if (fb !== false) Object.keys(roster).forEach((id) => { if (!got.has(id)) pubTo(id, 'msg', { m }); });
+function bcast(m, fb) {            // devolve quantos destinos foram alcançados
+  const s = JSON.stringify(m), got = new Set(); let n = 0;
+  Object.values(peers).forEach((p) => { if (p.open && p.dc.readyState === 'open') { try { p.dc.send(s); got.add(p.id); n++; } catch (_) {} } });
+  if (fb !== false) Object.keys(roster).forEach((id) => { if (!got.has(id) && pubTo(id, 'msg', { m })) n++; });
+  return n;
 }
 function sendTo(id, m) {
   const p = peers[id];
@@ -650,7 +652,9 @@ function addMsg(id, name, text, mine) {
   const url = H().avOf ? H().avOf(id) : null;
   n.innerHTML = '<span class="cav">' + (H().avHTML ? H().avHTML(name, url, 60) : '') + '</span><div class="cb"><div class="cn">' + esc(name) + '</div><div class="ct2">' + esc(text) + '</div></div>';
   push(n);
+  n._ret = true;
   if (!mine && full && !chatOpen) { unread++; paintFo(); }
+  return n;
 }
 function sys(text) { const n = document.createElement('div'); n.className = 'cns'; n.textContent = text; push(n); }
 function sendChat() {
@@ -660,8 +664,17 @@ function sendChat() {
   lastSend = now; inp.value = '';
   const id = me.id.slice(0, 8) + now.toString(36) + (seq++);
   seen.add(id);
-  addMsg(me.id, me.name, x, true);
-  bcast({ t: 'chat', id, x });
+  const node = addMsg(me.id, me.name, x, true);
+  deliver(node, { t: 'chat', id, x });
+}
+function deliver(node, m) {        // sem internet (ou ninguém alcançado havendo gente na sala): marca como não enviada e deixa reenviar
+  const others = Object.keys(roster).length > 0;
+  const ok = navigator.onLine && (bcast(m) > 0 || !others);
+  const b = node.querySelector('.cb'); let f = node.querySelector('.cnfl');
+  if (ok) { node.classList.remove('fail'); if (f) f.remove(); return; }
+  node.classList.add('fail');
+  if (!f) { f = document.createElement('button'); f.type = 'button'; f.className = 'cnfl'; f.textContent = 'Não enviada · toque para reenviar'; b.appendChild(f); }
+  f.onclick = () => deliver(node, m);
 }
 function paintFo() {
   const b = q('#cnFo'); if (!b) return;
@@ -670,7 +683,7 @@ function paintFo() {
   if (bd) bd.textContent = unread > 99 ? '99+' : String(unread);
 }
 function paintSub() {
-  const n = 1 + Object.keys(roster).length, on = ably && ably.connection.state === 'connected';
+  const n = 1 + Object.keys(roster).length, on = navigator.onLine && ably && ably.connection.state === 'connected';
   const el = q('#cnSub'); if (el) el.textContent = on ? (n === 1 ? 'Só você por aqui' : n + ' assistindo juntos') : 'Conectando…';
   const c = q('#cnWhoN'); if (c) c.textContent = String(n);
   if (q('#cnWho') && q('#cnWho').classList.contains('open')) paintWho();
@@ -754,6 +767,13 @@ q('#cnlNo').addEventListener('click', () => q('#cnlX').click());
 q('#cnlX').addEventListener('click', () => q('#cnLink').classList.remove('open'));
 q('#cnlYes').addEventListener('click', saveLink);
 q('#cnlIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveLink(); } });
+addEventListener('online', () => {         // internet voltou: reconecta e relê a sessão na hora (pode ter mudado enquanto estava fora)
+  if (!sess()) return;
+  if (active && ably && ['disconnected', 'suspended', 'failed', 'closed'].includes(ably.connection.state)) { try { ably.connect(); } catch (_) {} }
+  refresh(0);
+  paintSub();
+});
+addEventListener('offline', paintSub);
 addEventListener('resize', onRes);
 addEventListener('orientationchange', onOri);
 try { screen.orientation && screen.orientation.addEventListener('change', onOri); } catch (_) {}

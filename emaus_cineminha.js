@@ -54,7 +54,9 @@ const I = {
 };
 
 /* ---------- estado ---------- */
-let active = false, me = { id: null, name: '' };
+let active = false, me = { id: null, name: '', a: null };
+const okAv = (u) => { try { return typeof u === 'string' && u.length < 400 && !!(H().avOk && H().avOk(u)); } catch (_) { return false; } };   // só imagens do nosso Cloudinary (nada de URL externa vinda de outro aparelho)
+const avUrl = (id) => (id === me.id ? me.a : (roster[id] && roster[id].a)) || (H().avOf ? H().avOf(id) : null);
 let C = { video: null, ver: 0, start: 0, off: 0, hosts: [], at: 0 };       // sessão atual (cache no aparelho)
 try { const o = JSON.parse(localStorage.getItem(CKEY) || 'null'); if (o && typeof o === 'object') C = { video: o.video || null, ver: +o.ver || 0, start: +o.start || 0, off: +o.off || 0, hosts: Array.isArray(o.hosts) ? o.hosts : [], at: +o.at || 0 }; } catch (_) {}
 const sNow = () => Date.now() + C.off;                     // relógio do servidor
@@ -105,20 +107,20 @@ async function setupChannels() {
     chIn.subscribe('offer', (m) => onOffer(m.clientId, m.data));
     chIn.subscribe('answer', (m) => onAnswer(m.clientId, m.data));
     chIn.subscribe('msg', (m) => { const d = m.data && m.data.m; if (d) onData(m.clientId, d, null); });
-    chMain.subscribe('hello', (m) => onHello(m.clientId, m.data && m.data.n));
+    chMain.subscribe('hello', (m) => onHello(m.clientId, m.data && m.data.n, m.data && m.data.a));
     chMain.subscribe('bye', (m) => onBye(m.clientId));
     chMain.subscribe('video', () => refresh(2000));       // só manda reler o servidor: quem vale é o banco
   }
   try { await Promise.all([chMain.attach(), chIn.attach()]); } catch (_) { return; }
   if (!active) return;
-  chMain.publish('hello', { n: me.name }).catch(() => {});
+  chMain.publish('hello', { n: me.name, a: me.a }).catch(() => {});
   firstConn = false;
   paintSub();
 }
-function onHello(id, name) {
+function onHello(id, name, av) {
   if (!id || id === me.id || !active) return;
   const isNew = !roster[id];
-  roster[id] = { n: String(name || '?').slice(0, 30), ts: Date.now() };
+  roster[id] = { n: String(name || '?').slice(0, 30), ts: Date.now(), a: okAv(av) ? av : (roster[id] && roster[id].a) || null };
   if (isNew) sys(roster[id].n + ' entrou no Cineminha');
   paintSub();
   const p = peers[id];
@@ -160,7 +162,7 @@ function mkPeer(id) {
   p.dc = dc;
   dc.onopen = () => {
     p.open = true;
-    try { dc.send(JSON.stringify({ t: 'hi', n: me.name })); dc.send(JSON.stringify({ t: 'ping', s: Date.now() })); } catch (_) {}
+    try { dc.send(JSON.stringify({ t: 'hi', n: me.name, a: me.a })); dc.send(JSON.stringify({ t: 'ping', s: Date.now() })); } catch (_) {}
     if (!gotSt) { try { dc.send(JSON.stringify({ t: 'st?' })); } catch (_) {} }
     paintSub();
   };
@@ -221,7 +223,8 @@ function onData(from, d, p) {
   if (!roster[from]) roster[from] = { n: '?', ts: Date.now() };
   roster[from].ts = Date.now();
   switch (d.t) {
-    case 'hi': roster[from].n = String(d.n || '?').slice(0, 30); roster[from].p2p = true; paintSub(); break;
+    case 'hi': roster[from].n = String(d.n || '?').slice(0, 30); roster[from].p2p = true; if (okAv(d.a)) roster[from].a = d.a; paintSub(); break;
+    case 'av': if (okAv(d.a)) { roster[from].a = d.a; paintSub(); } break;
     case 'bye': onBye(from); break;
     case 'ping': sendTo(from, { t: 'pong', s: d.s }); break;
     case 'pong': if (p && d.s) p.rtt = Math.min(2000, Date.now() - d.s); break;
@@ -283,6 +286,7 @@ const TPL = `
     <button class="vpbig cnCenter" aria-label="Reproduzir ou pausar">${I.play}${I.pause}</button>
     <div class="vpspin"></div>
     <div class="vpsw cnsw"><button type="button">Toque para ativar o som</button></div>
+    <div class="vpsw cnjoin"><button type="button">Toque para entrar na sessão</button></div>
     <div class="vperr cnerr"></div>
     <div class="vpbar">
       <div class="vpprog cnProg" aria-label="Posição do vídeo"><div class="vptrack"></div><div class="vpbuf cnBuf"></div><div class="vpfill cnFill"></div><div class="vpthumb cnThumb"></div></div>
@@ -299,6 +303,7 @@ const TPL = `
     </div>
   </div>
   <div class="cnfc"><div class="cnfh"><b>Chat ao vivo</b><button class="cnfx" aria-label="Fechar o chat"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div><div class="cnfb" id="cnFb"></div></div>
+  <div class="cntoast" id="cnToast" hidden></div>
   <button class="cnfo" id="cnFo" aria-label="Abrir o chat"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1.1-4.3A8 8 0 1121 12z"/></svg><i class="cnbadge"></i></button>
 </div>`;
 
@@ -341,7 +346,14 @@ function playMuteFallback() {            // o navegador não deixou tocar com so
   setTimeout(() => {
     if (!yt || !ytReady) return;
     const st = yt.getPlayerState();
-    if (st !== 1 && st !== 3) { yt.mute(); yt.playVideo(); const sw = P('.cnsw'); sw && sw.classList.add('on'); }
+    if (st !== 1 && st !== 3) {
+      yt.mute(); yt.playVideo(); const sw = P('.cnsw'); sw && sw.classList.add('on');
+      setTimeout(() => {                       // nem mudo tocou (navegador bloqueou): pede um toque para entrar na sessão
+        if (!yt || !ytReady || cdOn) return;
+        const s2 = yt.getPlayerState();
+        if (s2 !== 1 && s2 !== 3) { const j = P('.cnjoin'); j && j.classList.add('on'); }
+      }, 1400);
+    }
   }, 1300);
 }
 function doPlay() { yt.playVideo(); playMuteFallback(); }
@@ -508,6 +520,7 @@ function frame() {
   if (root) root.classList.toggle('cfull', full && active);
   if (!v) return;
   v.classList.toggle('chat', chatOpen);
+  if (!full || chatOpen) hideToast();
   moveChat(full);
   const rot = P('.cnRot');
   if (!full) { v.classList.remove('full'); v.style.cssText = ''; k = 'N'; if (rot) rot.hidden = true; setTimeout(fit, 0); setTimeout(scrollEnd, 30); paintFo(); return; }
@@ -581,7 +594,7 @@ async function mount(id) {
       onStateChange: (e) => {
         const s = e.data, x = vpEl(); if (!x) return;
         fit(); x.classList.toggle('playing', s === 1); x.classList.toggle('buf', s === 3);
-        if (s === 1) { showBar(); const sw = P('.cnsw'); sw && sw.classList.remove('on'); }
+        if (s === 1) { showBar(); const sw = P('.cnsw'); sw && sw.classList.remove('on'); const j = P('.cnjoin'); j && j.classList.remove('on'); }
         if (s === 2 || s === 0) { x.classList.remove('hide'); clearTimeout(hideT); }
         tick();
       },
@@ -600,6 +613,11 @@ function wire(v) {
   v.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') showBar(); });
   $('.cnBack').onclick = () => seekBy(-10); $('.cnFwd').onclick = () => seekBy(10);
   $('.cnMute').onclick = () => { if (!yt || !ytReady) return; if (yt.isMuted()) { yt.unMute(); yt.setVolume(100); $('.cnsw').classList.remove('on'); } else yt.mute(); tick(); showBar(); };
+  $('.cnjoin button').onclick = () => {      // o toque libera o autoplay: entra no ponto em que a sessão está
+    if (!yt || !ytReady) return;
+    const t = C.start ? Math.max(0, (sNow() - C.start) / 1000) : 0;
+    yt.unMute(); yt.setVolume(100); yt.seekTo(t, true); yt.playVideo(); $('.cnjoin').classList.remove('on'); $('.cnsw').classList.remove('on'); showBar();
+  };
   $('.cnsw button').onclick = () => { if (yt) { yt.unMute(); yt.setVolume(100); } $('.cnsw').classList.remove('on'); tick(); };
   $('.cnSpd').onclick = () => {
     if (!yt || !ytReady || !roleGet()) return;
@@ -611,7 +629,8 @@ function wire(v) {
   $('.cnX').onclick = () => exitFull();                          // a setinha volta para o player em pé (não sai da tela)
   $('.cnRot').onclick = () => { rotDir = rotDir === 'L' ? 'R' : 'L'; try { localStorage.setItem('emaus.vp.rot', rotDir); } catch (_) {} frame(); showBar(); };
   $('.cnfx').onclick = () => { chatOpen = false; frame(); showBar(); };
-  $('.cnfo').onclick = () => { chatOpen = true; unread = 0; frame(); };
+  $('.cnfo').onclick = () => { chatOpen = true; unread = 0; hideToast(); frame(); };
+  $('#cnToast').onclick = () => { chatOpen = true; unread = 0; hideToast(); frame(); setTimeout(scrollEnd, 60); };
   const prog = $('.cnProg');
   const seekFrac = (e) => {
     const r = prog.getBoundingClientRect();
@@ -649,12 +668,21 @@ function push(node) {
 function addMsg(id, name, text, mine) {
   const n = document.createElement('div');
   n.className = 'cnm' + (mine ? ' me' : '');
-  const url = H().avOf ? H().avOf(id) : null;
+  const url = avUrl(id);
   n.innerHTML = '<span class="cav">' + (H().avHTML ? H().avHTML(name, url, 60) : '') + '</span><div class="cb"><div class="cn">' + esc(name) + '</div><div class="ct2">' + esc(text) + '</div></div>';
   push(n);
   n._ret = true;
-  if (!mine && full && !chatOpen) { unread++; paintFo(); }
+  if (!mine && full && !chatOpen) { unread++; paintFo(); showToast(name, text); }
   return n;
+}
+let toastT = 0;
+function hideToast() { clearTimeout(toastT); const t = q('#cnToast'); if (t) { t.hidden = true; t.classList.remove('in', 'out'); } }
+function showToast(name, text) {          // balão de 200px que desliza da direita; toque abre o chat
+  const t = q('#cnToast'); if (!t || !full || chatOpen) return;
+  t.innerHTML = '<b>' + esc(name) + '</b><span>' + esc(text) + '</span>';
+  t.hidden = false; t.classList.remove('in', 'out'); void t.offsetWidth; t.classList.add('in');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.classList.remove('in'); t.classList.add('out'); toastT = setTimeout(() => { t.hidden = true; }, 320); }, 4500);
 }
 function sys(text) { const n = document.createElement('div'); n.className = 'cns'; n.textContent = text; push(n); }
 function sendChat() {
@@ -692,7 +720,7 @@ function paintWho() {       // a lista vem da própria sala (hello do Ably + han
   const list = q('#cnWhoL'); if (!list) return;
   const rows = [{ id: me.id, n: me.name, me: true }].concat(Object.keys(roster).map((id) => ({ id, n: roster[id].n })));
   rows.sort((x, y) => (isHost(y.id) - isHost(x.id)) || (y.me ? 1 : 0) - (x.me ? 1 : 0) || x.n.localeCompare(y.n));
-  list.innerHTML = rows.map((r) => '<div class="cnwr"><span class="cav">' + (H().avHTML ? H().avHTML(r.n, H().avOf ? H().avOf(r.id) : null, 60) : '') + '</span><span class="cwn">' + esc(r.n) + (r.me ? ' <em>(você)</em>' : '') + '</span>' + (isHost(r.id) ? '<span class="cwh">Host</span>' : '') + '</div>').join('');
+  list.innerHTML = rows.map((r) => '<div class="cnwr"><span class="cav">' + (H().avHTML ? H().avHTML(r.n, avUrl(r.id), 60) : '') + '</span><span class="cwn">' + esc(r.n) + (r.me ? ' <em>(você)</em>' : '') + '</span>' + (isHost(r.id) ? '<span class="cwh">Host</span>' : '') + '</div>').join('');
 }
 
 /* =====================================================================
@@ -735,11 +763,15 @@ async function saveLink() {
 function open() {
   if (active) return;
   const s = sess(); if (!s) return;
-  active = true; me = { id: s.id, name: String(s.name || (H().me() || {}).name || 'Membro').slice(0, 30) };
+  active = true; me = { id: s.id, name: String(s.name || (H().me() || {}).name || 'Membro').slice(0, 30), a: null };
+  if (H().selfAv) H().selfAv().then((u) => {            // minha foto: do aparelho; se não tiver, 1 leitura do perfil (fica guardada)
+    if (!active || !okAv(u)) return;
+    me.a = u; if (Object.keys(roster).length) bcast({ t: 'av', a: u });
+  }).catch(() => {});
   gotSt = false; pend = null; unread = 0; chatOpen = true; full = false; autoFull = false; lastLand = isLand();
   const m = msgsEl(); if (m && !m.children.length) sys('Bem-vindo ao Cineminha! Quem estiver aqui assiste junto e conversa em tempo real.');
   paintSub(); paintEditor(); showVideo();
-  connect(); refresh(20000);
+  connect(); refresh(C.video ? 20000 : 2000);
   if (lastLand && C.video) setTimeout(() => { if (active && vpEl() && !full) enterFull(true); }, 400);
 }
 function leave() {
@@ -784,7 +816,7 @@ document.addEventListener('visibilitychange', () => {       // voltou do segundo
   if (!active) { if (sess()) refresh(300000); return; }
   if (!ably) return;
   if (['disconnected', 'suspended', 'failed', 'closed'].includes(ably.connection.state)) { try { ably.connect(); } catch (_) {} }
-  else if (chMain) chMain.publish('hello', { n: me.name }).catch(() => {});
+  else if (chMain) chMain.publish('hello', { n: me.name, a: me.a }).catch(() => {});
   refresh(300000);
 });
 

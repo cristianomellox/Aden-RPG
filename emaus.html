@@ -1465,7 +1465,7 @@ setInterval(()=>{if(window.__emausReady)paintAvail()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)paintAvail()});
 /* gravações de sessões por voz que não terminaram de ser enviadas (app fechado no meio, sem rede...) */
 function flushRec(){if(!navigator.onLine||!logged())return;import('/emaus_rec.js').then(m=>m.flushPending()).catch(()=>{})}
-window.Emaus={ready(){ready=true;loadTopCache();normNav();route();ckInit();paintAvail();ntf('start');ensureTop();setTimeout(()=>cine('warm'),1500);setTimeout(warmCache,3000);setTimeout(flushRec,7000)},go,back,markDone,unmarkDone,paintAvail,dropCaches(){return dropCaches()},esc,avHTML,avOf(id){const m=(typeof MEM!=='undefined'&&MEM||[]).find(x=>x.id===id);return m&&m.avatar_url||null},me,forbidden,relogin,sp:t=>sp(t),toMin:x=>toMin(x),mc:()=>MC};
+window.Emaus={ready(){ready=true;loadTopCache();normNav();route();ckInit();paintAvail();ntf('start');ensureTop();setTimeout(()=>cine('warm'),1500);setTimeout(warmCache,3000);setTimeout(flushRec,7000)},go,back,markDone,unmarkDone,paintAvail,dropCaches(){return dropCaches()},esc,avHTML,avOk:isCl,avOf(id){const m=(MEM||[]).find(x=>x.id===id);if(m&&m.avatar_url)return m.avatar_url;const c=pfAll()[id];return c&&c.d&&c.d.avatar_url||null},async selfAv(){const s=me();const u=this.avOf(s.id);if(u)return u;try{const r=await fetchPf(s.id);return r&&r.avatar_url||null}catch(e){return null}},me,forbidden,relogin,sp:t=>sp(t),toMin:x=>toMin(x),mc:()=>MC};
 /* (o ready() só é chamado no FIM deste script, quando tudo já foi declarado: ver o final) */
 
 /* ---------- membros ---------- */

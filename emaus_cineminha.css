@@ -100,3 +100,43 @@
 .cntoast.out{animation:cntOut .3s ease-in forwards}
 @keyframes cntIn{from{transform:translateX(130%);opacity:0}to{transform:none;opacity:1}}
 @keyframes cntOut{from{transform:none;opacity:1}to{transform:translateX(130%);opacity:0}}
+
+/* ---------- EM CARTAZ (filme programado): imagem 16:9 + contagem D/H/M + sinopse (three.js); o chat fica menor ---------- */
+.cnag{flex:none;margin:0 0 12px;min-height:min(56vw,400px);border-radius:18px;overflow:hidden;border:1px solid var(--ln);background:#0a0a10;box-shadow:0 10px 24px rgba(0,0,0,.5)}
+.cnag[hidden]{display:none}
+.cnag>canvas{display:block;width:100%;height:auto}
+.cnwrap.ag{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.cnwrap.ag #cnChatHome{flex:none;height:200px;min-height:170px}
+.cnwrap.ag .cnchat{margin-top:0}
+.agfb .agim{position:relative;aspect-ratio:16/9;background:radial-gradient(ellipse at 50% 55%,#4a3512,#0d0b12 75%);overflow:hidden}
+.agfb .agim>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.agfb .agtm{position:absolute;left:0;right:0;top:0;padding:10px 8px 26px;text-align:center;color:var(--gold2);background:linear-gradient(180deg,rgba(5,4,8,.85),rgba(5,4,8,0))}
+.agfb .agtm small{display:block;font-size:.68rem;letter-spacing:.25em;opacity:.85}
+.agfb .agtm b{font-family:var(--serif);font-size:2rem;line-height:1.2}
+.agfb .agtx{padding:14px 18px 18px;background:linear-gradient(180deg,#1c1626,#0b0a11);border-top:1px solid rgba(217,180,90,.5)}
+.agfb h3{margin:0 0 8px;font-family:var(--serif);font-size:1.38rem;color:var(--gold2)}
+.agfb p{margin:0;font-size:.94rem;line-height:1.5;color:#d9d2c0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* ---------- modal do vídeo: "Programar" ---------- */
+#cnLink .rnbox{max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+#cnLink .cnchk{display:flex;align-items:center;gap:10px;margin:2px 2px 12px;cursor:pointer;color:#f1ebdc;font-size:.95rem}
+#cnLink .cnchk input{flex:none;width:20px;height:20px;margin:0;accent-color:#d9b45a}
+#cnLink .cnprog[hidden]{display:none}
+#cnLink .cnlab{display:block;margin:4px 2px 6px;font-size:.76rem;letter-spacing:.05em;color:var(--gold2)}
+#cnLink textarea.ntT{min-height:96px;resize:vertical;line-height:1.4;font-family:inherit}
+#cnLink input.ntT[type=date],#cnLink input.ntT[type=time]{color-scheme:dark;min-height:48px}
+#cnLink .cnrow{display:flex;gap:10px}
+#cnLink .cnrow>div{flex:1;min-width:0}
+#cnLink .cnimg{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#cnLink .cnimgp{flex:none;width:112px;aspect-ratio:16/9;border-radius:10px;border:1px dashed #3a3448;background:#0b0a11 center/cover no-repeat}
+#cnLink .cnimgp.has{border-style:solid;border-color:var(--ln)}
+#cnLink .cnimg .btn{padding:9px 14px;font-size:.84rem}
+#cnLink .cnimgx{background:none;border:0;padding:6px;color:#f2a49c;font-size:.78rem;text-decoration:underline;text-underline-offset:2px}
+#cnLink .cnimgx[hidden]{display:none}
+
+/* ---------- modal "ative o som" (acima da tela cheia, que usa z-index 355) ---------- */
+#cnSnd{z-index:380}
+#cnSnd .cnsndi{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 10px;border-radius:50%;background:rgba(217,180,90,.14);border:1px solid var(--ln);color:var(--gold2)}
+#cnSnd .cnsndi svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#cnSnd p{margin:0 0 14px;line-height:1.55;color:#e8e1cf;font-size:.95rem;text-align:center}
+#cnSnd p svg{width:16px;height:16px;vertical-align:-3px;fill:none;stroke:var(--gold2);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}

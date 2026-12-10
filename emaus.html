@@ -823,6 +823,7 @@ raf=requestAnimationFrame(frame);
   <button class="bk r" id="cnWhoB" type="button" aria-label="Quem está assistindo"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.6-4 3.4-6 7-6s6.4 2 7 6"/></svg><i class="cnwn" id="cnWhoN">1</i></button>
   <div class="mh"><div class="mt">Cineminha Emaús</div><div class="ms" id="cnSub">Assistam juntos</div><div class="orn"><svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 9l-5 4.4L17.6 20 12 16.5 6.4 20 8 13.4 3 9l6.6-.4z"/></svg></div></div>
   <div class="cnwrap">
+    <div class="cnag" id="cnAg" hidden></div>
     <div id="cnHost"></div>
     <div class="cnempty" id="cnEmpty" hidden>Nenhuma sessão no momento.<br>A sessão começa quando o editor escolher o vídeo. Você será avisado por notificação.</div>
     <div class="cnedit" id="cnEdW" hidden><button class="btn" id="cnEdBtn" type="button"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>Definir vídeo</button></div>
@@ -837,11 +838,28 @@ raf=requestAnimationFrame(frame);
 
 <div class="ov" id="cnLink"><div class="rnbox">
   <div class="ct">Vídeo do Cineminha</div>
-  <p class="rnhint">Cole o link do YouTube. Todos recebem um aviso e uma contagem de 5 minutos antes do vídeo começar. Deixe em branco para encerrar a sessão.</p>
+  <p class="rnhint" id="cnlHint">Cole o link do YouTube. Todos recebem um aviso e uma contagem de 5 minutos antes do vídeo começar. Deixe em branco para encerrar a sessão.</p>
   <input id="cnlIn" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://youtu.be/…">
+  <label class="cnchk"><input type="checkbox" id="cnlProg"><span>Programar</span></label>
+  <div class="cnprog" id="cnlProgBox" hidden>
+    <label class="cnlab" for="cnlTitle">Título (nome do filme)</label>
+    <input class="ntT" id="cnlTitle" type="text" maxlength="80" autocomplete="off" placeholder="Ex.: O Peregrino">
+    <span class="cnlab">Imagem (opcional)</span>
+    <div class="cnimg"><div class="cnimgp" id="cnlImgP"></div><div><button class="btn sec" id="cnlImgB" type="button">Escolher imagem</button><br><button class="cnimgx" id="cnlImgX" type="button" hidden>Remover</button></div><input id="cnlImgF" type="file" accept="image/*" hidden></div>
+    <label class="cnlab" for="cnlSyn">Sinopse</label>
+    <textarea class="ntT" id="cnlSyn" maxlength="600" placeholder="Do que se trata o filme…"></textarea>
+    <div class="cnrow"><div><label class="cnlab" for="cnlDay">Data</label><input class="ntT" id="cnlDay" type="date"></div><div><label class="cnlab" for="cnlTime">Hora</label><input class="ntT" id="cnlTime" type="time"></div></div>
+  </div>
   <div class="rnerr" id="cnlErr" role="alert"></div>
   <div class="row-btns"><button class="btn sec" id="cnlNo" type="button">Cancelar</button><button class="btn" id="cnlYes" type="button">Salvar</button></div>
   <button id="cnlX" hidden></button>
+</div></div>
+
+<div class="ov" id="cnSnd"><div class="rnbox">
+  <div class="cnsndi"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg></div>
+  <div class="ct">Ative o som do filme</div>
+  <p>Alguns navegadores bloqueiam o som quando o vídeo começa sozinho. Se o filme começar <b>sem som</b>, toque no botão de som <svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg> do player (toque no vídeo para mostrar os botões).</p>
+  <div class="row-btns"><button class="btn" id="cnSndOk" type="button">Entendi</button></div>
 </div></div>
 
 <!-- CENÁRIOS DA FÉ (hub) -->

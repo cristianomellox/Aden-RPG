@@ -14,6 +14,8 @@
 // SESSÃO: só começa quando o editor coloca o link. O servidor guarda o horário de início (agora + 5 min) e todos fazem a contagem
 //  regressiva (three.js) pelo relógio do servidor; ao zerar, todos tocam do 0:00. Depois só o HOST (editor) controla play/pause/seek:
 //  os convidados seguem a posição dele via WebRTC (correção a cada 5 s). Se o host sai, o vídeo segue rodando de onde estava.
+// PROGRAMAR: o editor pode agendar o filme (título, imagem opcional, sinopse, data/hora). Até 5 min antes aparece o "em cartaz"
+//  (imagem 16:9 + contagem D/H/M + sinopse, em three.js) com o chat menor; nos últimos 5 min volta à tela normal (contagem → filme).
 // Banco: emaus_cineminha.sql. Rota: #cineminha.
 // =====================================================================
 const q = (s) => document.querySelector(s);
@@ -57,11 +59,14 @@ const I = {
 let active = false, me = { id: null, name: '', a: null };
 const okAv = (u) => { try { return typeof u === 'string' && u.length < 400 && !!(H().avOk && H().avOk(u)); } catch (_) { return false; } };   // só imagens do nosso Cloudinary (nada de URL externa vinda de outro aparelho)
 const avUrl = (id) => (id === me.id ? me.a : (roster[id] && roster[id].a)) || (H().avOf ? H().avOf(id) : null);
-let C = { video: null, ver: 0, start: 0, off: 0, hosts: [], at: 0 };       // sessão atual (cache no aparelho)
-try { const o = JSON.parse(localStorage.getItem(CKEY) || 'null'); if (o && typeof o === 'object') C = { video: o.video || null, ver: +o.ver || 0, start: +o.start || 0, off: +o.off || 0, hosts: Array.isArray(o.hosts) ? o.hosts : [], at: +o.at || 0 }; } catch (_) {}
+const cTxt = (v, n) => String(v == null ? '' : v).slice(0, n);
+let C = { video: null, ver: 0, start: 0, off: 0, hosts: [], at: 0, sch: false, title: '', img: '', syn: '' };       // sessão atual (cache no aparelho)
+try { const o = JSON.parse(localStorage.getItem(CKEY) || 'null'); if (o && typeof o === 'object') C = { video: o.video || null, ver: +o.ver || 0, start: +o.start || 0, off: +o.off || 0, hosts: Array.isArray(o.hosts) ? o.hosts : [], at: +o.at || 0, sch: !!(o.sch && o.video), title: cTxt(o.title, 80), img: okAv(o.img) ? o.img : '', syn: cTxt(o.syn, 600) }; } catch (_) {}
+const AG_MS = 300000;                                          // nos últimos 5 min o "em cartaz" some e entra a contagem regressiva
+const inAgenda = () => !!(C.video && C.sch && C.start - sNow() > AG_MS);
 const sNow = () => Date.now() + C.off;                     // relógio do servidor
 const isHost = (id) => C.hosts.indexOf(id) >= 0;
-const parseC = (r, t0) => ({ video: r.video || null, ver: +r.ver || 0, start: +r.start || 0, off: (+r.now || Date.now()) - Math.round((t0 + Date.now()) / 2), hosts: Array.isArray(r.hosts) ? r.hosts : [], at: Date.now() });
+const parseC = (r, t0) => ({ video: r.video || null, ver: +r.ver || 0, start: +r.start || 0, off: (+r.now || Date.now()) - Math.round((t0 + Date.now()) / 2), hosts: Array.isArray(r.hosts) ? r.hosts : [], at: Date.now(), sch: !!(r.sch && r.video), title: cTxt(r.title, 80), img: okAv(r.img) ? r.img : '', syn: cTxt(r.syn, 600) });
 const saveC = () => { try { localStorage.setItem(CKEY, JSON.stringify(C)); } catch (_) {} };
 
 /* =====================================================================
@@ -109,7 +114,7 @@ async function setupChannels() {
     chIn.subscribe('msg', (m) => { const d = m.data && m.data.m; if (d) onData(m.clientId, d, null); });
     chMain.subscribe('hello', (m) => onHello(m.clientId, m.data && m.data.n, m.data && m.data.a));
     chMain.subscribe('bye', (m) => onBye(m.clientId));
-    chMain.subscribe('video', () => refresh(2000));       // só manda reler o servidor: quem vale é o banco
+    chMain.subscribe('video', (m) => onVid(m.data && m.data.ver));       // só manda reler o servidor: quem vale é o banco
   }
   try { await Promise.all([chMain.attach(), chIn.attach()]); } catch (_) { return; }
   if (!active) return;
@@ -119,9 +124,10 @@ async function setupChannels() {
 }
 function onHello(id, name, av) {
   if (!id || id === me.id || !active) return;
-  const isNew = !roster[id];
+  const isNew = !roster[id], prevA = roster[id] && roster[id].a;
   roster[id] = { n: String(name || '?').slice(0, 30), ts: Date.now(), a: okAv(av) ? av : (roster[id] && roster[id].a) || null };
-  if (isNew) sys(roster[id].n + ' entrou no Cineminha');
+  if (roster[id].a && roster[id].a !== prevA) repaintAv(id);
+  if (isNew) { sys(roster[id].n + ' entrou no Cineminha'); showToast(roster[id].n, 'entrou no Cineminha', 3200); }   // em tela cheia (chat fechado) aparece o balão
   paintSub();
   const p = peers[id];
   if (p && p.open) return;                                  // já conectados
@@ -162,7 +168,7 @@ function mkPeer(id) {
   p.dc = dc;
   dc.onopen = () => {
     p.open = true;
-    try { dc.send(JSON.stringify({ t: 'hi', n: me.name, a: me.a })); dc.send(JSON.stringify({ t: 'ping', s: Date.now() })); } catch (_) {}
+    try { dc.send(JSON.stringify({ t: 'hi', n: me.name, a: me.a })); dc.send(JSON.stringify({ t: 'ping', s: Date.now() })); if (me.a) dc.send(JSON.stringify({ t: 'av', a: me.a })); } catch (_) {}
     if (!gotSt) { try { dc.send(JSON.stringify({ t: 'st?' })); } catch (_) {} }
     paintSub();
   };
@@ -223,8 +229,8 @@ function onData(from, d, p) {
   if (!roster[from]) roster[from] = { n: '?', ts: Date.now() };
   roster[from].ts = Date.now();
   switch (d.t) {
-    case 'hi': roster[from].n = String(d.n || '?').slice(0, 30); roster[from].p2p = true; if (okAv(d.a)) roster[from].a = d.a; paintSub(); break;
-    case 'av': if (okAv(d.a)) { roster[from].a = d.a; paintSub(); } break;
+    case 'hi': roster[from].n = String(d.n || '?').slice(0, 30); roster[from].p2p = true; if (okAv(d.a)) setAv(from, d.a); repaintAv(from); paintSub(); break;
+    case 'av': if (okAv(d.a)) { setAv(from, d.a); paintSub(); } break;
     case 'bye': onBye(from); break;
     case 'ping': sendTo(from, { t: 'pong', s: d.s }); break;
     case 'pong': if (p && d.s) p.rtt = Math.min(2000, Date.now() - d.s); break;
@@ -240,19 +246,27 @@ function onData(from, d, p) {
       if (gotSt || cdOn) break; gotSt = true;
       if (d.v && d.v !== C.video) { pend = d; refresh(true); } else applyCtl(d, latOf(from));
       break;
-    case 'vid': refresh(2000); break;
+    case 'vid': onVid(d.ver); break;
   }
 }
 
 /* =====================================================================
    VÍDEO (servidor) — 1 linha, relida só quando necessário
    ===================================================================== */
-async function refresh(maxAge) {            // relê o servidor se o que temos for mais velho que maxAge (ms)
+let needVer = 0, retryN = 0, pollT = 0, bdT = 0;
+function onVid(ver) {                      // aviso de vídeo novo (Ably ou P2P): relê já; se a leitura vier velha, tenta de novo
+  ver = +ver || 0;
+  if (ver && ver <= C.ver) return;
+  if (ver) needVer = Math.max(needVer, ver);
+  retryN = 0; refresh(ver ? 0 : 2000, ver);
+}
+async function refresh(maxAge, minVer) {            // relê o servidor se o que temos for mais velho que maxAge (ms)
   if (!navigator.onLine || !sess() || refBusy) return;
-  if (C.at && Date.now() - C.at < maxAge) return;
+  if (C.at && Date.now() - C.at < maxAge && !(minVer && C.ver < minVer)) return;
   refBusy = true;
   try {
-    const t0 = Date.now(), r = await rpc('emaus_cine_get', args({}));
+    const t0 = Date.now();
+    const r = await Promise.race([rpc('emaus_cine_get', args({})), new Promise((_, ko) => setTimeout(() => ko(new Error('timeout')), 12000))]);
     if (r && r.ok) {
       roleSet(r.editor);
       const pv = C.video, pver = C.ver;
@@ -260,15 +274,27 @@ async function refresh(maxAge) {            // relê o servidor se o que temos f
       if (active) {
         paintEditor();
         const changed = C.video !== pv || C.ver !== pver;
-        if (changed) { sys(C.video ? 'Uma nova sessão foi iniciada!' : 'A sessão terminou'); gotSt = false; pend = null; }
+        if (changed) { sys(C.video ? (C.sch ? 'Filme em cartaz: ' + C.title : 'Uma nova sessão foi iniciada!') : 'A sessão terminou'); gotSt = false; pend = null; }
         if (changed || !yt) showVideo(changed);
         paintSub();
       }
     }
   } catch (e) { onForbidden(e); }
-  finally { refBusy = false; }
+  finally {
+    refBusy = false;
+    if (needVer > C.ver && retryN++ < 3) setTimeout(() => refresh(0), 1500);     // o aviso chegou mas a leitura veio antes da mudança (ou falhou)
+    else if (needVer <= C.ver) needVer = 0;
+  }
 }
-function paintBadge() { const e = q('#avCine'); if (e) e.hidden = !(C.video && sess()); }
+function paintBadge() {
+  const e = q('#avCine'); if (!e) return;
+  const on = !!(C.video && sess()); e.hidden = !on;
+  clearTimeout(bdT);
+  if (!on) return;
+  const wait = C.sch ? C.start - sNow() - AG_MS : 0;
+  e.textContent = wait > 0 ? 'Em cartaz' : 'Em sessão';
+  if (wait > 0) bdT = setTimeout(paintBadge, Math.min(wait + 500, 2147000000));
+}
 
 /* =====================================================================
    PLAYER (YouTube IFrame, controles do Emaús; mesma lógica de esconder os controles do YouTube dos outros players)
@@ -564,7 +590,7 @@ function killPlayer() {
   yt = null; ytReady = false;
 }
 function unmount() {
-  moveChat(false); killPlayer();
+  stopAgenda(); moveChat(false); killPlayer();
   const h = q('#cnHost'); if (h) h.innerHTML = '';
   const root = q('#cineminha'); if (root) root.classList.remove('cfull');
 }
@@ -579,7 +605,7 @@ async function mount(id) {
   host.innerHTML = TPL;
   const v = vpEl(); v.classList.toggle('chat', chatOpen); v.classList.toggle('guest', !roleGet());
   wire(v); frame(); showBar();
-  if (C.start - sNow() > 1000) startCountdown();
+  if (C.start - sNow() > 1000) { startCountdown(); askSound(); }
   try { await loadYT(); } catch (_) { return playerErr('Não foi possível carregar o player do YouTube. Verifique sua conexão.'); }
   if (!active || cur !== id || !vpEl()) return;
   yt = new window.YT.Player('cnYT', {
@@ -602,6 +628,12 @@ async function mount(id) {
     },
   });
 }
+function joinNow() {      // o toque libera o autoplay: entra no ponto em que a sessão está
+  if (!yt || !ytReady) return;
+  const t = C.start ? Math.max(0, (sNow() - C.start) / 1000) : 0;
+  yt.unMute(); yt.setVolume(100); yt.seekTo(t, true); yt.playVideo();
+  const a = P('.cnjoin'), b = P('.cnsw'); a && a.classList.remove('on'); b && b.classList.remove('on'); showBar();
+}
 function wire(v) {
   const $ = (s) => v.querySelector(s);
   $('.cnCenter').onclick = toggle; $('.cnPlay').onclick = toggle;
@@ -613,11 +645,7 @@ function wire(v) {
   v.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') showBar(); });
   $('.cnBack').onclick = () => seekBy(-10); $('.cnFwd').onclick = () => seekBy(10);
   $('.cnMute').onclick = () => { if (!yt || !ytReady) return; if (yt.isMuted()) { yt.unMute(); yt.setVolume(100); $('.cnsw').classList.remove('on'); } else yt.mute(); tick(); showBar(); };
-  $('.cnjoin button').onclick = () => {      // o toque libera o autoplay: entra no ponto em que a sessão está
-    if (!yt || !ytReady) return;
-    const t = C.start ? Math.max(0, (sNow() - C.start) / 1000) : 0;
-    yt.unMute(); yt.setVolume(100); yt.seekTo(t, true); yt.playVideo(); $('.cnjoin').classList.remove('on'); $('.cnsw').classList.remove('on'); showBar();
-  };
+  $('.cnjoin button').onclick = joinNow;
   $('.cnsw button').onclick = () => { if (yt) { yt.unMute(); yt.setVolume(100); } $('.cnsw').classList.remove('on'); tick(); };
   $('.cnSpd').onclick = () => {
     if (!yt || !ytReady || !roleGet()) return;
@@ -647,9 +675,152 @@ function showVideo(remount) {
   const empty = q('#cnEmpty'), host = q('#cnHost');
   if (!active) return;
   if (!C.video) { unmount(); if (empty) empty.hidden = false; if (host) host.hidden = true; paintEditor(); return; }
+  if (inAgenda()) {                     // filme programado e ainda longe: "em cartaz" (sem player, sem contagem)
+    if (remount || !ag || ag.ver !== C.ver) { unmount(); cur = ''; showAgenda(); }
+    paintEditor(); return;
+  }
   if (empty) empty.hidden = true; if (host) host.hidden = false;
   if (remount || cur !== C.video || !yt) mount(C.video);
   paintEditor();
+}
+
+/* =====================================================================
+   EM CARTAZ (filme programado) — three.js: imagem 16:9 com a contagem D/H/M no topo e a sinopse embaixo.
+   Só o cronômetro se mexe (pulso ao mudar o minuto + brilho suave). Nos últimos 5 min (agTick) entra a contagem regressiva normal.
+   ===================================================================== */
+let ag = null;
+const fmtAg = (ms) => { const m = Math.max(0, Math.floor(ms / 60000)); return { d: Math.floor(m / 1440), h: Math.floor(m % 1440 / 60), m: m % 60 }; };
+const agImg = (u, w) => (u && u.indexOf('/upload/') > 0 ? u.replace('/upload/', '/upload/c_fill,ar_16:9,w_' + w + ',q_auto,f_auto/') : u);
+function wrapLines(x, text, maxW) {
+  const out = [];
+  String(text || '').split(/\n/).forEach((par) => {
+    const words = par.split(/\s+/).filter(Boolean); if (!words.length) { if (out.length) out.push(''); return; }
+    let line = '';
+    words.forEach((w) => { const t = line ? line + ' ' + w : w; if (line && x.measureText(t).width > maxW) { out.push(line); line = w; } else line = t; });
+    out.push(line);
+  });
+  return out;
+}
+function stopAgenda() {
+  const o = ag; ag = null;
+  if (o) {
+    clearInterval(o.iv); cancelAnimationFrame(o.raf); clearTimeout(o.rz);
+    try { o.ro && o.ro.disconnect(); } catch (_) {}
+    try { o.sc && o.sc.traverse((n) => { if (n.geometry) n.geometry.dispose(); if (n.material) { n.material.map && n.material.map.dispose(); n.material.dispose(); } }); } catch (_) {}
+    try { o.r && o.r.dispose(); } catch (_) {}
+    o.el.innerHTML = '';
+  }
+  const el = q('#cnAg'); if (el) el.hidden = true;
+  const w = q('.cnwrap'); if (w) w.classList.remove('ag');
+}
+function agTick() {
+  if (!ag) return;
+  if (!active || !inAgenda()) { showVideo(true); return; }          // faltam 5 min: volta à interface normal
+  if (ag.upd) ag.upd();
+}
+async function showAgenda() {
+  const el = q('#cnAg'), host = q('#cnHost'), empty = q('#cnEmpty'), w = q('.cnwrap'); if (!el || !w) return;
+  const o = { el, ver: C.ver, w: 0, iv: 0, raf: 0, rz: 0, r: null, ro: null, sc: null, upd: null }; ag = o;
+  el.hidden = false; el.innerHTML = ''; w.classList.add('ag');
+  if (host) host.hidden = true; if (empty) empty.hidden = true;
+  o.iv = setInterval(agTick, 1000);
+  let T = null; try { T = await import('three'); } catch (_) {}
+  if (ag !== o) return;
+  let ok = false;
+  if (T) { try { ok = buildAgScene(T, o); } catch (_) { ok = false; if (o.r) { try { o.r.dispose(); } catch (_) {} o.r = null; } el.innerHTML = ''; } }
+  if (!ok) buildAgFallback(o);
+  o.w = el.clientWidth;
+  try { o.ro = new ResizeObserver(() => { clearTimeout(o.rz); o.rz = setTimeout(() => { if (ag === o && Math.abs(el.clientWidth - o.w) > 8) { stopAgenda(); showAgenda(); } }, 250); }); o.ro.observe(el); } catch (_) {}
+  setTimeout(scrollEnd, 30);
+}
+function buildAgFallback(o) {        // sem WebGL: o mesmo conteúdo em HTML
+  const fmt = () => { const p = fmtAg(C.start - sNow()); return p.d + 'D ' + p.h + 'H ' + p.m + 'M'; };
+  o.el.innerHTML = '<div class="agfb"><div class="agim">' + (C.img ? '<img alt="" src="' + esc(agImg(C.img, 960)) + '">' : '') + '<div class="agtm"><small>ESTREIA EM</small><b></b></div></div><div class="agtx"><h3>' + esc(C.title) + '</h3><p>' + esc(C.syn) + '</p></div></div>';
+  const b = o.el.querySelector('.agtm b'); o.upd = () => { b.textContent = fmt(); }; o.upd();
+}
+function buildAgScene(T, o) {
+  const el = o.el, W = Math.max(240, Math.min(760, el.clientWidth || 340)), S = Math.min(devicePixelRatio || 1, 2);
+  const SERIF = 'Palatino,"Palatino Linotype",Georgia,serif', SANS = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+  const pad = 18, imgH = Math.round(W * 9 / 16), kk = Math.min(1, W / 420);
+  const mc = document.createElement('canvas').getContext('2d');
+  mc.font = '700 22px ' + SERIF; const tl = wrapLines(mc, C.title, W - pad * 2);
+  mc.font = '400 15px ' + SANS; const sl = wrapLines(mc, C.syn, W - pad * 2);
+  const tH = pad + tl.length * 28 + (sl.length ? 10 : 0) + sl.length * 22 + pad, H = imgH + tH;
+  const r = new T.WebGLRenderer({ antialias: true });
+  r.setPixelRatio(S); r.setSize(W, H); r.setClearColor(0x0a0a10, 1);
+  r.domElement.style.cssText = 'display:block;width:100%;height:auto';
+  el.appendChild(r.domElement); o.r = r;
+  const sc = new T.Scene(), cam = new T.OrthographicCamera(0, W, H, 0, -10, 10); o.sc = sc;
+  const cv = (w, h) => { const c = document.createElement('canvas'); c.width = Math.round(w * S); c.height = Math.round(h * S); const x = c.getContext('2d'); x.scale(S, S); return [c, x]; };
+  const tex = (c) => { const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+  const plane = (w, h, t, z, add) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending })); m.position.z = z; sc.add(m); return m; };
+  const put = (m, x, top, w, h) => m.position.set(x + w / 2, H - top - h / 2, m.position.z);
+  /* fundo do cartão */
+  { const [c, x] = cv(W, H); const g = x.createLinearGradient(0, imgH, 0, H); g.addColorStop(0, '#1c1626'); g.addColorStop(1, '#0b0a11'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.fillStyle = 'rgba(217,180,90,.5)'; x.fillRect(0, imgH, W, 1); put(plane(W, H, tex(c), -5), 0, 0, W, H); }
+  /* pôster 16:9 (imagem cortada em "cover", seja qual for o tamanho dela) */
+  const [pc, px] = cv(W, imgH), pt = tex(pc);
+  const drawPoster = (im) => {
+    px.clearRect(0, 0, W, imgH);
+    if (im) { const k = Math.max(W / im.naturalWidth, imgH / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k; px.drawImage(im, (W - w) / 2, (imgH - h) / 2, w, h); }
+    else {
+      const g = px.createRadialGradient(W / 2, imgH / 2, 0, W / 2, imgH / 2, W * .6); g.addColorStop(0, '#4a3512'); g.addColorStop(1, '#0d0b12'); px.fillStyle = g; px.fillRect(0, 0, W, imgH);
+      const R = imgH * .2, rr = R * .45; px.save(); px.translate(W / 2, imgH * .6); px.beginPath();
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, d = i % 2 ? rr : R; px[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d); }
+      px.closePath(); px.fillStyle = 'rgba(240,213,138,.85)'; px.shadowColor = 'rgba(255,190,60,.8)'; px.shadowBlur = 24; px.fill(); px.restore();
+    }
+    const g2 = px.createLinearGradient(0, 0, 0, imgH); g2.addColorStop(0, 'rgba(5,4,8,.85)'); g2.addColorStop(.5, 'rgba(5,4,8,.3)'); g2.addColorStop(1, 'rgba(5,4,8,0)'); px.fillStyle = g2; px.fillRect(0, 0, W, imgH);
+    pt.needsUpdate = true;
+  };
+  drawPoster(null);
+  put(plane(W, imgH, pt, -4), 0, 0, W, imgH);
+  if (C.img && okAv(C.img)) {
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => { if (ag === o) drawPoster(im); };
+    im.src = agImg(C.img, 960);
+  }
+  /* brilho atrás do cronômetro */
+  const TH = 78;
+  const [gc, gx] = cv(256, 64); { const g = gx.createRadialGradient(128, 32, 0, 128, 32, 128); g.addColorStop(0, 'rgba(255,205,100,.5)'); g.addColorStop(1, 'rgba(255,205,100,0)'); gx.save(); gx.scale(1, .5); gx.translate(0, 0); gx.fillStyle = g; gx.fillRect(0, 0, 256, 128); gx.restore(); }
+  const glow = plane(W * .8, TH * 1.5, tex(gc), -3, true); put(glow, W * .1, 8 - TH * .25, W * .8, TH * 1.5);
+  /* cronômetro  XD XH XM */
+  const [tc, tx] = cv(W, TH), tt = tex(tc);
+  const drawTimer = (p) => {
+    tx.clearRect(0, 0, W, TH); tx.textBaseline = 'alphabetic'; tx.textAlign = 'center';
+    tx.font = '700 ' + Math.round(11 * Math.max(.85, kk)) + 'px ' + SANS; tx.fillStyle = 'rgba(240,213,138,.85)'; try { tx.letterSpacing = '3px'; } catch (_) {}
+    tx.fillText('ESTREIA EM', W / 2, 16); try { tx.letterSpacing = '0px'; } catch (_) {}
+    const nf = '700 ' + Math.round(42 * kk) + 'px ' + SERIF, uf = '700 ' + Math.round(19 * kk) + 'px ' + SERIF, gap = 16 * kk;
+    const seg = [[p.d, 'D'], [p.h, 'H'], [p.m, 'M']].map(([n, u]) => { tx.font = nf; const nw = tx.measureText(String(n)).width; tx.font = uf; const uw = tx.measureText(u).width; return { n: String(n), u, nw, uw, w: nw + 3 + uw }; });
+    const total = seg.reduce((a, b) => a + b.w, 0) + gap * 2; let x0 = (W - total) / 2; const base = 16 + 14 + 42 * kk;
+    const gg = tx.createLinearGradient(0, base - 40 * kk, 0, base); gg.addColorStop(0, '#fff3c4'); gg.addColorStop(.5, '#f0d58a'); gg.addColorStop(1, '#b8892e');
+    tx.textAlign = 'left';
+    seg.forEach((g) => {
+      tx.font = nf; tx.lineJoin = 'round'; tx.lineWidth = 6; tx.strokeStyle = 'rgba(40,24,4,.85)'; tx.strokeText(g.n, x0, base);
+      tx.shadowColor = 'rgba(255,190,60,.7)'; tx.shadowBlur = 14; tx.fillStyle = gg; tx.fillText(g.n, x0, base); tx.shadowBlur = 0;
+      tx.font = uf; tx.fillStyle = '#f0d58a'; tx.fillText(g.u, x0 + g.nw + 3, base);
+      x0 += g.w + gap;
+    });
+    tt.needsUpdate = true;
+  };
+  const timer = plane(W, TH, tt, -2); put(timer, 0, 8, W, TH);
+  /* título + sinopse */
+  { const [c, x] = cv(W, tH); x.textBaseline = 'alphabetic';
+    x.font = '700 22px ' + SERIF; x.fillStyle = '#f0d58a'; tl.forEach((l, i) => x.fillText(l, pad, pad + 20 + i * 28));
+    x.font = '400 15px ' + SANS; x.fillStyle = '#d9d2c0'; const y0 = pad + tl.length * 28 + 10; sl.forEach((l, i) => x.fillText(l, pad, y0 + 16 + i * 22));
+    put(plane(W, tH, tex(c), -3), 0, imgH, W, tH); }
+  /* laço: só o cronômetro anima */
+  let last = '', pulse = 0, lastR = 0; const t0 = performance.now();
+  const frameF = (now) => {
+    o.raf = requestAnimationFrame(frameF);
+    if (document.hidden || now - lastR < 33) return;
+    const dt = Math.min(.1, (now - lastR) / 1000); lastR = now;
+    const p = fmtAg(C.start - sNow()), key = p.d + '/' + p.h + '/' + p.m;
+    if (key !== last) { pulse = last ? 1 : 0; last = key; drawTimer(p); }
+    pulse = Math.max(0, pulse - dt * 2.5); timer.scale.setScalar(1 + .07 * pulse);
+    glow.material.opacity = .6 + .3 * Math.sin((now - t0) / 900);
+    r.render(sc, cam);
+  };
+  o.raf = requestAnimationFrame(frameF);
+  return true;
 }
 
 /* =====================================================================
@@ -668,6 +839,7 @@ function push(node) {
 function addMsg(id, name, text, mine) {
   const n = document.createElement('div');
   n.className = 'cnm' + (mine ? ' me' : '');
+  n.dataset.u = id; n.dataset.n = name;
   const url = avUrl(id);
   n.innerHTML = '<span class="cav">' + (H().avHTML ? H().avHTML(name, url, 60) : '') + '</span><div class="cb"><div class="cn">' + esc(name) + '</div><div class="ct2">' + esc(text) + '</div></div>';
   push(n);
@@ -675,14 +847,19 @@ function addMsg(id, name, text, mine) {
   if (!mine && full && !chatOpen) { unread++; paintFo(); showToast(name, text); }
   return n;
 }
-let toastT = 0;
-function hideToast() { clearTimeout(toastT); const t = q('#cnToast'); if (t) { t.hidden = true; t.classList.remove('in', 'out'); } }
-function showToast(name, text) {          // balão de 200px que desliza da direita; toque abre o chat
+let toastT = 0, toastQ = [], toastOn = false;
+function hideToast() { clearTimeout(toastT); toastQ = []; toastOn = false; const t = q('#cnToast'); if (t) { t.hidden = true; t.classList.remove('in', 'out'); } }
+function showToast(name, text, ms) {          // balão de 200px que desliza da direita (mensagens e quem entra); toque abre o chat
   const t = q('#cnToast'); if (!t || !full || chatOpen) return;
+  if (toastOn) { if (toastQ.length < 4) toastQ.push([name, text, ms]); return; }      // um de cada vez
+  toastOn = true;
   t.innerHTML = '<b>' + esc(name) + '</b><span>' + esc(text) + '</span>';
   t.hidden = false; t.classList.remove('in', 'out'); void t.offsetWidth; t.classList.add('in');
   clearTimeout(toastT);
-  toastT = setTimeout(() => { t.classList.remove('in'); t.classList.add('out'); toastT = setTimeout(() => { t.hidden = true; }, 320); }, 4500);
+  toastT = setTimeout(() => {
+    t.classList.remove('in'); t.classList.add('out');
+    toastT = setTimeout(() => { t.hidden = true; toastOn = false; const nx = toastQ.shift(); if (nx) showToast(nx[0], nx[1], nx[2]); }, 320);
+  }, ms || 4500);
 }
 function sys(text) { const n = document.createElement('div'); n.className = 'cns'; n.textContent = text; push(n); }
 function sendChat() {
@@ -703,6 +880,15 @@ function deliver(node, m) {        // sem internet (ou ninguém alcançado haven
   node.classList.add('fail');
   if (!f) { f = document.createElement('button'); f.type = 'button'; f.className = 'cnfl'; f.textContent = 'Não enviada · toque para reenviar'; b.appendChild(f); }
   f.onclick = () => deliver(node, m);
+}
+function repaintAv(id) {          // a foto chegou depois da mensagem: troca a inicial pela foto nas mensagens já na tela
+  const url = avUrl(id); if (!url || !H().avHTML) return;
+  document.querySelectorAll('.cnm').forEach((n) => { if (n.dataset.u === id) { const c = n.querySelector('.cav'); if (c && !c.querySelector('img')) c.innerHTML = H().avHTML(n.dataset.n || '?', url, 60); } });
+}
+function setAv(id, u) {
+  if (!id || !okAv(u)) return;
+  if (id === me.id) me.a = u; else if (roster[id]) roster[id].a = u; else return;
+  repaintAv(id);
 }
 function paintFo() {
   const b = q('#cnFo'); if (!b) return;
@@ -732,29 +918,118 @@ function paintEditor() {
   const b = q('#cnEdBtn'); if (b) b.lastChild.textContent = C.video ? 'Nova sessão com outro vídeo' : 'Iniciar sessão';
   const v = vpEl(); if (v) v.classList.toggle('guest', !roleGet());
 }
-function openLink() { const i = q('#cnlIn'); i.value = C.video ? 'https://youtu.be/' + C.video : ''; q('#cnlErr').textContent = ''; q('#cnLink').classList.add('open'); }
+const CLD = 'dbrghqhqy', CLD_PRESET = 'avatars_preset';      // os mesmos do upload de fotos do emaus.html
+let imgBlob = null, imgUrl = '', imgPrev = '';
+const pad2 = (n) => String(n).padStart(2, '0');
+function setProgUI() {
+  const on = q('#cnlProg').checked;
+  q('#cnlProgBox').hidden = !on;
+  q('#cnlHint').textContent = on
+    ? 'Cole o link do YouTube e preencha os dados do filme. Ele fica em cartaz e, 5 minutos antes do horário, começa a contagem regressiva para todos.'
+    : 'Cole o link do YouTube. Todos recebem um aviso e uma contagem de 5 minutos antes do vídeo começar. Deixe em branco para encerrar a sessão.';
+}
+function paintImg() {
+  const box = q('#cnlImgP'), src = imgBlob ? imgPrev : imgUrl ? agImg(imgUrl, 480) : '';
+  box.style.backgroundImage = src ? 'url("' + src + '")' : ''; box.classList.toggle('has', !!src);
+  q('#cnlImgX').hidden = !src; q('#cnlImgB').textContent = src ? 'Trocar imagem' : 'Escolher imagem';
+}
+async function toBlob16x9(file) {            // recorta em 16:9 (cover) e reduz para 1280×720: upload leve, qualquer tamanho de imagem serve
+  const u = URL.createObjectURL(file);
+  try {
+    const im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = u; });
+    const W = 1280, Hh = 720, c = document.createElement('canvas'); c.width = W; c.height = Hh;
+    const x = c.getContext('2d'), k = Math.max(W / im.naturalWidth, Hh / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+    x.fillStyle = '#000'; x.fillRect(0, 0, W, Hh); x.drawImage(im, (W - w) / 2, (Hh - h) / 2, w, h);
+    return await new Promise((ok, ko) => c.toBlob((b) => (b ? ok(b) : ko(new Error('blob'))), 'image/jpeg', .86));
+  } finally { URL.revokeObjectURL(u); }
+}
+async function uploadImg(blob) {
+  const fd = new FormData(); fd.append('file', new File([blob], 'filme.jpg', { type: 'image/jpeg' })); fd.append('upload_preset', CLD_PRESET);
+  const r = await fetch('https://api.cloudinary.com/v1_1/' + CLD + '/upload', { method: 'POST', body: fd });
+  if (!r.ok) throw new Error('upload');
+  const d = await r.json(); if (!d || !d.secure_url) throw new Error('upload');
+  return d.secure_url;
+}
+function openLink() {
+  const sch = !!(C.video && C.sch), d = sch && C.start ? new Date(C.start) : null;
+  q('#cnlIn').value = C.video ? 'https://youtu.be/' + C.video : '';
+  q('#cnlProg').checked = sch;
+  q('#cnlTitle').value = sch ? C.title : ''; q('#cnlSyn').value = sch ? C.syn : '';
+  q('#cnlDay').value = d ? d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) : '';
+  q('#cnlTime').value = d ? pad2(d.getHours()) + ':' + pad2(d.getMinutes()) : '';
+  if (imgPrev) { try { URL.revokeObjectURL(imgPrev); } catch (_) {} imgPrev = ''; }
+  imgBlob = null; imgUrl = sch ? C.img : ''; q('#cnlImgF').value = ''; paintImg();
+  setProgUI(); q('#cnlErr').textContent = ''; q('#cnLink').classList.add('open');
+}
 async function saveLink() {
   const raw = q('#cnlIn').value.trim(), err = q('#cnlErr'), btn = q('#cnlYes');
   const id = raw ? ytId(raw) : '';
   if (raw && !id) { err.textContent = 'Cole um link válido do YouTube (youtube.com/watch?v=… ou youtu.be/…).'; return; }
   if (!navigator.onLine) { err.textContent = 'Sem internet. Conecte-se para salvar o vídeo.'; return; }
+  const prog = !!id && q('#cnlProg').checked;
+  let extra = { p_video: id };
+  if (prog) {
+    const title = q('#cnlTitle').value.trim(), syn = q('#cnlSyn').value.trim(), day = q('#cnlDay').value, tm = q('#cnlTime').value;
+    if (!title) { err.textContent = 'Informe o título do filme.'; return; }
+    if (!day || !tm) { err.textContent = 'Informe a data e a hora da sessão.'; return; }
+    const at = new Date(day + 'T' + tm);
+    if (isNaN(at.getTime())) { err.textContent = 'Data ou hora inválida.'; return; }
+    if (at.getTime() - sNow() < 6 * 60000) { err.textContent = 'Programe para daqui a mais de 5 minutos. Para começar agora, desmarque “Programar”.'; return; }
+    extra = { p_video: id, p_title: title, p_syn: syn, p_img: imgUrl || '', p_at: at.toISOString() };
+  }
   btn.classList.add('busy'); err.textContent = '';
   try {
-    const t0 = Date.now(), r = await rpc('emaus_cine_set', args({ p_video: id }));
+    if (prog && imgBlob) {
+      try { extra.p_img = await uploadImg(imgBlob); }
+      catch (_) { btn.classList.remove('busy'); err.textContent = 'Não foi possível enviar a imagem. Tente outra ou salve sem imagem.'; return; }
+    }
+    const t0 = Date.now(), r = await rpc('emaus_cine_set', args(extra));
     btn.classList.remove('busy');
     if (r && r.ok) {
       C = parseC(r, t0); saveC(); paintBadge();
       gotSt = false; pend = null;
       q('#cnlX').click();
       showVideo(true);
-      sys(C.video ? 'Sessão iniciada! O vídeo começa em 5 minutos.' : 'Você encerrou a sessão');
-      bcast({ t: 'vid' });                                      // quem tem P2P recebe direto…
+      sys(C.video ? (C.sch ? 'Filme programado: ' + C.title + '.' : 'Sessão iniciada! O vídeo começa em 5 minutos.') : 'Você encerrou a sessão');
+      bcast({ t: 'vid', ver: C.ver });                                      // quem tem P2P recebe direto…
       if (chMain) chMain.publish('video', { ver: C.ver }).catch(() => {});   // …e uma única mensagem avisa os demais
     }
   } catch (e) {
     btn.classList.remove('busy');
-    if (!onForbidden(e)) err.textContent = /forbidden|42501/i.test(String(e && e.message)) ? 'Só editores podem escolher o vídeo.' : 'Não foi possível salvar agora. Tente de novo.';
+    if (!onForbidden(e)) {
+      const m = String(e && e.message);
+      err.textContent = /forbidden|42501/i.test(m) ? 'Só editores podem escolher o vídeo.' : /invalid time/i.test(m) ? 'Escolha uma data e hora futuras.' : /invalid title/i.test(m) ? 'Informe o título do filme.' : 'Não foi possível salvar agora. Tente de novo.';
+    }
   }
+}
+
+/* =====================================================================
+   SOM: o navegador pode bloquear o áudio do vídeo. Ao começar a contagem avisamos e, no \"Entendi\" (um toque do usuário),
+   destravamos o áudio (AudioContext + áudio mudo) e deixamos o player com o som liberado.
+   ===================================================================== */
+let sndVer = -1; try { sndVer = +sessionStorage.getItem('emaus.cine.snd'); } catch (_) {}
+let actx = null;
+function unlockAudio() {
+  try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { actx = actx || new AC(); if (actx.state === 'suspended') actx.resume(); const s = actx.createBufferSource(); s.buffer = actx.createBuffer(1, 1, 22050); s.connect(actx.destination); s.start(0); } } catch (_) {}
+  try { const a = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA'); a.volume = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
+}
+function askSound() {
+  const m = q('#cnSnd'); if (!m || !active || sndVer === C.ver) return;
+  sndVer = C.ver; try { sessionStorage.setItem('emaus.cine.snd', String(C.ver)); } catch (_) {}
+  m.classList.add('open');
+}
+function soundOk() {
+  const m = q('#cnSnd'); if (m) m.classList.remove('open');
+  unlockAudio();
+  if (!yt || !ytReady) return;
+  try {
+    yt.unMute(); yt.setVolume(100);
+    if (cdOn) {                              // ainda na contagem: toca mudo por instantes e volta ao 0:00 (o toque já liberou o player)
+      yt.mute(); yt.playVideo();
+      setTimeout(() => { try { if (yt && cdOn) { yt.pauseVideo(); yt.seekTo(0, true); } if (yt) { yt.unMute(); yt.setVolume(100); } } catch (_) {} }, 700);
+    } else { const j = P('.cnjoin'); if (j && j.classList.contains('on')) joinNow(); }
+    tick();
+  } catch (_) {}
 }
 
 /* =====================================================================
@@ -764,20 +1039,27 @@ function open() {
   if (active) return;
   const s = sess(); if (!s) return;
   active = true; me = { id: s.id, name: String(s.name || (H().me() || {}).name || 'Membro').slice(0, 30), a: null };
-  if (H().selfAv) H().selfAv().then((u) => {            // minha foto: do aparelho; se não tiver, 1 leitura do perfil (fica guardada)
-    if (!active || !okAv(u)) return;
-    me.a = u; if (Object.keys(roster).length) bcast({ t: 'av', a: u });
-  }).catch(() => {});
+  const getSelf = (n) => {                              // minha foto: do aparelho; se não tiver, 1 leitura do perfil (fica guardada); tenta mais 2 vezes se falhar
+    if (!H().selfAv) return;
+    const again = () => { if (n < 2) setTimeout(() => { if (active) getSelf(n + 1); }, 4000); };
+    H().selfAv().then((u) => {
+      if (!active) return;
+      if (!okAv(u)) return again();
+      setAv(me.id, u); bcast({ t: 'av', a: u });        // avisa todos (P2P; quem não tem canal recebe pela caixa de entrada)
+    }).catch(again);
+  };
+  getSelf(0);
   gotSt = false; pend = null; unread = 0; chatOpen = true; full = false; autoFull = false; lastLand = isLand();
   const m = msgsEl(); if (m && !m.children.length) sys('Bem-vindo ao Cineminha! Quem estiver aqui assiste junto e conversa em tempo real.');
   paintSub(); paintEditor(); showVideo();
   connect(); refresh(C.video ? 20000 : 2000);
+  clearInterval(pollT); pollT = setInterval(() => { if (active && document.visibilityState === 'visible') refresh(60000); }, 90000);     // rede de segurança caso um aviso se perca (1 leitura minúscula)
   if (lastLand && C.video) setTimeout(() => { if (active && vpEl() && !full) enterFull(true); }, 400);
 }
 function leave() {
   if (!active) return;
   try { bcast({ t: 'bye' }, false); if (chMain && ably && ably.connection.state === 'connected') chMain.publish('bye', {}).catch(() => {}); } catch (_) {}
-  active = false; clearInterval(hbT); clearTimeout(gyT);
+  active = false; clearInterval(hbT); clearTimeout(gyT); clearInterval(pollT); needVer = 0; hideToast();
   Object.keys(peers).forEach((id) => dropPeer(id));
   Object.keys(roster).forEach((id) => delete roster[id]);
   const a = ably; ably = null; chMain = null; chIn = null;
@@ -786,6 +1068,7 @@ function leave() {
   const m = msgsEl(); if (m) m.innerHTML = '';
   const cl = q('#cnLink'); if (cl) cl.classList.remove('open');
   const cw = q('#cnWho'); if (cw) cw.classList.remove('open');
+  const sn = q('#cnSnd'); if (sn) sn.classList.remove('open');
 }
 
 /* ---------- eventos fixos da página ---------- */
@@ -798,6 +1081,15 @@ q('#cnWhoC').addEventListener('click', () => q('#cnWhoX').click());
 q('#cnlNo').addEventListener('click', () => q('#cnlX').click());
 q('#cnlX').addEventListener('click', () => q('#cnLink').classList.remove('open'));
 q('#cnlYes').addEventListener('click', saveLink);
+q('#cnlProg').addEventListener('change', setProgUI);
+q('#cnlImgB').addEventListener('click', () => q('#cnlImgF').click());
+q('#cnlImgF').addEventListener('change', async (e) => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  try { const b = await toBlob16x9(f); if (imgPrev) { try { URL.revokeObjectURL(imgPrev); } catch (_) {} } imgBlob = b; imgPrev = URL.createObjectURL(b); imgUrl = ''; q('#cnlErr').textContent = ''; paintImg(); }
+  catch (_) { q('#cnlErr').textContent = 'Não foi possível ler essa imagem. Tente outra (JPG ou PNG).'; }
+});
+q('#cnlImgX').addEventListener('click', () => { imgBlob = null; imgUrl = ''; q('#cnlImgF').value = ''; paintImg(); });
+q('#cnSndOk').addEventListener('click', soundOk);
 q('#cnlIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveLink(); } });
 addEventListener('online', () => {         // internet voltou: reconecta e relê a sessão na hora (pode ter mudado enquanto estava fora)
   if (!sess()) return;

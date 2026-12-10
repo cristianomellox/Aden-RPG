@@ -13,8 +13,8 @@
   "launch_handler": {
     "client_mode": "navigate-existing"
   },
-  "orientation": "portrait",
-  "background_color": "#06060b",
+  "orientation": "any",
+  "background_color": "#e6ddec",
   "theme_color": "#06060b",
   "lang": "pt-BR",
   "categories": [

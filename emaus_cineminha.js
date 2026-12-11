@@ -1343,8 +1343,8 @@ async function saveLink() {
   } catch (e) {
     btn.classList.remove('busy');
     if (!onForbidden(e)) {
-      const m = String(e && e.message);
-      err.textContent = /forbidden|42501/i.test(m) ? 'Só editores podem escolher o vídeo.' : /invalid time/i.test(m) ? 'Escolha uma data e hora futuras.' : /invalid title/i.test(m) ? 'Informe o título do filme.' : 'Não foi possível salvar agora. Tente de novo.';
+      const m = String(e && e.message); console.error('cine_set', e);
+      err.textContent = /forbidden|42501/i.test(m) ? 'Só editores podem escolher o vídeo.' : /invalid time/i.test(m) ? 'Escolha uma data e hora futuras.' : /invalid title/i.test(m) ? 'Informe o título do filme.' : 'Não foi possível salvar agora. [' + m.slice(0, 160) + ']';
     }
   }
 }

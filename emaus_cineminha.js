@@ -326,7 +326,7 @@ let full = false, autoFull = false, chatOpen = true, unread = 0, k = 'N', lastLa
 let rotDir = 'L'; try { rotDir = localStorage.getItem('emaus.vp.rot') === 'R' ? 'R' : 'L'; } catch (_) {}
 
 /* Chave de API do Google (Drive API, restrita ao seu domínio). Sem chave, tenta o link direto do Drive (menos confiável em arquivos grandes). */
-const GD_KEY = '';
+const GD_KEY = 'AIzaSyBv_oGHfVia3g4fKYpAXmiBvt7V-cSWmgo';
 class GdPlayer {            // <video> com a mesma interface que o app usa do YT.Player: o resto do código não muda
   constructor(el, id, ev) {
     const v = document.createElement('video');

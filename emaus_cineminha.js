@@ -59,7 +59,17 @@ function gdId(s) {
   const m = u.pathname.match(/\/file\/d\/([A-Za-z0-9_-]{15,80})/), id = m ? m[1] : u.searchParams.get('id');
   return id && /^[A-Za-z0-9_-]{15,80}$/.test(id) ? 'gd:' + id : null;
 }
-const srcId = (x) => ytId(x) || gdId(x);
+const gdList = (v) => String(v || '').split(' ').map((x) => x.replace(/^gd:/, '')).filter(Boolean);
+const gdLink = (id) => 'https://drive.google.com/file/d/' + id + '/view';
+function parseSrc(raw) {              // YouTube (1 link) ou 1 a 6 cópias do MESMO filme no Drive (um link por cópia; cada cópia tem a sua cota)
+  raw = String(raw || '').trim(); if (!raw) return '';
+  const y = ytId(raw); if (y) return y;
+  let toks = raw.match(/https?:\/\/[^\s,;]+?(?=https?:\/\/|[\s,;]|$)/gi);
+  if (!toks) toks = raw.split(/[\s,;]+/).filter(Boolean);
+  const ids = [];
+  for (const t of toks) { const g = gdId(t); if (!g) return null; if (ids.indexOf(g) < 0) ids.push(g); }
+  return ids.length && ids.length <= 6 ? ids.join(' ') : null;
+}
 
 /* ---------- ícones ---------- */
 const I = {
@@ -328,29 +338,66 @@ let rotDir = 'L'; try { rotDir = localStorage.getItem('emaus.vp.rot') === 'R' ? 
 /* Chave de API do Google (Drive API, restrita ao seu domínio). Sem chave, tenta o link direto do Drive (menos confiável em arquivos grandes). */
 const GD_KEY = 'AIzaSyBv_oGHfVia3g4fKYpAXmiBvt7V-cSWmgo';
 class GdPlayer {            // <video> com a mesma interface que o app usa do YT.Player: o resto do código não muda
-  constructor(el, id, ev) {
+  constructor(el, vstr, ev) {
     const v = document.createElement('video');
     v.id = 'cnYT'; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.preload = 'auto'; v.controls = false;
     try { v.disablePictureInPicture = true; } catch (_) {}
     el.replaceWith(v);
-    this.v = v; this.ev = ev; this.started = false; this.ready = false; this.dead = false; this.last = null; this.si = 0;
-    this.srcs = [];
-    if (GD_KEY) this.srcs.push('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media&key=' + encodeURIComponent(GD_KEY));
-    this.srcs.push('https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t');
-    this.srcs.push('https://drive.google.com/uc?export=download&id=' + id + '&confirm=t');
-    this.srcs.push('https://docs.google.com/uc?export=download&id=' + id + '&confirm=t');
+    this.v = v; this.ev = ev; this.started = false; this.ready = false; this.dead = false; this.last = null; this.si = 0; this.retries = 0; this._resume = null; this._failing = false;
+    const ids = gdList(vstr), n = ids.length || 1;
+    const h = [...String(me.id || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % n;      // cada pessoa começa por uma cópia (reparte a cota); troca de cópia se falhar
+    const prim = [], sec = [];
+    ids.slice(h).concat(ids.slice(0, h)).forEach((id) => {
+      const u1 = 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t';
+      prim.push(GD_KEY ? 'https://www.googleapis.com/drive/v3/files/' + id + '?alt=media&key=' + encodeURIComponent(GD_KEY) : u1);   // 1º: a API (todas as cópias), depois os links diretos
+      if (GD_KEY) sec.push(u1);
+      sec.push('https://drive.google.com/uc?export=download&id=' + id + '&confirm=t', 'https://docs.google.com/uc?export=download&id=' + id + '&confirm=t');
+    });
+    this.srcs = prim.concat(sec); this.tried = 0;
     const emit = () => { const st = this.getPlayerState(); if (st !== this.last) { this.last = st; try { ev.onStateChange && ev.onStateChange({ data: st }); } catch (_) {} } };
     ['play', 'playing', 'pause', 'waiting', 'seeking', 'seeked', 'canplay', 'ended', 'stalled'].forEach((n) => v.addEventListener(n, () => { if (n === 'playing') this.started = true; emit(); }));
-    v.addEventListener('loadedmetadata', () => { if (this.ready || this.dead) return; this.ready = true; try { ev.onReady && ev.onReady(); } catch (_) {} });
+    v.addEventListener('loadedmetadata', () => {
+      if (this.dead) return;
+      if (this._resume) { const r = this._resume; this._resume = null; try { v.currentTime = r.t; } catch (_) {} if (r.play) this.playVideo(); return; }     // voltou depois de uma queda: retoma do mesmo ponto
+      if (this.ready) return;
+      this.ready = true; try { ev.onReady && ev.onReady(); } catch (_) {}
+    });
     v.addEventListener('error', () => this._err());
     this._load();
   }
   _load() { this.v.src = this.srcs[this.si]; try { this.v.load(); } catch (_) {} }
   _err() {
-    if (this.dead) return;
-    if (!this.ready && this.si < this.srcs.length - 1) { this.si++; this._load(); return; }      // a 1ª fonte falhou: tenta a próxima
-    const ce = this.v.error ? this.v.error.code : 0;
-    try { this.ev.onError && this.ev.onError({ data: 'gd', diag: (GD_KEY ? 'API' : 'link direto') + ', fonte ' + (this.si + 1) + '/' + this.srcs.length + ', código ' + ce }); } catch (_) {}
+    if (this.dead || this._failing) return;
+    const v = this.v;
+    if (!this.ready) {                                                                              // falhou na partida: tenta a próxima cópia/fonte
+      this.tried++;
+      if (this.tried < this.srcs.length) { this.si = (this.si + 1) % this.srcs.length; this._load(); return; }
+    } else if (this.retries < 3) {                                                                  // caiu no meio do filme: recarrega e volta ao mesmo ponto
+      this.retries++;
+      this._resume = { t: v.currentTime || 0, play: this.last === 1 || this.last === 3 };
+      if (this.retries > 1) this.si = (this.si + 1) % this.srcs.length;                             // 1ª vez a mesma fonte (queda de rede); depois troca de cópia
+      setTimeout(() => { if (!this.dead) this._load(); }, 900 * this.retries);
+      return;
+    }
+    this._failing = true;
+    const ce = v.error ? v.error.code : 0, base = (GD_KEY ? 'API' : 'link direto') + ', fonte ' + (this.si + 1) + '/' + this.srcs.length + ', código ' + ce;
+    this._probe().then((info) => { if (!this.dead) { try { this.ev.onError && this.ev.onError({ data: 'gd', diag: base, info }); } catch (_) {} } });
+  }
+  async _probe() {            // pergunta à API do Drive o motivo real da falha (ela libera CORS) e traduz
+    if (!GD_KEY) return '';
+    try {
+      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 6000);
+      const r = await fetch(this.srcs[0], { headers: { Range: 'bytes=0-1' }, signal: ctl.signal }); clearTimeout(to);
+      if (r.ok) return 'a API respondeu normalmente agora; pode ter sido uma queda de conexão, tente de novo';
+      let reason = ''; try { const j = await r.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || (j.error && j.error.status) || ''; } catch (_) {}
+      const tag = ' (HTTP ' + r.status + (reason ? ', ' + reason : '') + ')';
+      if (/quota|ratelimit|dailylimit/i.test(reason)) return 'o Google limitou os downloads deste arquivo por um tempo (cota do Drive)' + tag;
+      if (/referer|referrer/i.test(reason)) return 'a chave de API está bloqueada pela restrição de site' + tag;
+      if (/accessnotconfigured|service_disabled|disabled/i.test(reason)) return 'a Google Drive API não está ativada neste projeto' + tag;
+      if (r.status === 404) return 'arquivo não encontrado ou não está público' + tag;
+      if (r.status === 403) return 'o Google negou o download deste arquivo' + tag;
+      return 'resposta inesperada da API' + tag;
+    } catch (_) { return 'sem resposta da API do Google (conexão?)'; }
   }
   playVideo() { const r = this.v.play(); if (r && r.catch) r.catch(() => {}); }
   pauseVideo() { this.v.pause(); }
@@ -678,7 +725,7 @@ function unmount() {
 function playerErr(msg, id) {
   const e = P('.cnerr'); if (!e) return;
   const g = isGd(id);
-  e.innerHTML = '<span>' + esc(msg) + '</span>' + (id ? '<a target="_blank" rel="noopener" href="' + (g ? 'https://drive.google.com/file/d/' + esc(id.slice(3)) + '/view' : 'https://www.youtube.com/watch?v=' + esc(id)) + '">' + (g ? 'Abrir no Google Drive' : 'Abrir no YouTube') + '</a>' : '');
+  e.innerHTML = '<span>' + esc(msg) + '</span>' + (id ? '<a target="_blank" rel="noopener" href="' + (g ? 'https://drive.google.com/file/d/' + esc(gdList(id)[0] || '') + '/view' : 'https://www.youtube.com/watch?v=' + esc(id)) + '">' + (g ? 'Abrir no Google Drive' : 'Abrir no YouTube') + '</a>' : '');
   if (g) { const b = document.createElement('button'); b.type = 'button'; b.className = 'cnretry'; b.textContent = 'Tentar de novo'; b.onclick = () => showVideo(true); e.appendChild(b); }
   e.classList.add('on'); vpEl().classList.remove('playing', 'buf');
 }
@@ -702,11 +749,11 @@ async function mount(id) {
         if (s === 2 || s === 0) { x.classList.remove('hide'); clearTimeout(hideT); }
         tick();
       },
-      onError: (e) => playerErr(isGd(id) ? 'Não foi possível reproduzir este vídeo do Google Drive. Confira se a pasta é pública e se o vídeo é MP4.' + (GD_KEY ? '' : ' Sem a chave de API do Google, o link direto do Drive é instável.') + (e && e.diag ? ' [' + e.diag + ']' : '') : e && (e.data === 101 || e.data === 150) ? 'O dono do vídeo não permite exibi-lo fora do YouTube.' : 'Não foi possível reproduzir este vídeo agora.', id),
+      onError: (e) => playerErr(isGd(id) ? (e && e.info ? 'Não foi possível reproduzir este vídeo do Google Drive: ' + e.info + '.' : 'Não foi possível reproduzir este vídeo do Google Drive. Confira se a pasta é pública e se o vídeo é MP4.' + (GD_KEY ? '' : ' Sem a chave de API do Google, o link direto do Drive é instável.')) + (e && e.diag ? ' [' + e.diag + ']' : '') : e && (e.data === 101 || e.data === 150) ? 'O dono do vídeo não permite exibi-lo fora do YouTube.' : 'Não foi possível reproduzir este vídeo agora.', id),
   };
   if (isGd(id)) {                     // vídeo do Google Drive: <video> próprio, mesma lógica de sincronia
     if (!active || cur !== id || !vpEl()) return;
-    yt = new GdPlayer(q('#cnYT'), id.slice(3), evs); fit();
+    yt = new GdPlayer(q('#cnYT'), id, evs); fit();
     return;
   }
   try { await loadYT(); } catch (_) { return playerErr('Não foi possível carregar o player do YouTube. Verifique sua conexão.'); }
@@ -1216,8 +1263,8 @@ function setProgUI() {
   const on = q('#cnlProg').checked;
   q('#cnlProgBox').hidden = !on;
   q('#cnlHint').textContent = on
-    ? 'Cole o link do YouTube ou do Google Drive e preencha os dados do filme. Ele fica em cartaz e, 5 minutos antes do horário, começa a contagem regressiva para todos.'
-    : 'Cole o link do YouTube ou de um vídeo do Google Drive. Todos recebem um aviso e uma contagem de 5 minutos antes do vídeo começar. Deixe em branco para encerrar a sessão.';
+    ? 'Cole o link do YouTube ou do Google Drive (várias cópias do mesmo filme, separadas por espaço, dividem a cota) e preencha os dados do filme. Ele fica em cartaz e, 5 minutos antes do horário, começa a contagem regressiva para todos.'
+    : 'Cole o link do YouTube ou de um vídeo do Google Drive. Para o Drive, pode colar várias cópias do mesmo filme (separadas por espaço): cada cópia tem a própria cota. Todos recebem um aviso e uma contagem de 5 minutos antes do vídeo começar. Deixe em branco para encerrar a sessão.';
 }
 function paintImg() {
   const box = q('#cnlImgP'), src = imgBlob ? imgPrev : imgUrl ? agImg(imgUrl, 480) : '';
@@ -1243,7 +1290,7 @@ async function uploadImg(blob) {
 }
 function openLink() {
   const sch = !!(C.video && C.sch), d = sch && C.start ? new Date(C.start) : null;
-  q('#cnlIn').value = C.video ? (isGd(C.video) ? 'https://drive.google.com/file/d/' + C.video.slice(3) + '/view' : 'https://youtu.be/' + C.video) : '';
+  q('#cnlIn').value = C.video ? (isGd(C.video) ? gdList(C.video).map(gdLink).join(' ') : 'https://youtu.be/' + C.video) : '';
   q('#cnlProg').checked = sch;
   q('#cnlTitle').value = sch ? C.title : ''; q('#cnlSyn').value = sch ? C.syn : '';
   q('#cnlDay').value = d ? d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) : '';
@@ -1254,8 +1301,8 @@ function openLink() {
 }
 async function saveLink() {
   const raw = q('#cnlIn').value.trim(), err = q('#cnlErr'), btn = q('#cnlYes');
-  const id = raw ? srcId(raw) : '';
-  if (raw && !id) { err.textContent = /\/folders\//.test(raw) ? 'Esse é o link de uma pasta. Cole o link do arquivo de vídeo (no Drive: botão direito → Compartilhar → Copiar link).' : 'Cole um link válido do YouTube ou do Google Drive.'; return; }
+  const id = raw ? parseSrc(raw) : '';
+  if (raw && !id) { err.textContent = /\/folders\//.test(raw) ? 'Esse é o link de uma pasta. Cole o link do arquivo de vídeo (no Drive: botão direito → Compartilhar → Copiar link).' : 'Cole um link válido do YouTube ou do Google Drive (até 6 cópias do mesmo filme, separadas por espaço).'; return; }
   if (!navigator.onLine) { err.textContent = 'Sem internet. Conecte-se para salvar o vídeo.'; return; }
   const prog = !!id && q('#cnlProg').checked;
   let extra = { p_video: id };

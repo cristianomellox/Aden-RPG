@@ -65,7 +65,7 @@ function dbId(s) {            // link compartilhado do Dropbox → "db:scl/fi/<i
   let u; try { u = new URL(/^https?:\/\//i.test(String(s).trim()) ? String(s).trim() : 'https://' + String(s).trim()); } catch (_) { return null; }
   if (!/^(?:www\.)?dropbox\.com$/.test(u.hostname) || !/^\/(?:scl\/fi|s)\/[A-Za-z0-9_-]+\/[^/]+$/.test(u.pathname)) return null;
   const rk = u.searchParams.get('rlkey'), out = 'db:' + u.pathname.slice(1).replace(/[()']/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase()) + (rk && /^[A-Za-z0-9_-]{6,60}$/.test(rk) ? '?rlkey=' + rk : '');
-  return /^db:[A-Za-z0-9_./%?=&-]{8,300}$/.test(out) ? out : null;
+  return /^db:[A-Za-z0-9_./%?=&-]{8,255}$/.test(out) ? out : null;
 }
 function parseSrc(raw) {              // YouTube (1 link) ou 1 a 6 cópias do MESMO filme no Drive/Dropbox (um link por cópia; cada cópia tem a sua cota)
   raw = String(raw || '').trim(); if (!raw) return '';

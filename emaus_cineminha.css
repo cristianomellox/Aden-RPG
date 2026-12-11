@@ -182,3 +182,5 @@
 .cnin.rec #cnSend{box-shadow:0 0 0 4px rgba(229,50,45,.28)}
 .cnin.slid #cnRecT{color:#f2a49c}
 .cnin.slid #cnSend{background:#6b2724;color:#f6f0df}
+
+.vperr .cnretry{margin-top:8px;padding:8px 16px;border-radius:999px;border:1px solid var(--ln);background:rgba(255,255,255,.1);color:#f6f0df;font:inherit;font-size:.9rem}

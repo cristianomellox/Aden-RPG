@@ -337,6 +337,8 @@ class GdPlayer {            // <video> com a mesma interface que o app usa do YT
     this.srcs = [];
     if (GD_KEY) this.srcs.push('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media&key=' + encodeURIComponent(GD_KEY));
     this.srcs.push('https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t');
+    this.srcs.push('https://drive.google.com/uc?export=download&id=' + id + '&confirm=t');
+    this.srcs.push('https://docs.google.com/uc?export=download&id=' + id + '&confirm=t');
     const emit = () => { const st = this.getPlayerState(); if (st !== this.last) { this.last = st; try { ev.onStateChange && ev.onStateChange({ data: st }); } catch (_) {} } };
     ['play', 'playing', 'pause', 'waiting', 'seeking', 'seeked', 'canplay', 'ended', 'stalled'].forEach((n) => v.addEventListener(n, () => { if (n === 'playing') this.started = true; emit(); }));
     v.addEventListener('loadedmetadata', () => { if (this.ready || this.dead) return; this.ready = true; try { ev.onReady && ev.onReady(); } catch (_) {} });
@@ -347,7 +349,8 @@ class GdPlayer {            // <video> com a mesma interface que o app usa do YT
   _err() {
     if (this.dead) return;
     if (!this.ready && this.si < this.srcs.length - 1) { this.si++; this._load(); return; }      // a 1ª fonte falhou: tenta a próxima
-    try { this.ev.onError && this.ev.onError({ data: 'gd' }); } catch (_) {}
+    const ce = this.v.error ? this.v.error.code : 0;
+    try { this.ev.onError && this.ev.onError({ data: 'gd', diag: (GD_KEY ? 'API' : 'link direto') + ', fonte ' + (this.si + 1) + '/' + this.srcs.length + ', código ' + ce }); } catch (_) {}
   }
   playVideo() { const r = this.v.play(); if (r && r.catch) r.catch(() => {}); }
   pauseVideo() { this.v.pause(); }
@@ -676,6 +679,7 @@ function playerErr(msg, id) {
   const e = P('.cnerr'); if (!e) return;
   const g = isGd(id);
   e.innerHTML = '<span>' + esc(msg) + '</span>' + (id ? '<a target="_blank" rel="noopener" href="' + (g ? 'https://drive.google.com/file/d/' + esc(id.slice(3)) + '/view' : 'https://www.youtube.com/watch?v=' + esc(id)) + '">' + (g ? 'Abrir no Google Drive' : 'Abrir no YouTube') + '</a>' : '');
+  if (g) { const b = document.createElement('button'); b.type = 'button'; b.className = 'cnretry'; b.textContent = 'Tentar de novo'; b.onclick = () => showVideo(true); e.appendChild(b); }
   e.classList.add('on'); vpEl().classList.remove('playing', 'buf');
 }
 async function mount(id) {
@@ -698,7 +702,7 @@ async function mount(id) {
         if (s === 2 || s === 0) { x.classList.remove('hide'); clearTimeout(hideT); }
         tick();
       },
-      onError: (e) => playerErr(isGd(id) ? 'Não foi possível reproduzir este vídeo do Google Drive. Confira se a pasta é pública e se o vídeo é MP4.' : e && (e.data === 101 || e.data === 150) ? 'O dono do vídeo não permite exibi-lo fora do YouTube.' : 'Não foi possível reproduzir este vídeo agora.', id),
+      onError: (e) => playerErr(isGd(id) ? 'Não foi possível reproduzir este vídeo do Google Drive. Confira se a pasta é pública e se o vídeo é MP4.' + (GD_KEY ? '' : ' Sem a chave de API do Google, o link direto do Drive é instável.') + (e && e.diag ? ' [' + e.diag + ']' : '') : e && (e.data === 101 || e.data === 150) ? 'O dono do vídeo não permite exibi-lo fora do YouTube.' : 'Não foi possível reproduzir este vídeo agora.', id),
   };
   if (isGd(id)) {                     // vídeo do Google Drive: <video> próprio, mesma lógica de sincronia
     if (!active || cur !== id || !vpEl()) return;

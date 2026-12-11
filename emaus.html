@@ -829,7 +829,7 @@ raf=requestAnimationFrame(frame);
     <div class="cnedit" id="cnEdW" hidden><button class="btn" id="cnEdBtn" type="button"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>Definir vídeo</button></div>
     <div id="cnChatHome"><div class="cnchat" id="cnChat">
       <div class="cnmsgs" id="cnMsgs" aria-live="polite"></div>
-      <div class="cnin"><input id="cnIn" type="text" maxlength="300" placeholder="Diga algo…" autocomplete="off" enterkeyhint="send"><button type="button" id="cnSend" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></button></div>
+      <div class="cnin mic" id="cnInBar"><input id="cnIn" type="text" maxlength="300" placeholder="Diga algo…" autocomplete="off" enterkeyhint="send"><button type="button" id="cnSend" aria-label="Gravar áudio"><svg class="i-send" viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg><svg class="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button><div class="cnrec" id="cnRec" hidden><button type="button" id="cnRecX" aria-label="Cancelar gravação"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6M10 11v6M14 11v6M9 6V4h6v2"/></svg></button><span class="cnrdot"></span><span id="cnRecT">0:00 / 1:00</span><button type="button" id="cnRecOk" aria-label="Enviar áudio"><svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg></button></div></div>
     </div></div>
   </div>
 </section>
@@ -838,8 +838,8 @@ raf=requestAnimationFrame(frame);
 
 <div class="ov" id="cnLink"><div class="rnbox">
   <div class="ct">Vídeo do Cineminha</div>
-  <p class="rnhint" id="cnlHint">Cole o link do YouTube. Todos recebem um aviso e uma contagem de 5 minutos antes do vídeo começar. Deixe em branco para encerrar a sessão.</p>
-  <input id="cnlIn" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="https://youtu.be/…">
+  <p class="rnhint" id="cnlHint">Cole o link do YouTube ou de um vídeo do Google Drive. Todos recebem um aviso e uma contagem de 5 minutos antes do vídeo começar. Deixe em branco para encerrar a sessão.</p>
+  <input id="cnlIn" type="text" inputmode="url" autocapitalize="off" autocomplete="off" placeholder="Link do YouTube ou do Google Drive">
   <label class="cnchk"><input type="checkbox" id="cnlProg"><span>Programar</span></label>
   <div class="cnprog" id="cnlProgBox" hidden>
     <label class="cnlab" for="cnlTitle">Título (nome do filme)</label>

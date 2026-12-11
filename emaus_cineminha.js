@@ -50,7 +50,7 @@ function ytId(s) {
 }
 
 /* Google Drive: guardamos "gd:<id do arquivo>" no mesmo campo do vídeo (o YouTube continua sendo só os 11 caracteres) */
-const isGd = (v) => typeof v === 'string' && v.slice(0, 3) === 'gd:';
+const isGd = (v) => typeof v === 'string' && /^(gd|db):/.test(v);          // vídeo de arquivo (Drive ou Dropbox), em vez de YouTube
 function gdId(s) {
   s = String(s || '').trim();
   if (/^[A-Za-z0-9_-]{25,80}$/.test(s)) return 'gd:' + s;
@@ -59,15 +59,21 @@ function gdId(s) {
   const m = u.pathname.match(/\/file\/d\/([A-Za-z0-9_-]{15,80})/), id = m ? m[1] : u.searchParams.get('id');
   return id && /^[A-Za-z0-9_-]{15,80}$/.test(id) ? 'gd:' + id : null;
 }
-const gdList = (v) => String(v || '').split(' ').map((x) => x.replace(/^gd:/, '')).filter(Boolean);
-const gdLink = (id) => 'https://drive.google.com/file/d/' + id + '/view';
-function parseSrc(raw) {              // YouTube (1 link) ou 1 a 6 cópias do MESMO filme no Drive (um link por cópia; cada cópia tem a sua cota)
+const fileItems = (v) => String(v || '').split(' ').filter(Boolean).map((x) => x.slice(0, 3) === 'gd:' ? { k: 'gd', id: x.slice(3) } : x.slice(0, 3) === 'db:' ? { k: 'db', path: x.slice(3) } : null).filter(Boolean);
+const itemLink = (it) => it.k === 'gd' ? 'https://drive.google.com/file/d/' + it.id + '/view' : 'https://www.dropbox.com/' + it.path;
+function dbId(s) {            // link compartilhado do Dropbox → "db:scl/fi/<id>/<nome>?rlkey=<chave>" (o app troca dl=0 por raw=1 na hora de tocar)
+  let u; try { u = new URL(/^https?:\/\//i.test(String(s).trim()) ? String(s).trim() : 'https://' + String(s).trim()); } catch (_) { return null; }
+  if (!/^(?:www\.)?dropbox\.com$/.test(u.hostname) || !/^\/(?:scl\/fi|s)\/[A-Za-z0-9_-]+\/[^/]+$/.test(u.pathname)) return null;
+  const rk = u.searchParams.get('rlkey'), out = 'db:' + u.pathname.slice(1).replace(/[()']/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase()) + (rk && /^[A-Za-z0-9_-]{6,60}$/.test(rk) ? '?rlkey=' + rk : '');
+  return /^db:[A-Za-z0-9_./%?=&-]{8,300}$/.test(out) ? out : null;
+}
+function parseSrc(raw) {              // YouTube (1 link) ou 1 a 6 cópias do MESMO filme no Drive/Dropbox (um link por cópia; cada cópia tem a sua cota)
   raw = String(raw || '').trim(); if (!raw) return '';
   const y = ytId(raw); if (y) return y;
   let toks = raw.match(/https?:\/\/[^\s,;]+?(?=https?:\/\/|[\s,;]|$)/gi);
   if (!toks) toks = raw.split(/[\s,;]+/).filter(Boolean);
   const ids = [];
-  for (const t of toks) { const g = gdId(t); if (!g) return null; if (ids.indexOf(g) < 0) ids.push(g); }
+  for (const t of toks) { const g = gdId(t) || dbId(t); if (!g) return null; if (ids.indexOf(g) < 0) ids.push(g); }
   return ids.length && ids.length <= 6 ? ids.join(' ') : null;
 }
 
@@ -344,18 +350,19 @@ class GdPlayer {            // <video> com a mesma interface que o app usa do YT
     try { v.disablePictureInPicture = true; } catch (_) {}
     el.replaceWith(v);
     this.v = v; this.ev = ev; this.started = false; this.ready = false; this.dead = false; this.last = null; this.si = 0; this.retries = 0; this._resume = null; this._failing = false;
-    const ids = gdList(vstr), n = ids.length || 1;
+    const its = fileItems(vstr), n = its.length || 1;
     const h = [...String(me.id || '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % n;      // cada pessoa começa por uma cópia (reparte a cota); troca de cópia se falhar
     const prim = [], sec = [];
-    ids.slice(h).concat(ids.slice(0, h)).forEach((id) => {
-      const u1 = 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t';
-      prim.push(GD_KEY ? 'https://www.googleapis.com/drive/v3/files/' + id + '?alt=media&key=' + encodeURIComponent(GD_KEY) : u1);   // 1º: a API (todas as cópias), depois os links diretos
+    its.slice(h).concat(its.slice(0, h)).forEach((it) => {
+      if (it.k === 'db') { prim.push('https://www.dropbox.com/' + it.path + (it.path.indexOf('?') > 0 ? '&' : '?') + 'raw=1'); return; }
+      const id = it.id, u1 = 'https://drive.usercontent.google.com/download?id=' + id + '&export=download&confirm=t';
+      prim.push(GD_KEY ? 'https://www.googleapis.com/drive/v3/files/' + id + '?alt=media&key=' + encodeURIComponent(GD_KEY) : u1);   // 1º: a API (todas as cópias); links diretos só como último recurso
       if (GD_KEY) sec.push(u1);
       sec.push('https://drive.google.com/uc?export=download&id=' + id + '&confirm=t', 'https://docs.google.com/uc?export=download&id=' + id + '&confirm=t');
     });
     this.srcs = prim.concat(sec); this.tried = 0;
     const emit = () => { const st = this.getPlayerState(); if (st !== this.last) { this.last = st; try { ev.onStateChange && ev.onStateChange({ data: st }); } catch (_) {} } };
-    ['play', 'playing', 'pause', 'waiting', 'seeking', 'seeked', 'canplay', 'ended', 'stalled'].forEach((n) => v.addEventListener(n, () => { if (n === 'playing') this.started = true; emit(); }));
+    ['play', 'playing', 'pause', 'waiting', 'seeking', 'seeked', 'canplay', 'ended', 'stalled'].forEach((n) => v.addEventListener(n, () => { if (n === 'playing') { this.started = true; this.retries = 0; } emit(); }));
     v.addEventListener('loadedmetadata', () => {
       if (this.dead) return;
       if (this._resume) { const r = this._resume; this._resume = null; try { v.currentTime = r.t; } catch (_) {} if (r.play) this.playVideo(); return; }     // voltou depois de uma queda: retoma do mesmo ponto
@@ -372,15 +379,15 @@ class GdPlayer {            // <video> com a mesma interface que o app usa do YT
     if (!this.ready) {                                                                              // falhou na partida: tenta a próxima cópia/fonte
       this.tried++;
       if (this.tried < this.srcs.length) { this.si = (this.si + 1) % this.srcs.length; this._load(); return; }
-    } else if (this.retries < 3) {                                                                  // caiu no meio do filme: recarrega e volta ao mesmo ponto
+    } else if (this.retries < 6) {                                                                  // caiu no meio do filme: recarrega e volta ao mesmo ponto
       this.retries++;
       this._resume = { t: v.currentTime || 0, play: this.last === 1 || this.last === 3 };
       if (this.retries > 1) this.si = (this.si + 1) % this.srcs.length;                             // 1ª vez a mesma fonte (queda de rede); depois troca de cópia
-      setTimeout(() => { if (!this.dead) this._load(); }, 900 * this.retries);
+      setTimeout(() => { if (!this.dead) this._load(); }, Math.min(12000, 1500 * this.retries));
       return;
     }
     this._failing = true;
-    const ce = v.error ? v.error.code : 0, base = (GD_KEY ? 'API' : 'link direto') + ', fonte ' + (this.si + 1) + '/' + this.srcs.length + ', código ' + ce;
+    const ce = v.error ? v.error.code : 0, base = (/googleapis/.test(this.srcs[this.si] || '') ? 'API' : /dropbox/.test(this.srcs[this.si] || '') ? 'Dropbox' : 'link direto') + ', fonte ' + (this.si + 1) + '/' + this.srcs.length + ', código ' + ce;
     this._probe().then((info) => { if (!this.dead) { try { this.ev.onError && this.ev.onError({ data: 'gd', diag: base, info }); } catch (_) {} } });
   }
   async _probe() {            // pergunta à API do Drive o motivo real da falha (ela libera CORS) e traduz
@@ -503,7 +510,7 @@ function applyCtl(m, lat) {
   if (!yt || !ytReady) { pend = m; return; }
   const t = (+m.pos || 0) + (m.p ? lat : 0), c = pos();
   if (m.hb) {                                              // correção periódica: só mexe se o atraso for grande
-    if (Math.abs(c - t) > 1.5) yt.seekTo(t, true);
+    if (Math.abs(c - t) > (isGd(C.video) ? 3 : 1.5)) yt.seekTo(t, true);          // vídeo de arquivo: cada seek refaz o pedido ao servidor, então tolera um pouco mais
     if (m.r && rate() !== m.r) { try { yt.setPlaybackRate(m.r); setSpd(m.r); } catch (_) {} }
     if (!!m.p !== isPlaying()) { if (m.p) doPlay(); else yt.pauseVideo(); }
     return;
@@ -724,8 +731,9 @@ function unmount() {
 }
 function playerErr(msg, id) {
   const e = P('.cnerr'); if (!e) return;
-  const g = isGd(id);
-  e.innerHTML = '<span>' + esc(msg) + '</span>' + (id ? '<a target="_blank" rel="noopener" href="' + (g ? 'https://drive.google.com/file/d/' + esc(gdList(id)[0] || '') + '/view' : 'https://www.youtube.com/watch?v=' + esc(id)) + '">' + (g ? 'Abrir no Google Drive' : 'Abrir no YouTube') + '</a>' : '');
+  const g = isGd(id), it = g ? fileItems(id)[0] : null;
+  const href = !id ? '' : g ? (it ? itemLink(it) : '') : 'https://www.youtube.com/watch?v=' + id;
+  e.innerHTML = '<span>' + esc(msg) + '</span>' + (href ? '<a target="_blank" rel="noopener" href="' + esc(href) + '">' + (g ? (it && it.k === 'db' ? 'Abrir no Dropbox' : 'Abrir no Google Drive') : 'Abrir no YouTube') + '</a>' : '');
   if (g) { const b = document.createElement('button'); b.type = 'button'; b.className = 'cnretry'; b.textContent = 'Tentar de novo'; b.onclick = () => showVideo(true); e.appendChild(b); }
   e.classList.add('on'); vpEl().classList.remove('playing', 'buf');
 }
@@ -749,7 +757,7 @@ async function mount(id) {
         if (s === 2 || s === 0) { x.classList.remove('hide'); clearTimeout(hideT); }
         tick();
       },
-      onError: (e) => playerErr(isGd(id) ? (e && e.info ? 'Não foi possível reproduzir este vídeo do Google Drive: ' + e.info + '.' : 'Não foi possível reproduzir este vídeo do Google Drive. Confira se a pasta é pública e se o vídeo é MP4.' + (GD_KEY ? '' : ' Sem a chave de API do Google, o link direto do Drive é instável.')) + (e && e.diag ? ' [' + e.diag + ']' : '') : e && (e.data === 101 || e.data === 150) ? 'O dono do vídeo não permite exibi-lo fora do YouTube.' : 'Não foi possível reproduzir este vídeo agora.', id),
+      onError: (e) => playerErr(isGd(id) ? (() => { const its = fileItems(id), dbx = its.every((i) => i.k === 'db'), svc = dbx ? 'Dropbox' : its.every((i) => i.k === 'gd') ? 'Google Drive' : 'Drive/Dropbox'; return (e && e.info ? 'Não foi possível reproduzir este vídeo do ' + svc + ': ' + e.info + '.' : 'Não foi possível reproduzir este vídeo do ' + svc + '. ' + (dbx ? 'Confira se o link é público (qualquer pessoa com o link) e se o limite diário de 20 GB do Dropbox não foi atingido.' : 'Confira se o link é público e se o vídeo é MP4 (H.264 + AAC).') + (GD_KEY || dbx ? '' : ' Sem a chave de API do Google, o link direto do Drive é instável.')) + (e && e.diag ? ' [' + e.diag + ']' : ''); })() : e && (e.data === 101 || e.data === 150) ? 'O dono do vídeo não permite exibi-lo fora do YouTube.' : 'Não foi possível reproduzir este vídeo agora.', id),
   };
   if (isGd(id)) {                     // vídeo do Google Drive: <video> próprio, mesma lógica de sincronia
     if (!active || cur !== id || !vpEl()) return;
@@ -1263,8 +1271,8 @@ function setProgUI() {
   const on = q('#cnlProg').checked;
   q('#cnlProgBox').hidden = !on;
   q('#cnlHint').textContent = on
-    ? 'Cole o link do YouTube ou do Google Drive (várias cópias do mesmo filme, separadas por espaço, dividem a cota) e preencha os dados do filme. Ele fica em cartaz e, 5 minutos antes do horário, começa a contagem regressiva para todos.'
-    : 'Cole o link do YouTube ou de um vídeo do Google Drive. Para o Drive, pode colar várias cópias do mesmo filme (separadas por espaço): cada cópia tem a própria cota. Todos recebem um aviso e uma contagem de 5 minutos antes do vídeo começar. Deixe em branco para encerrar a sessão.';
+    ? 'Cole o link do YouTube, do Google Drive ou do Dropbox (várias cópias do mesmo filme, separadas por espaço, dividem a cota) e preencha os dados do filme. Ele fica em cartaz e, 5 minutos antes do horário, começa a contagem regressiva para todos.'
+    : 'Cole o link do YouTube, do Google Drive ou do Dropbox. Para Drive/Dropbox, pode colar várias cópias do mesmo filme (separadas por espaço): cada cópia tem a própria cota. Todos recebem um aviso e uma contagem de 5 minutos antes do vídeo começar. Deixe em branco para encerrar a sessão.';
 }
 function paintImg() {
   const box = q('#cnlImgP'), src = imgBlob ? imgPrev : imgUrl ? agImg(imgUrl, 480) : '';
@@ -1290,7 +1298,7 @@ async function uploadImg(blob) {
 }
 function openLink() {
   const sch = !!(C.video && C.sch), d = sch && C.start ? new Date(C.start) : null;
-  q('#cnlIn').value = C.video ? (isGd(C.video) ? gdList(C.video).map(gdLink).join(' ') : 'https://youtu.be/' + C.video) : '';
+  q('#cnlIn').value = C.video ? (isGd(C.video) ? fileItems(C.video).map(itemLink).join(' ') : 'https://youtu.be/' + C.video) : '';
   q('#cnlProg').checked = sch;
   q('#cnlTitle').value = sch ? C.title : ''; q('#cnlSyn').value = sch ? C.syn : '';
   q('#cnlDay').value = d ? d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) : '';
@@ -1302,7 +1310,7 @@ function openLink() {
 async function saveLink() {
   const raw = q('#cnlIn').value.trim(), err = q('#cnlErr'), btn = q('#cnlYes');
   const id = raw ? parseSrc(raw) : '';
-  if (raw && !id) { err.textContent = /\/folders\//.test(raw) ? 'Esse é o link de uma pasta. Cole o link do arquivo de vídeo (no Drive: botão direito → Compartilhar → Copiar link).' : 'Cole um link válido do YouTube ou do Google Drive (até 6 cópias do mesmo filme, separadas por espaço).'; return; }
+  if (raw && !id) { err.textContent = /\/folders\/|\/scl\/fo\//.test(raw) ? 'Esse é o link de uma pasta. Cole o link do arquivo de vídeo (botão direito → Compartilhar → Copiar link).' : 'Cole um link válido do YouTube, do Google Drive ou do Dropbox (até 6 cópias do mesmo filme, separadas por espaço).'; return; }
   if (!navigator.onLine) { err.textContent = 'Sem internet. Conecte-se para salvar o vídeo.'; return; }
   const prog = !!id && q('#cnlProg').checked;
   let extra = { p_video: id };

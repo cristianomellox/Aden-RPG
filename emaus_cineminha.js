@@ -132,20 +132,21 @@ async function setupChannels() {
     chIn.subscribe('offer', (m) => onOffer(m.clientId, m.data));
     chIn.subscribe('answer', (m) => onAnswer(m.clientId, m.data));
     chIn.subscribe('msg', (m) => { const d = m.data && m.data.m; if (d) onData(m.clientId, d, null); });
-    chMain.subscribe('hello', (m) => onHello(m.clientId, m.data && m.data.n, m.data && m.data.a));
+    chMain.subscribe('hello', (m) => onHello(m.clientId, m.data && m.data.n, m.data && m.data.a, m.data && m.data.c));
     chMain.subscribe('bye', (m) => onBye(m.clientId));
     chMain.subscribe('video', (m) => onVid(m.data && m.data.ver));       // só manda reler o servidor: quem vale é o banco
   }
   try { await Promise.all([chMain.attach(), chIn.attach()]); } catch (_) { return; }
   if (!active) return;
-  chMain.publish('hello', { n: me.name, a: me.a }).catch(() => {});
+  chMain.publish('hello', { n: me.name, a: me.a, c: CAP }).catch(() => {});
   firstConn = false;
   paintSub();
 }
-function onHello(id, name, av) {
+const CAP = 2;                                   // 2 = entende mensagens de áudio (apps antigos não mandam este campo)
+function onHello(id, name, av, cap) {
   if (!id || id === me.id || !active) return;
   const isNew = !roster[id], prevA = roster[id] && roster[id].a;
-  roster[id] = { n: String(name || '?').slice(0, 30), ts: Date.now(), a: okAv(av) ? av : (roster[id] && roster[id].a) || null };
+  roster[id] = { n: String(name || '?').slice(0, 30), ts: Date.now(), a: okAv(av) ? av : (roster[id] && roster[id].a) || null, c: +cap || (roster[id] && roster[id].c) || 0 };
   if (roster[id].a && roster[id].a !== prevA) repaintAv(id);
   if (isNew) { sys(roster[id].n + ' entrou no Cineminha'); showToast(roster[id].n, 'entrou no Cineminha', 3200); }   // em tela cheia (chat fechado) aparece o balão
   paintSub();
@@ -188,7 +189,7 @@ function mkPeer(id) {
   p.dc = dc;
   dc.onopen = () => {
     p.open = true;
-    try { dc.send(JSON.stringify({ t: 'hi', n: me.name, a: me.a })); dc.send(JSON.stringify({ t: 'ping', s: Date.now() })); if (me.a) dc.send(JSON.stringify({ t: 'av', a: me.a })); } catch (_) {}
+    try { dc.send(JSON.stringify({ t: 'hi', n: me.name, a: me.a, c: CAP })); dc.send(JSON.stringify({ t: 'ping', s: Date.now() })); if (me.a) dc.send(JSON.stringify({ t: 'av', a: me.a })); } catch (_) {}
     if (!gotSt) { try { dc.send(JSON.stringify({ t: 'st?' })); } catch (_) {} }
     paintSub();
   };
@@ -249,7 +250,7 @@ function onData(from, d, p) {
   if (!roster[from]) roster[from] = { n: '?', ts: Date.now() };
   roster[from].ts = Date.now();
   switch (d.t) {
-    case 'hi': roster[from].n = String(d.n || '?').slice(0, 30); roster[from].p2p = true; if (okAv(d.a)) setAv(from, d.a); repaintAv(from); paintSub(); break;
+    case 'hi': roster[from].c = +d.c || 0; roster[from].n = String(d.n || '?').slice(0, 30); roster[from].p2p = true; if (okAv(d.a)) setAv(from, d.a); repaintAv(from); paintSub(); break;
     case 'av': if (okAv(d.a)) { setAv(from, d.a); paintSub(); } break;
     case 'bye': onBye(from); break;
     case 'ping': sendTo(from, { t: 'pong', s: d.s }); break;
@@ -1002,13 +1003,12 @@ function showToast(name, text, ms) {          // balão de 200px que desliza da 
    Chega como balão com botão de tocar: ninguém ouve sem querer. Durante a gravação o vídeo é silenciado (não vaza o som do filme); ao tocar um áudio, o filme abaixa.
    ===================================================================== */
 const AU_MAX = 60, AU_PART = 15000;
-let rec = null, auCur = null, duckVol = null; const AUX = {};
+let rec = null, auCur = null, duckVol = null, pressing = false; const AUX = {}, warnAu = new Set();
 const blobB64 = (b) => new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1] || ''); f.onerror = ko; f.readAsDataURL(b); });
 function paintSendBtn() {
   const bar = q('#cnInBar'), inp = q('#cnIn'), b = q('#cnSend'); if (!bar || !inp || !b) return;
   const mic = !inp.value.trim(); bar.classList.toggle('mic', mic); b.setAttribute('aria-label', mic ? 'Gravar áudio' : 'Enviar');
 }
-function onSendBtn() { if (q('#cnIn').value.trim()) sendChat(); else startRec(); }
 function duckVideo(on, r) {          // gravando: silencia o vídeo neste aparelho
   try {
     if (on) { if (yt && ytReady && !yt.isMuted()) { yt.mute(); r.duck = true; } }
@@ -1021,8 +1021,14 @@ function duckPlay(on) {              // tocando um áudio: filme baixinho
     else if (duckVol != null) { if (yt && ytReady) yt.setVolume(duckVol); duckVol = null; }
   } catch (_) {}
 }
-function recUI(on) { const b = q('#cnInBar'), r = q('#cnRec'); if (b) b.classList.toggle('rec', on); if (r) r.hidden = !on; }
-function paintRec(r) { const t = q('#cnRecT'); if (t) t.textContent = fmtT((Date.now() - r.t0) / 1000) + ' / ' + fmtT(AU_MAX); }
+function recUI(on) { const b = q('#cnInBar'), r = q('#cnRec'); if (b) { b.classList.toggle('rec', on); if (!on) b.classList.remove('slid'); } if (r) r.hidden = !on; }
+let press = null;
+function paintRec(r) {
+  const t = q('#cnRecT'), b = q('#cnInBar'); if (!t) return;
+  const slid = !!(press && press.slid && r.hold);
+  t.textContent = fmtT((Date.now() - r.t0) / 1000) + (r.hold ? (slid ? ' · solte para cancelar' : ' · solte para enviar') : ' / ' + fmtT(AU_MAX));
+  if (b) b.classList.toggle('slid', slid);
+}
 async function startRec() {
   if (rec || !active) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { sys('Este navegador não consegue gravar áudio.'); return; }
@@ -1036,12 +1042,13 @@ async function startRec() {
   let mr;
   try { mr = new MediaRecorder(stream, Object.assign({ audioBitsPerSecond: 16000 }, mime ? { mimeType: mime } : {})); }
   catch (_) { stream.getTracks().forEach((t) => t.stop()); rec = null; sys('Não foi possível iniciar a gravação.'); return; }
-  Object.assign(r, { starting: false, mr, stream, chunks: [], t0: Date.now(), cancel: false, duck: false, iv: 0, mime: mr.mimeType || mime || 'audio/webm' });
+  Object.assign(r, { starting: false, mr, stream, chunks: [], t0: Date.now(), cancel: false, duck: false, iv: 0, hold: pressing, mime: mr.mimeType || mime || 'audio/webm' });
   mr.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
   mr.onstop = () => finishRec(r);
   duckVideo(true, r);
   try { mr.start(1000); } catch (_) { finishRec(r); return; }
   recUI(true); paintRec(r);
+  try { if (navigator.vibrate) navigator.vibrate(12); } catch (_) {}
   r.iv = setInterval(() => { paintRec(r); if ((Date.now() - r.t0) / 1000 >= AU_MAX) stopRec(false); }, 200);
 }
 function stopRec(cancel) {
@@ -1070,6 +1077,8 @@ async function sendAudio(blob, dur) {
   for (let i = 0; i < n; i++) parts.push({ t: 'au', k: 'c', id, i, d: b64.slice(i * AU_PART, (i + 1) * AU_PART) });
   const node = addAudio(me.id, me.name, URL.createObjectURL(blob), dur, true);
   deliverAu(node, parts);
+  const old = Object.keys(roster).filter((x) => roster[x].n && roster[x].n !== '?' && (roster[x].c || 0) < CAP && !warnAu.has(x));
+  if (old.length) { old.forEach((x) => warnAu.add(x)); sys(old.map((x) => roster[x].n).join(', ') + ' ainda está com a versão antiga do app e não recebe áudios. Peça para fechar o app por completo e abrir de novo.'); }
 }
 function sendParts(parts) {          // P2P para quem tem canal; os demais pela caixa de entrada do Ably (uma vez só por pessoa)
   const got = new Set(); let n = 0;
@@ -1373,10 +1382,40 @@ function leave() {
 }
 
 /* ---------- eventos fixos da página ---------- */
-q('#cnSend').addEventListener('click', onSendBtn);
+/* botão do chat: com texto, envia (clique); vazio, é o microfone:
+   • TOQUE rápido  → começa a gravar; use a lixeira (cancela) ou o botão de enviar
+   • SEGURAR       → grava enquanto segura; soltar envia; arrastar para a esquerda e soltar cancela */
+const sendBtn = q('#cnSend');
+sendBtn.addEventListener('click', () => { if (q('#cnIn').value.trim()) sendChat(); });
+sendBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+sendBtn.addEventListener('pointerdown', (e) => {
+  if (e.button > 0 || q('#cnIn').value.trim()) return;
+  e.preventDefault();
+  if (rec && !rec.starting) { press = { send: true }; return; }          // já gravando em modo toque: este toque envia
+  if (rec) return;
+  press = { x: e.clientX, slid: false }; pressing = true;
+  try { sendBtn.setPointerCapture(e.pointerId); } catch (_) {}
+  startRec();
+});
+sendBtn.addEventListener('pointermove', (e) => {
+  if (!press || press.send || !rec || rec.starting || !rec.hold) return;
+  const slid = e.clientX - press.x < -70;
+  if (slid !== press.slid) { press.slid = slid; paintRec(rec); }
+});
+sendBtn.addEventListener('pointerup', () => {
+  pressing = false;
+  const p = press; press = null; if (!p) return;
+  if (p.send) { stopRec(false); return; }
+  if (!rec || rec.starting) return;                                      // ainda pedindo permissão: vira modo toque
+  if (rec.hold && Date.now() - rec.t0 > 450) stopRec(p.slid);            // segurou: soltar envia (ou cancela se arrastou)
+  else { rec.hold = false; paintRec(rec); }                              // toque curto: segue gravando
+});
+sendBtn.addEventListener('pointercancel', () => {                        // o sistema tomou o toque: não perde o áudio, vira modo toque
+  pressing = false; press = null;
+  if (rec && !rec.starting) { rec.hold = false; paintRec(rec); }
+});
 q('#cnIn').addEventListener('input', paintSendBtn);
 q('#cnRecX').addEventListener('click', () => stopRec(true));
-q('#cnRecOk').addEventListener('click', () => stopRec(false));
 q('#cnIn').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendChat(); } });
 q('#cnEdBtn').addEventListener('click', openLink);
 q('#cnWhoB').addEventListener('click', () => { paintWho(); q('#cnWho').classList.add('open'); });
@@ -1412,7 +1451,7 @@ document.addEventListener('visibilitychange', () => {       // voltou do segundo
   if (!active) { if (sess()) refresh(300000); return; }
   if (!ably) return;
   if (['disconnected', 'suspended', 'failed', 'closed'].includes(ably.connection.state)) { try { ably.connect(); } catch (_) {} }
-  else if (chMain) chMain.publish('hello', { n: me.name, a: me.a }).catch(() => {});
+  else if (chMain) chMain.publish('hello', { n: me.name, a: me.a, c: CAP }).catch(() => {});
   refresh(300000);
 });
 

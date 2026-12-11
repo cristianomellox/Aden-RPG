@@ -154,7 +154,7 @@
 .cnin:not(.mic) #cnSend .i-mic{display:none}
 
 /* barra de gravação */
-.cnin.rec>input,.cnin.rec>#cnSend{display:none}
+.cnin.rec>input{display:none}
 .cnrec{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
 .cnrec[hidden]{display:none}
 .cnrec #cnRecT{flex:1;min-width:0;font-variant-numeric:tabular-nums;color:#f1ebdc;font-size:.95rem}
@@ -174,3 +174,11 @@
 .cnau .cat{flex:none;font-size:.78rem;font-variant-numeric:tabular-nums;color:#d9d2c0}
 .cnau.err .cat{color:#f2a49c}
 .cnau.err .cat::after{content:' · sem suporte'}
+
+/* botão do chat: aceita toque e segurar (sem menu de contexto / seleção) */
+#cnSend{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.cnin.rec #cnSend .i-send{display:block}
+.cnin.rec #cnSend .i-mic{display:none}
+.cnin.rec #cnSend{box-shadow:0 0 0 4px rgba(229,50,45,.28)}
+.cnin.slid #cnRecT{color:#f2a49c}
+.cnin.slid #cnSend{background:#6b2724;color:#f6f0df}

@@ -158,6 +158,20 @@ async function setupChannels() {
   firstConn = false;
   paintSub();
 }
+const toldAt = {}, whoAt = {};
+function tellMe(id) {            // me apresento a quem acabou de chegar (P2P se houver; senão pela caixa de entrada do Ably)
+  const n = Date.now(); if (n - (toldAt[id] || 0) < 8000) return; toldAt[id] = n;
+  sendTo(id, { t: 'me', n: me.name, a: me.a, c: CAP });
+}
+function askWho(id) {            // recebi algo de alguém que não conheço (ainda sem nome): peço que se apresente
+  const n = Date.now(); if (n - (whoAt[id] || 0) < 8000) return; whoAt[id] = n;
+  sendTo(id, { t: 'who' });
+}
+let helloT = 0;
+function rehello() {            // lista vazia ao abrir o @: avisa a sala de novo e todos respondem quem são
+  const n = Date.now(); if (n - helloT < 10000 || !chMain || !ably || ably.connection.state !== 'connected') return; helloT = n;
+  chMain.publish('hello', { n: me.name, a: me.a, c: CAP }).catch(() => {});
+}
 const CAP = 2;                                   // 2 = entende mensagens de áudio (apps antigos não mandam este campo)
 function onHello(id, name, av, cap) {
   if (!id || id === me.id || !active) return;
@@ -165,7 +179,7 @@ function onHello(id, name, av, cap) {
   roster[id] = { n: String(name || '?').slice(0, 30), ts: Date.now(), a: okAv(av) ? av : (roster[id] && roster[id].a) || null, c: +cap || (roster[id] && roster[id].c) || 0 };
   if (roster[id].a && roster[id].a !== prevA) repaintAv(id);
   if (isNew) { sys(roster[id].n + ' entrou no Cineminha'); showToast(roster[id].n, 'entrou no Cineminha', 3200); }   // em tela cheia (chat fechado) aparece o balão
-  paintSub();
+  paintSub(); tellMe(id);
   const p = peers[id];
   if (p && p.open) return;                                  // já conectados
   if (Object.keys(peers).length >= MAX_PEERS) return;       // sala cheia para P2P: essa pessoa usa o plano B (Ably)
@@ -174,7 +188,7 @@ function onHello(id, name, av, cap) {
 function onBye(id) {
   if (!id || id === me.id) return;
   const n = roster[id] && roster[id].n;
-  delete roster[id]; dropPeer(id);
+  delete roster[id]; delete toldAt[id]; delete whoAt[id]; dropPeer(id);
   if (n) sys(n + ' saiu');
   paintSub();
 }
@@ -263,10 +277,18 @@ const latOf = (id) => { const p = peers[id]; return p && p.rtt ? p.rtt / 2000 : 
 
 function onData(from, d, p) {
   if (!active || !d || typeof d !== 'object' || from === me.id) return;
-  if (!roster[from]) roster[from] = { n: '?', ts: Date.now() };
+  if (!roster[from]) { roster[from] = { n: '?', ts: Date.now() }; askWho(from); }
   roster[from].ts = Date.now();
   switch (d.t) {
     case 'hi': roster[from].c = +d.c || 0; roster[from].n = String(d.n || '?').slice(0, 30); roster[from].p2p = true; if (okAv(d.a)) setAv(from, d.a); repaintAv(from); paintSub(); break;
+    case 'who': tellMe(from); break;
+    case 'me': {
+      const nm = cTxt(d.n, 30) || '?'; roster[from].n = nm; roster[from].c = +d.c || roster[from].c || 0;
+      if (okAv(d.a)) setAv(from, d.a);
+      document.querySelectorAll('.cnm').forEach((b) => { if (b.dataset.u === from && b.dataset.n === '?') { b.dataset.n = nm; const c = b.querySelector('.cn'); if (c) c.textContent = nm; } });
+      repaintAv(from); paintSub(); if (men.open && men.mode === 'men') menUpdate();
+      break;
+    }
     case 'av': if (okAv(d.a)) { setAv(from, d.a); paintSub(); } break;
     case 'bye': onBye(from); break;
     case 'ping': sendTo(from, { t: 'pong', s: d.s }); break;
@@ -374,6 +396,16 @@ class GdPlayer {            // <video> com a mesma interface que o app usa do YT
     v.addEventListener('error', () => this._err());
     this._load();
   }
+  castPrep() {            // a TV busca o arquivo sozinha, sem mandar o site de origem: a chave do Drive é presa ao domínio, então troca para o link direto
+    if (!/googleapis/.test(this.srcs[this.si] || '')) return Promise.resolve(false);
+    const j = this.srcs.findIndex((u) => /drive\.usercontent|drive\.google|docs\.google/.test(u)); if (j < 0) return Promise.resolve(false);
+    const v = this.v;
+    return new Promise((ok) => {
+      this._resume = { t: v.currentTime || 0, play: this.last === 1 || this.last === 3 }; this.si = j; this._load();
+      const to = setTimeout(() => ok(true), 4000);
+      v.addEventListener('loadedmetadata', () => { clearTimeout(to); ok(true); }, { once: true });
+    });
+  }
   _load() { this.v.src = this.srcs[this.si]; try { this.v.load(); } catch (_) {} }
   _err() {
     if (this.dead || this._failing) return;
@@ -444,6 +476,7 @@ const TPL = `
         <span class="vptime cnTime">0:00 / 0:00</span>
         <button class="vpmu cnMute" aria-label="Silenciar"><svg class="i-on" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg><svg class="i-off" viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4zM16 9l5 6M21 9l-5 6"/></svg></button>
         <button class="vpsp cnSpd" aria-label="Velocidade">1x</button>
+        <button class="cnCast" aria-label="Transmitir para a TV"><svg viewBox="0 0 24 24"><path d="M2 16.1A5 5 0 015.9 20M2 12.05A9 9 0 019.95 20M2 8V6a2 2 0 012-2h16a2 2 0 012 2v12a2 2 0 01-2 2h-6"/><line x1="2" y1="20" x2="2.01" y2="20"/></svg></button>
         <button class="vprot cnRot" aria-label="Girar a tela" hidden><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 11-2.3-5.7L20 8M20 3v5h-5"/></svg></button>
         <button class="vpfs cnFs" aria-label="Tela cheia"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       </div>
@@ -764,6 +797,8 @@ async function mount(id) {
   if (isGd(id)) {                     // vídeo do Google Drive: <video> próprio, mesma lógica de sincronia
     if (!active || cur !== id || !vpEl()) return;
     yt = new GdPlayer(q('#cnYT'), id, evs); fit();
+    try { const rp = yt.v.remote; if (rp && rp.addEventListener) ['connecting', 'connect', 'disconnect'].forEach((n) => rp.addEventListener(n, paintCast)); } catch (_) {}
+    paintCast();
     return;
   }
   try { await loadYT(); } catch (_) { return playerErr('Não foi possível carregar o player do YouTube. Verifique sua conexão.'); }
@@ -779,6 +814,38 @@ function joinNow() {      // o toque libera o autoplay: entra no ponto em que a 
   const t = C.start ? Math.max(0, (sNow() - C.start) / 1000) : 0;
   yt.unMute(); yt.setVolume(100); yt.seekTo(t, true); yt.playVideo();
   const a = P('.cnjoin'), b = P('.cnsw'); a && a.classList.remove('on'); b && b.classList.remove('on'); showBar();
+}
+function paintCast() {
+  const b = P('.cnCast'); if (!b) return;
+  let on = false; try { on = !!(yt instanceof GdPlayer && yt.v.remote && yt.v.remote.state === 'connected'); } catch (_) {}
+  b.classList.toggle('on', on);
+}
+function castHelp(kind) {
+  const MSG = {
+    yt: 'O YouTube não deixa o site mandar o vídeo direto para a TV. No Chrome, toque em ⋮ → Transmitir… e escolha a TV (no Android, também vale "Transmitir tela"). Filmes do Dropbox e do Drive transmitem direto por este botão.',
+    nosupport: 'Este navegador não deixa transmitir por aqui. Use o Chrome (Android ou computador) ou o AirPlay do Safari, ou transmita a tela/aba pelo menu do navegador.',
+    nodev: 'Nenhuma TV encontrada. Ligue a TV ou o Chromecast e conecte o celular na mesma rede Wi-Fi.',
+    again: 'Pronto, o vídeo foi preparado para a TV. Toque em Transmitir de novo para escolher o aparelho.'
+  };
+  fxCss();
+  const rot = full && k !== 'N', W0 = innerWidth, H0 = innerHeight, W = rot ? H0 : W0, H = rot ? W0 : H0;
+  const el = document.createElement('div'); el.className = 'cntvd';
+  el.style.cssText = 'width:' + W + 'px;height:' + H + 'px;' + (rot ? (k === 'L' ? 'transform:translateX(' + W0 + 'px) rotate(90deg)' : 'transform:translateY(' + H0 + 'px) rotate(-90deg)') : '');
+  el.innerHTML = '<div class="cntvb"><b>Transmitir para a TV</b><p></p><button type="button">Entendi</button></div>';
+  el.querySelector('p').textContent = MSG[kind] || MSG.nosupport;
+  el.querySelector('button').onclick = () => el.remove(); el.onclick = (e) => { if (e.target === el) el.remove(); };
+  document.body.appendChild(el);
+}
+async function castTv() {          // só o player de arquivo (Drive/Dropbox) é um <video> de verdade e pode ir para a TV; play/pause/posição seguem a sincronia normal
+  if (!(yt instanceof GdPlayer)) return castHelp('yt');
+  const g = yt.v, rp = g.remote;
+  if (!(rp && rp.prompt) && !g.webkitShowPlaybackTargetPicker) return castHelp('nosupport');
+  let sw = false; try { sw = await yt.castPrep(); } catch (_) {}
+  try { if (rp && rp.prompt) await rp.prompt(); else g.webkitShowPlaybackTargetPicker(); }
+  catch (e) {
+    const n = e && e.name;
+    if (n === 'NotFoundError') castHelp('nodev'); else if (n === 'NotSupportedError') castHelp('nosupport'); else if (n === 'NotAllowedError' && sw) castHelp('again');
+  }
 }
 function wire(v) {
   const $ = (s) => v.querySelector(s);
@@ -802,6 +869,7 @@ function wire(v) {
   };
   $('.cnFs').onclick = () => { if (full) exitFull(); else enterFull(false); };
   $('.cnX').onclick = () => exitFull();                          // a setinha volta para o player em pé (não sai da tela)
+  $('.cnCast').onclick = castTv;
   $('.cnRot').onclick = () => { rotDir = rotDir === 'L' ? 'R' : 'L'; try { localStorage.setItem('emaus.vp.rot', rotDir); } catch (_) {} frame(); showBar(); };
   $('.cnfx').onclick = () => { chatOpen = false; frame(); showBar(); };
   $('.cnfo').onclick = () => { chatOpen = true; unread = 0; hideToast(); frame(); };
@@ -1261,7 +1329,7 @@ function menPaint() {
   if (men.mode === 'cmd') {
     el.innerHTML = men.items.map((c, i) => '<button type="button" data-i="' + i + '" class="' + (i === men.idx ? 'on' : '') + '"><span class="mv">' + c.e + '</span><b>/' + c.c + '</b><small>' + esc(c.d) + '</small></button>').join('');
   } else if (!men.items.length) {
-    el.innerHTML = '<div class="mh">Ninguém mais está no Cineminha agora.</div>';
+    el.innerHTML = '<div class="mhh">' + (Object.keys(roster).some((id) => roster[id] && roster[id].n === '?') ? 'Carregando quem está no Cineminha…' : 'Ninguém mais está no Cineminha agora.') + '</div>';
   } else {
     el.innerHTML = men.items.map((c, i) => {
       const u = avUrl(c.id), ini = esc((Array.from(c.n)[0] || '?').toUpperCase());
@@ -1282,6 +1350,8 @@ function menUpdate() {
     if (at >= 0 && (at === 0 || /\s/.test(left[at - 1]))) {
       const qy = normS(left.slice(at + 1));
       if (qy.length <= 30) {
+        Object.keys(roster).forEach((id) => { if (roster[id] && roster[id].n === '?') askWho(id); });
+        if (!menCands().length) rehello();
         const all = menCands(), st = all.filter((c) => normS(c.n).indexOf(qy) === 0), inc = all.filter((c) => normS(c.n).indexOf(qy) > 0);
         items = st.concat(inc); mode = 'men'; from = at;
         if (items.length === 1 && normS(items[0].n) === qy) items = null;      // nome já completo: não atrapalha o Enter
@@ -1343,13 +1413,16 @@ function fxAbort() { fxQ = []; if (fxCur) fxCur.end(); }
 function fxCss() {
   if (document.getElementById('cnFxCss')) return;
   const s = document.createElement('style'); s.id = 'cnFxCss';
-  s.textContent = '.cnmn{color:#4da3ff;font-weight:800}.cnm.cnmine .cb{box-shadow:inset 3px 0 0 #4da3ff}' +
+  s.textContent = '.cnCast.on{color:#f0d58a}.cntvd{position:fixed;left:0;top:0;z-index:9700;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);transform-origin:0 0}' +
+    '.cntvb{width:min(86%,360px);box-sizing:border-box;padding:18px;border-radius:16px;background:#14141c;border:1px solid rgba(240,213,138,.4);color:#f1ebdc;text-align:center;font:15px/1.5 system-ui,sans-serif}' +
+    '.cntvb b{display:block;margin-bottom:8px;color:#f0d58a;font-size:17px}.cntvb p{margin:0 0 14px}.cntvb button{padding:10px 22px;border-radius:999px;border:0;background:linear-gradient(180deg,#ecca78,#c89f48);color:#1a1405;font-weight:700}' +
+    '.cnmn{color:#4da3ff;font-weight:800}.cnm.cnmine .cb{box-shadow:inset 3px 0 0 #4da3ff}' +
     '.cnmen{position:absolute;left:8px;right:8px;z-index:40;max-height:216px;overflow-y:auto;background:#14141c;border:1px solid rgba(240,213,138,.4);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.6);padding:4px;display:none;-webkit-overflow-scrolling:touch}' +
     '.cnmen.open{display:block}.cnmen button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:10px;background:transparent;color:#f3f3f6;font:inherit;font-size:15px;text-align:left;cursor:pointer}' +
     '.cnmen button.on,.cnmen button:active{background:rgba(240,213,138,.16)}.cnmen .mv{width:30px;height:30px;border-radius:50%;overflow:hidden;flex:none;background:#25252f;color:#f0d58a;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}' +
-    '.cnmen .mv img{width:100%;height:100%;object-fit:cover;display:block}.cnmen small{margin-left:auto;color:#a9a9b8;font-size:12px}.cnmen .mh{padding:10px;color:#a9a9b8;font-size:14px}' +
-    '.cnfx{position:fixed;left:0;top:0;z-index:9600;pointer-events:none;overflow:hidden;transform-origin:0 0;opacity:0;transition:opacity .35s ease;background:radial-gradient(ellipse at center,rgba(8,8,14,.62) 0%,rgba(8,8,14,.35) 55%,rgba(8,8,14,0) 100%)}' +
-    '.cnfx.in{opacity:1}.cnfx canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}' +
+    '.cnmen .mv img{width:100%;height:100%;object-fit:cover;display:block}.cnmen small{margin-left:auto;color:#a9a9b8;font-size:12px}.cnmen .mhh{padding:10px;color:#a9a9b8;font-size:14px}' +
+    '.cnfxo{position:fixed;left:0;top:0;z-index:9600;pointer-events:none;overflow:hidden;transform-origin:0 0;opacity:0;transition:opacity .35s ease;background:radial-gradient(ellipse at center,rgba(8,8,14,.62) 0%,rgba(8,8,14,.35) 55%,rgba(8,8,14,0) 100%)}' +
+    '.cnfxo.in{opacity:1}.cnfxo canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}' +
     '.cnfxav{position:absolute;width:90px;height:90px;border-radius:50%;overflow:hidden;box-sizing:border-box;border:3px solid #f0d58a;background:#1b1b26;color:#f0d58a;font:700 38px/84px Georgia,serif;text-align:center;box-shadow:0 8px 26px rgba(0,0,0,.65),0 0 24px rgba(240,213,138,.45)}' +
     '.cnfxav img{width:100%;height:100%;object-fit:cover;display:block}' +
     '.cnfxt{position:absolute;left:12px;right:12px;text-align:center;color:#fff;font:600 17px/1.3 system-ui,sans-serif;text-shadow:0 2px 10px rgba(0,0,0,.85)}.cnfxt b{color:#f0d58a}.cnfxt em{font-style:normal;font-weight:800;letter-spacing:.04em}' +
@@ -1467,7 +1540,7 @@ async function fxPlay(o) {
   fxCss();
   const rot = full && k !== 'N', W0 = innerWidth, H0 = innerHeight, W = rot ? H0 : W0, H = rot ? W0 : H0;
   const f = FX[o.k], cx = W / 2, cy = H / 2, d = Math.max(70, Math.min(125, W / 2 - 57));
-  const el = document.createElement('div'); el.className = 'cnfx';
+  const el = document.createElement('div'); el.className = 'cnfxo';
   el.style.cssText = 'width:' + W + 'px;height:' + H + 'px;' + (rot ? (k === 'L' ? 'transform:translateX(' + W0 + 'px) rotate(90deg)' : 'transform:translateY(' + H0 + 'px) rotate(-90deg)') : '');
   const mkAv = (name, url, x) => {
     const a = document.createElement('div'); a.className = 'cnfxav'; a.style.left = (x - 45) + 'px'; a.style.top = (cy - 45) + 'px';
@@ -1746,7 +1819,7 @@ function open() {
 function leave() {
   if (!active) return;
   try { bcast({ t: 'bye' }, false); if (chMain && ably && ably.connection.state === 'connected') chMain.publish('bye', {}).catch(() => {}); } catch (_) {}
-  active = false; clearInterval(hbT); clearTimeout(gyT); clearInterval(pollT); clearInterval(wdT); needVer = 0; hideToast(); stopRec(true); stopAu(); menClose(); fxAbort();
+  active = false; clearInterval(hbT); clearTimeout(gyT); clearInterval(pollT); clearInterval(wdT); needVer = 0; hideToast(); stopRec(true); stopAu(); menClose(); fxAbort(); document.querySelectorAll('.cntvd').forEach((e) => e.remove());
   Object.keys(peers).forEach((id) => dropPeer(id));
   Object.keys(roster).forEach((id) => delete roster[id]);
   const a = ably; ably = null; chMain = null; chIn = null;

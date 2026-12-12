@@ -1287,8 +1287,10 @@ function sys(text) { const n = document.createElement('div'); n.className = 'cns
    ===================================================================== */
 const normS = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const CMDS = [{ c: 'amor', d: 'Enviar amor', e: '❤️' }, { c: 'pipoca', d: 'Dar pipoca', e: '🍿' }, { c: 'coke', d: 'Dar uma coca', e: '🥤' }];
-const FX = { amor: { v: 'enviou', w: 'AMOR', e: '❤️' }, pipoca: { v: 'deu', w: 'PIPOCA', e: '🍿' }, coke: { v: 'deu uma', w: 'COCA', e: '🥤' } };
+const CMDS = [{ c: 'amor', d: 'Enviar amor', e: '❤️', t: 1 }, { c: 'pipoca', d: 'Dar pipoca', e: '🍿', t: 1 }, { c: 'coke', d: 'Dar uma coca', e: '🥤', t: 1 }, { c: 'paulada', d: 'Dar uma paulada', e: '🏏', t: 1 }, { c: 'choro', d: 'Se emocionar', e: '😭' }];
+const FX = { amor: { v: 'enviou', w: 'AMOR', e: '❤️', p: 'para' }, pipoca: { v: 'deu', w: 'PIPOCA', e: '🍿', p: 'para' }, coke: { v: 'deu uma', w: 'COCA', e: '🥤', p: 'para' },
+  paulada: { v: 'deu uma', w: 'PAULADA', e: '🏏', p: 'em' }, choro: { v: 'se emocionou', w: '', e: '😭', solo: 1 } };
+const fxLine = (o) => { const f = FX[o.k]; return f.e + ' ' + o.fn + ' ' + f.v + (f.solo ? '' : ' ' + f.w + ' ' + f.p + ' ' + o.tn); };
 const FX_END = /(?=$|[\s.,;:!?)])/;
 const mSel = {};                       // nome (normalizado) -> id escolhido no card (desempata nomes iguais)
 let lastFx = 0; const fxLast = {};
@@ -1366,7 +1368,7 @@ function menPick(i) {
   const it = men.items[i], inp = q('#cnIn'); if (!it || !inp) return;
   const pos = inp.selectionStart == null ? inp.value.length : inp.selectionStart, left = inp.value.slice(0, pos), right = inp.value.slice(pos).replace(/^\s+/, '');
   let nv;
-  if (men.mode === 'cmd') nv = '/' + it.c + ' @';        // já deixa o @ para abrir a lista de pessoas
+  if (men.mode === 'cmd') nv = '/' + it.c + (it.t ? ' @' : ' ');        // já deixa o @ para abrir a lista de pessoas
   else { nv = left.slice(0, men.from) + '@' + it.n + ' '; mSel[normS(it.n)] = it.id; }
   inp.value = nv + right;
   try { inp.focus(); inp.setSelectionRange(nv.length, nv.length); } catch (_) {}
@@ -1375,28 +1377,31 @@ function menPick(i) {
 
 /* ---- enviar / receber comandos ---- */
 function runCmd(c, rest, inp, now) {
-  if (!FX[c]) { sys('Comando desconhecido. Use /amor, /pipoca ou /coke e depois @nome.'); return; }
+  const f = FX[c];
+  if (!f) { sys('Comando desconhecido. Use /amor, /pipoca, /coke, /paulada @nome ou /choro.'); return; }
   let tgt = null;
-  menCands().sort((a, b) => b.n.length - a.n.length).some((x) => {
-    if (new RegExp('^@' + escRe(x.n) + FX_END.source, 'i').test(rest)) { tgt = { id: resolveId(x.n, x.id), n: x.n }; return true; }
-    return false;
-  });
-  if (!tgt) { sys('Use /' + c + ' @nome (escolha alguém que esteja no Cineminha).'); return; }
+  if (!f.solo) {
+    menCands().sort((a, b) => b.n.length - a.n.length).some((x) => {
+      if (new RegExp('^@' + escRe(x.n) + FX_END.source, 'i').test(rest)) { tgt = { id: resolveId(x.n, x.id), n: x.n }; return true; }
+      return false;
+    });
+    if (!tgt) { sys('Use /' + c + ' @nome (escolha alguém que esteja no Cineminha).'); return; }
+  }
   if (now - lastFx < 5000) { sys('Calma! Espere alguns segundos para mandar outro.'); return; }
   lastFx = now; lastSend = now; inp.value = ''; paintSendBtn();
   const id = me.id.slice(0, 8) + now.toString(36) + (seq++); seen.add(id);
-  fxStart({ k: c, fn: me.name, fa: me.a, tn: tgt.n, ta: avUrl(tgt.id) });
-  bcast({ t: 'fx', id, k: c, to: tgt.id, tn: tgt.n });
+  fxStart({ k: c, fn: me.name, fa: me.a, tn: tgt ? tgt.n : '', ta: tgt ? avUrl(tgt.id) : null });
+  bcast({ t: 'fx', id, k: c, to: tgt ? tgt.id : '', tn: tgt ? tgt.n : '' });
 }
 function rxFx(from, d) {
   const id = String(d.id || ''); if (!id || seen.has(id) || !FX[d.k]) return;
   seen.add(id); if (seen.size > 300) seen.delete(seen.values().next().value);
   const now = Date.now(); if (now - (fxLast[from] || 0) < 2500) return; fxLast[from] = now;      // anti-flood
-  const to = String(d.to || '').slice(0, 64); if (!to) return;
-  fxStart({ k: d.k, fn: roster[from].n, fa: avUrl(from), tn: to === me.id ? me.name : (roster[to] ? roster[to].n : cTxt(d.tn, 30) || '?'), ta: to === me.id ? me.a : avUrl(to) });
+  const to = String(d.to || '').slice(0, 64); if (!to && !FX[d.k].solo) return;
+  fxStart({ k: d.k, fn: roster[from].n, fa: avUrl(from), tn: !to ? '' : to === me.id ? me.name : (roster[to] ? roster[to].n : cTxt(d.tn, 30) || '?'), ta: !to ? null : to === me.id ? me.a : avUrl(to) });
 }
 function fxStart(o) {
-  const f = FX[o.k]; sys(f.e + ' ' + o.fn + ' ' + f.v + ' ' + f.w + ' para ' + o.tn);
+  sys(fxLine(o));
   if (fxQ.length < 3) fxQ.push(o);
   if (!fxBusy) fxNext();
 }
@@ -1442,7 +1447,7 @@ const fxM = {
   inOut: (x) => (x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2),
   outBounce: (x) => { const n = 7.5625, dd = 2.75; if (x < 1 / dd) return n * x * x; if (x < 2 / dd) return n * (x -= 1.5 / dd) * x + .75; if (x < 2.5 / dd) return n * (x -= 2.25 / dd) * x + .9375; return n * (x -= 2.625 / dd) * x + .984375; }
 };
-function fxBuild(T, kind, d, mkCv) {     // cena em pixels (câmera ortográfica): origem no centro, y para cima; avatares em x = -d e +d
+function fxBuild(T, kind, d, mkCv, ext) {     // cena em pixels (câmera ortográfica): origem no centro, y para cima; avatares em x = -d e +d
   const cl = fxM.cl, lerp = fxM.lerp, P = [];
   const sc = new T.Scene();
   sc.add(new T.AmbientLight(0xffffff, 1.1));
@@ -1453,7 +1458,7 @@ function fxBuild(T, kind, d, mkCv) {     // cena em pixels (câmera ortográfica
   const add = (o, t0, dur, f) => { o.visible = false; P.push({ o, t0, d: dur, f }); return o; };
   const emo = (ch) => { const c = mkCv(96, 96), x = c.getContext('2d'); x.font = '72px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ch, 48, 52); return tex(c); };
   const spr = (tx) => { const s = new T.Sprite(new T.SpriteMaterial({ map: tx, transparent: true, depthWrite: false })); sc.add(s); return s; };
-  let upd = () => {};
+  let upd = () => {}, shk = null, hideB = null;
 
   if (kind === 'amor') {
     const pts = []; for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2, s = Math.sin(a); pts.push(new T.Vector2(16 * s * s * s, 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))); }
@@ -1495,6 +1500,82 @@ function fxBuild(T, kind, d, mkCv) {     // cena em pixels (câmera ortográfica
       main.position.y = (1 - fxM.outBounce(cl((t - .05) / .75))) * 150;
       bucket.rotation.z = Math.sin(t * 16) * .05 * (t > .5 && t < 3 ? 1 : 0); bucket.rotation.y = Math.sin(t * 1.5) * .4;
     };
+  } else if (kind === 'paulada') {
+    const R = 45, TH = 1.6, TC = TH + .3, Ix = -R * .8, Iy = R * .05;       // TH = hora da pancada; TC = quando o vidro estoura
+    const avc = (ext && ext.avB) || (() => { const c = mkCv(180, 180), x = c.getContext('2d'); x.fillStyle = '#1b1b26'; x.fillRect(0, 0, 180, 180); return c; })();
+    const atx = tex(avc);
+    const ring = (n, r, jr, ja) => { const a = []; for (let i = 0; i < n; i++) { const an = (i + (Math.random() - .5) * ja) / n * Math.PI * 2, rr = r * (1 + (Math.random() - .5) * jr); a.push([Math.cos(an) * rr, Math.sin(an) * rr]); } return a; };
+    const R1 = ring(6, .3 * R, .25, .6), R2 = ring(11, .62 * R, .2, .6), R3 = ring(18, R, 0, .4), tris = [];
+    R1.forEach((p, i) => tris.push([[0, 0], p, R1[(i + 1) % R1.length]]));
+    const zip = (A, B) => {                                    // costura dois anéis de pontos com triângulos
+      let i = 0, j = 0; const na = A.length, nb = B.length;
+      while (i < na || j < nb) {
+        if (i < na && (j >= nb || (i + 1) / na <= (j + 1) / nb)) { tris.push([A[i], A[(i + 1) % na], B[j % nb]]); i++; }
+        else { tris.push([A[i % na], B[j], B[(j + 1) % nb]]); j++; }
+      }
+    };
+    zip(R1, R2); zip(R2, R3);
+    const shardMat = new T.MeshBasicMaterial({ map: atx, transparent: true, side: T.DoubleSide, alphaTest: .05 });
+    const lineMat = new T.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 });
+    const shards = new T.Group(); shards.position.set(d, 0, 20); shards.visible = false; sc.add(shards);
+    const SH = tris.map((tr) => {
+      const gx = (tr[0][0] + tr[1][0] + tr[2][0]) / 3, gy = (tr[0][1] + tr[1][1] + tr[2][1]) / 3;
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(tr.reduce((a, p) => a.concat([p[0] - gx, p[1] - gy, 0]), []), 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute(tr.reduce((a, p) => a.concat([p[0] / (2 * R) + .5, p[1] / (2 * R) + .5]), []), 2));
+      const m = new T.Mesh(g, shardMat); m.add(new T.LineLoop(g, lineMat)); m.position.set(gx, gy, 0); shards.add(m);
+      const dx = gx - Ix, dy = gy - Iy, len = Math.hypot(dx, dy) || 1, sp = 140 + Math.random() * 300;
+      return { m, gx, gy, vx: dx / len * sp + 90, vy: dy / len * sp * .7 + 60 + Math.random() * 120, rx: (Math.random() - .5) * 16, ry: (Math.random() - .5) * 16, rz: (Math.random() - .5) * 12 };
+    });
+    // taco de baseball (torneado): o pivô fica na ponta do cabo
+    const bat = new T.Group();
+    const prof = [[0, 0], [3, 0], [7, 2], [7, 5], [4, 8], [3.2, 14], [3.4, 40], [5, 70], [8, 92], [11, 110], [11.6, 140], [10.5, 152], [7, 158], [0, 160]].map((p) => new T.Vector2(p[0], p[1]));
+    bat.add(new T.Mesh(new T.LatheGeometry(prof, 28), new T.MeshStandardMaterial({ color: 0xd9a066, roughness: .5, metalness: .05 })));
+    const grip = new T.Mesh(new T.CylinderGeometry(3.7, 3.7, 30, 20), new T.MeshStandardMaterial({ color: 0x1c1c1c, roughness: .9 })); grip.position.y = 24; bat.add(grip);
+    const stripe = new T.Mesh(new T.CylinderGeometry(11.7, 11.7, 4, 28), new T.MeshStandardMaterial({ color: 0xb3262f, roughness: .6 })); stripe.position.y = 126; bat.add(stripe);
+    const xp = d - 45 - 125 * .993 + 4, yp = -12; bat.position.set(xp, yp, 150); bat.scale.setScalar(.0001); sc.add(bat);
+    const boom = spr(emo('💥')), ringM = new T.Mesh(new T.RingGeometry(.9, 1, 48), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, side: T.DoubleSide, depthWrite: false })); sc.add(ringM);
+    add(boom, TH, .5, (u, o) => { o.position.set(d - 40, 0, 260); o.scale.setScalar(40 + 90 * Math.sin(Math.min(1, u * 1.6) * Math.PI / 2)); o.material.opacity = 1 - u * u; o.material.rotation = u * .6; });
+    add(ringM, TH, .5, (u, o) => { o.position.set(d - 40, 0, 240); o.scale.setScalar(10 + 120 * u); o.material.opacity = .9 * (1 - u); });
+    const sp = emo('✨');
+    for (let i = 0; i < 10; i++) { const s = spr(sp), a = Math.random() * 6.283, v = 70 + Math.random() * 110; add(s, TC, 1.1, (u, o) => { o.position.set(d + Math.cos(a) * v * u, Math.sin(a) * v * u - 60 * u * u, 230); o.scale.setScalar(14 + 8 * (1 - u)); o.material.opacity = 1 - u; }); }
+    shk = (t) => { const u = t - TH; if (u < 0 || u > .4) return null; const a = 7 * (1 - u / .4); return [Math.sin(u * 140) * a, Math.cos(u * 170) * a * .7]; };
+    hideB = (t) => t >= TH;
+    upd = (t) => {
+      let s = 0, th = .1;
+      if (t < .8) { s = 0; }
+      else if (t < 1.25) { const u = (t - .8) / .45; s = fxM.outBack(u); th = lerp(.1, 1.15, fxM.outCubic(u)); }          // surge e arma o golpe
+      else if (t < 1.38) { s = 1; th = 1.15 + Math.sin(t * 70) * .03; }                                                      // treme antes da pancada
+      else if (t < TH) { const u = (t - 1.38) / (TH - 1.38); s = 1; th = lerp(1.15, -1.45, u * u * u); }                      // a pancada
+      else if (t < TH + .15) { s = 1; th = lerp(-1.45, -1.25, (t - TH) / .15); }                                             // rebote
+      else { const u = (t - TH - .15) / .8; s = 1 - cl((u - .5) / .5); th = -1.25 - u * 1.2; bat.position.set(xp - 30 * u, yp - 200 * u * u, 150); }
+      if (t < TH + .15) bat.position.set(xp, yp, 150);
+      bat.scale.setScalar(Math.max(.0001, s)); bat.rotation.z = th;
+      if (t < TH) { shards.visible = false; return; }
+      shards.visible = true;
+      SH.forEach((h, i) => {
+        if (t < TC) { h.m.position.set(h.gx + Math.sin(t * 90 + i) * 1.2, h.gy + Math.cos(t * 80 + i) * 1.2, 0); return; }     // rachado, tremendo
+        const tau = t - TC, u = cl((tau - .9) / .9);
+        h.m.position.set(h.gx + h.vx * tau, h.gy + h.vy * tau - 260 * tau * tau, 0);
+        h.m.rotation.set(h.rx * tau, h.ry * tau, h.rz * tau); h.m.scale.setScalar(Math.max(.0001, 1 - u));
+      });
+    };
+  } else if (kind === 'choro') {
+    const face = spr(emo('😭'));
+    add(face, .9, 3.4, (u, o, t) => {
+      const e = fxM.outElastic(cl((t - 1) / .7)), sob = 1 + .05 * Math.sin(t * 14);
+      o.position.set(0, Math.sin(t * 14) * 1.5, 120); o.scale.setScalar(Math.max(.0001, 76 * e * sob)); o.material.rotation = Math.sin(t * 9) * .12;
+    });
+    const tc = mkCv(48, 64), tx2 = tc.getContext('2d'), tg = tx2.createLinearGradient(0, 0, 0, 64);
+    tg.addColorStop(0, '#bfe6ff'); tg.addColorStop(1, '#3a8dde'); tx2.fillStyle = tg; tx2.beginPath(); tx2.moveTo(24, 4); tx2.bezierCurveTo(24, 4, 6, 34, 6, 44); tx2.bezierCurveTo(6, 55, 14, 61, 24, 61); tx2.bezierCurveTo(34, 61, 42, 55, 42, 44); tx2.bezierCurveTo(42, 34, 24, 4, 24, 4); tx2.fill();
+    tx2.fillStyle = 'rgba(255,255,255,.55)'; tx2.beginPath(); tx2.ellipse(17, 44, 3, 6, 0, 0, 6.3); tx2.fill();
+    const tear = tex(tc);
+    for (let i = 0; i < 28; i++) {                                   // lágrimas escorrendo dos dois olhos
+      const s = spr(tear), side = i % 2 ? 1 : -1, w = Math.random() * 6;
+      add(s, 1.15 + i * .085, .95, (u, o) => { o.position.set(side * (14 + 8 * u + w * u), 2 - (25 * u + 150 * u * u), 130); o.scale.set(9, 12, 1); o.material.opacity = Math.min(1, u * 6) * (1 - Math.pow(u, 5)); });
+    }
+    const pud = new T.Mesh(new T.CircleGeometry(1, 40), new T.MeshBasicMaterial({ color: 0x6bb7ff, transparent: true, opacity: 0, depthWrite: false })); pud.position.set(0, -80, 10); sc.add(pud);
+    upd = (t) => { const u = fxM.outCubic(cl((t - 1.9) / 1.6)); pud.scale.set(10 + 58 * u, 3 + 8 * u, 1); pud.material.opacity = .35 * cl(u * 4); };
   } else {
     const c = mkCv(512, 256), x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
     gr.addColorStop(0, '#e3202c'); gr.addColorStop(1, '#a90b16'); x.fillStyle = gr; x.fillRect(0, 0, 512, 256);
@@ -1524,7 +1605,7 @@ function fxBuild(T, kind, d, mkCv) {     // cena em pixels (câmera ortográfica
     };
   }
   return {
-    sc,
+    sc, shk, hideB,
     upd(t) {
       upd(t);
       const u2 = cl((t - 3.1) / .6), e2 = fxM.inOut(u2);          // no fim, o objeto voa até o avatar do alvo
@@ -1535,6 +1616,20 @@ function fxBuild(T, kind, d, mkCv) {     // cena em pixels (câmera ortográfica
 }
 /*FXSCENE-END*/
 
+function avCanvas(url, name) {            // avatar redondo (foto + aro dourado) desenhado num canvas, para virar textura
+  const c = document.createElement('canvas'); c.width = c.height = 180; const x = c.getContext('2d');
+  const base = () => { x.clearRect(0, 0, 180, 180); x.fillStyle = '#1b1b26'; x.beginPath(); x.arc(90, 90, 90, 0, 7); x.fill(); };
+  const aro = () => { x.strokeStyle = '#f0d58a'; x.lineWidth = 6; x.beginPath(); x.arc(90, 90, 87, 0, 7); x.stroke(); };
+  const letra = () => { base(); x.fillStyle = '#f0d58a'; x.font = '700 76px Georgia,serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText((Array.from(name || '?')[0] || '?').toUpperCase(), 90, 94); aro(); return c; };
+  if (!url || !okAv(url)) return Promise.resolve(letra());
+  return new Promise((ok) => {
+    let fim = false; const end = (v) => { if (!fim) { fim = true; ok(v); } };
+    const im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = () => { try { base(); x.save(); x.beginPath(); x.arc(90, 90, 90, 0, 7); x.clip(); x.drawImage(im, 0, 0, 180, 180); x.restore(); aro(); end(c); } catch (_) { end(letra()); } };
+    im.onerror = () => end(letra()); setTimeout(() => end(letra()), 2500);
+    im.src = avSm(url, 180);
+  });
+}
 async function fxPlay(o) {
   if (document.visibilityState !== 'visible') return;
   fxCss();
@@ -1547,29 +1642,38 @@ async function fxPlay(o) {
     if (url && okAv(url)) { const im = new Image(); im.alt = ''; im.decoding = 'async'; im.src = avSm(url, 180); a.appendChild(im); } else a.textContent = (Array.from(name || '?')[0] || '?').toUpperCase();
     return a;
   };
-  const avA = mkAv(o.fn, o.fa, cx - d), avB = mkAv(o.tn, o.ta, cx + d);
+  const solo = !!f.solo, avA = mkAv(o.fn, o.fa, solo ? cx : cx - d), avB = solo ? null : mkAv(o.tn, o.ta, cx + d);
   const tx = document.createElement('div'); tx.className = 'cnfxt'; tx.style.bottom = (H - (cy - 59)) + 'px';
   const b1 = document.createElement('b'), b2 = document.createElement('b'), em = document.createElement('em');
   b1.textContent = o.fn; b2.textContent = o.tn; em.className = 'k-' + o.k; em.textContent = f.w;
-  tx.append(b1, ' ' + f.v + ' ', em, ' para ', b2);
+  if (solo) tx.append(b1, ' ' + f.v); else tx.append(b1, ' ' + f.v + ' ', em, ' ' + f.p + ' ', b2);
   const mkCv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  const ext = {}; if (o.k === 'paulada') ext.avB = await avCanvas(o.ta, o.tn);          // o avatar do alvo vira textura para estilhaçar
   let T = null; try { T = await import('three'); } catch (_) {}
   if (!active) return;
   let r = null, S = null;
   if (T) {
-    try { r = new T.WebGLRenderer({ alpha: true, antialias: true }); S = fxBuild(T, o.k, d, mkCv); }
+    try { r = new T.WebGLRenderer({ alpha: true, antialias: true }); S = fxBuild(T, o.k, d, mkCv, ext); }
     catch (e) { console.warn('fx webgl', e); if (r) { try { r.dispose(); } catch (_) {} } r = null; S = null; }
   }
   const cam = r ? new T.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, -2000, 2000) : null;
   if (r) { cam.position.z = 800; r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(W, H, false); r.setClearColor(0, 0); el.appendChild(r.domElement); }
-  else { const e = document.createElement('div'); e.className = 'cnfxe'; e.textContent = f.e; e.style.left = cx + 'px'; e.style.top = cy + 'px'; el.appendChild(e); }   // sem WebGL: emoji animado
-  el.append(avA, avB, tx); document.body.appendChild(el);
+  let fbE = null;
+  if (!r) { fbE = document.createElement('div'); fbE.className = 'cnfxe'; fbE.textContent = f.e; fbE.style.left = cx + 'px'; fbE.style.top = cy + 'px'; if (!solo) el.appendChild(fbE); }   // sem WebGL: emoji animado
+  el.append(avA); if (avB) el.append(avB); if (fbE && solo) el.append(fbE); el.append(tx); document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add('in'));
   const M = fxM, dom = (t) => {
     const ea = M.outBack(M.cl(t / .55)), eb = M.outBack(M.cl((t - .2) / .55)), pul = 1 + .2 * Math.sin(Math.PI * M.cl((t - 3.55) / .45)), et = M.cl((t - .25) / .45);
-    avA.style.transform = 'translateX(' + ((1 - ea) * -140) + 'px) scale(' + (.3 + .7 * ea) + ')'; avA.style.opacity = M.cl(t / .3);
-    avB.style.transform = 'translateX(' + ((1 - eb) * 140) + 'px) scale(' + ((.3 + .7 * eb) * pul) + ')'; avB.style.opacity = M.cl((t - .2) / .3);
-    tx.style.opacity = et; tx.style.transform = 'translateY(' + ((1 - M.outCubic(et)) * -14) + 'px)';
+    const sk = (S && S.shk && S.shk(t)) || [0, 0];
+    avA.style.transform = 'translate(' + (solo ? sk[0] : (1 - ea) * -140 + sk[0]) + 'px,' + sk[1] + 'px) scale(' + (.3 + .7 * ea) + ')'; avA.style.opacity = M.cl(t / .3);
+    if (avB) { avB.style.transform = 'translateX(' + ((1 - eb) * 140) + 'px) scale(' + ((.3 + .7 * eb) * pul) + ')'; avB.style.opacity = (S && S.hideB && S.hideB(t)) ? 0 : M.cl((t - .2) / .3); }
+    if (solo) {                                                      // /choro: a foto some e entra o emoji chorando
+      const w = M.cl((t - .9) / .4), im = avA.firstChild;
+      if (im && im.style) im.style.opacity = 1 - w; avA.style.color = 'rgba(240,213,138,' + (1 - w) + ')';
+      avA.style.background = 'rgb(' + Math.round(27 + 9 * w) + ',' + Math.round(27 + 23 * w) + ',' + Math.round(38 + 41 * w) + ')';
+      if (fbE) { fbE.style.opacity = w; fbE.style.fontSize = '58px'; }
+    }
+    tx.style.opacity = et; tx.style.transform = 'translate(' + sk[0] + 'px,' + ((1 - M.outCubic(et)) * -14 + sk[1]) + 'px)';
     if (t > 3.85) el.classList.remove('in');
   };
   return new Promise((done) => {

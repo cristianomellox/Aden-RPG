@@ -161,13 +161,142 @@ function renderList(loading) {
   if (toks.length) searchArch();
   q('#evItems').innerHTML = items.length ? items.map((e, i) => {
     const st = statusOf(e.day, e.fin), lc = st.past ? '#8d879a' : '#f0d58a';
-    return `<button class="rvc ev ${st.past ? 'past' : 'up'}" data-id="${esc(e.id)}" style="--i:${Math.min(i, 12)};--lc:${lc}">
+    const liq = !st.past, t0 = evStart(e), left = t0 - Date.now();
+    const lk = liq && left > 0 ? `<span class="rvlk">Começa em ${cdText(parts(left))}</span>` : '';
+    return `<button class="rvc ev ${st.past ? 'past' : 'up'}${liq ? ' liq' : ''}" data-id="${esc(e.id)}" data-i="${i}"${liq ? ` data-st="${t0}" data-cat="${e.cat || 0}"` : ''} style="--i:${Math.min(i, 12)};--lc:${lc}${liq ? ';--fill:' + (evFill(t0, e.cat) * 100).toFixed(3) + '%' : ''}">
+      ${liq ? '<canvas class="rvcv" aria-hidden="true"></canvas><span class="rvliq" aria-hidden="true"></span>' : ''}
       <span class="rvt"><span class="rvd">${fmtBR(e.day)}</span>${e.time ? `<span class="rvh">${hh(e.time)}</span>` : ''}</span>
       <span class="evt">${esc(e.title)}</span>
       <span class="rvw">${wd(e.day)}</span><span class="rvs">${st.txt}</span>
-      ${e.video ? `<span class="evv">${I.cam}Tem vídeo</span>` : ''}${snips[e.id] ? `<span class="rvsn">${esc(snips[e.id])}</span>` : ''}</button>`;
+      ${lk}${e.video ? `<span class="evv">${I.cam}Tem vídeo</span>` : ''}${snips[e.id] ? `<span class="rvsn">${esc(snips[e.id])}</span>` : ''}</button>`;
   }).join('') : `<div class="evempty">${loading ? 'Carregando…' : (toks.length ? 'Nenhum evento encontrado.' : roleGet() ? 'Nenhum evento ainda.<br>Toque em “Adicionar evento” para criar o primeiro.' : 'Nenhum evento por enquanto.<br>Volte em breve!')}</div>`;
+  lvAttach();
 }
+/* ---------- LÍQUIDO nos cards (three.js; o mesmo shader das Reuniões) ----------
+   O card de um evento que ainda vai acontecer vai se enchendo (esquerda → direita) até a hora do evento (sem hora: até 00:00 do dia).
+   O enchimento começa quando o evento foi criado, mas no máximo 14 dias antes. Sem WebGL, o CSS faz o líquido (.rvliq). */
+const spTs = (day, hm) => Date.parse(day + 'T' + (hm || '00:00') + ':00-03:00');        // Brasília = UTC-3 (sem horário de verão)
+const EV_WIN = 14 * 86400000;
+const evStart = (e) => spTs(e.day, e.time);
+const evFill = (st, cat) => { const a = Math.max(+cat || 0, st - EV_WIN); return st <= a ? 1 : Math.max(0, Math.min(1, (Date.now() - a) / (st - a))); };
+function parts(ms) {
+  const t = Math.max(0, ms), s = Math.floor(t / 1000);
+  return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60, ms: t };
+}
+const cdText = (p) => p.d + 'D ' + p.h + 'H ' + p.m + 'M' + (p.ms < 60000 ? ' ' + p.s + 'S' : '');   // segundos só no último minuto
+
+const LV = { T: null, r: null, ok: false, tried: false, raf: 0, t0: performance.now(), retry: 0 };
+const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
+const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vUv;
+uniform vec2 uRes; uniform float uT, uFill, uMode, uDpr; uniform vec3 uLc;
+float h11(float n){return fract(sin(n*127.1)*43758.5453);}
+void main(){
+  vec2 p = vec2(vUv.x*uRes.x, (1.-vUv.y)*uRes.y);               // px CSS, origem no canto superior esquerdo
+  float k = clamp((p.x/uRes.x*.35 + p.y/uRes.y*.65), 0., 1.);
+  vec3 col = mix(vec3(.141,.118,.196), vec3(.039,.039,.063), k);  // mesmo fundo de antes
+  col += vec3(1.)*.035*smoothstep(3.,0.,p.y);                     // brilho de borda superior
+  if(uMode > 1.5){                                                // ---- bloqueada: líquido translúcido
+    float W = uRes.x, fx = uFill*W;
+    float amp = min(1., fx/10.) * min(1., (W-fx)/10.);
+    float w1 = (sin(p.y*.06 + uT*1.7)*3.2 + sin(p.y*.13 - uT*2.4)*1.6) * amp;
+    float w2 = (sin(p.y*.05 - uT*1.2 + 1.7)*4.2 + sin(p.y*.09 + uT*1.9)*1.8) * amp;
+    float d1 = fx + w1 - p.x, d2 = fx + 7.*amp + w2 - p.x;
+    vec3 gold = vec3(1.,.82,.25);
+    float back = smoothstep(-1.2,1.2,d2);                         // onda de trás (mais fraca)
+    col = mix(col, gold, back*.10);
+    float body = smoothstep(-1.2,1.2,d1);                         // corpo do líquido
+    float depth = .13 + .20*exp(-max(d1,0.)/55.);                 // mais denso perto da superfície
+    col = mix(col, gold, body*depth);
+    col += gold*.55*exp(-abs(d1)/2.2)*step(.5,fx);                // linha de brilho na superfície
+    float sh = smoothstep(.0,1., sin(p.x*.02 - uT*.8 + p.y*.015)*.5+.5);
+    col += gold*.035*sh*body;                                     // reflexo suave que passeia pelo líquido
+    for(int i=0;i<6;i++){                                         // bolhas subindo
+      float fi = float(i), sp = .06 + h11(fi)*.08;
+      float by = mod(uRes.y + 6. - (uT*sp*uRes.y*1.0 + h11(fi+9.)*uRes.y), uRes.y + 12.) - 3.;
+      float bx = fx*(.15 + .75*h11(fi+3.)) + sin(uT + fi)*3.;
+      float r = 1.4 + h11(fi+5.)*2.2;
+      float bd = length(p - vec2(bx, by)) - r;
+      col += gold*.38*smoothstep(1.2,-.2,bd)*step(bx, fx-3.)*(1.-smoothstep(.0,1.,bd+1.));
+    }
+  } else if(uMode > .5){                                          // ---- hoje / próxima: reflexo dourado discreto
+    float sw = sin(p.x*.012 - p.y*.008 - uT*.6)*.5+.5;
+    col += uLc*.030*smoothstep(.55,1.,sw);
+  }
+  float bw = 5.;                                                  // barra lateral + brilho
+  col = mix(col, uLc, step(p.x, bw));
+  col += uLc*.45*exp(-max(p.x-bw,0.)/12.)*.8;
+  gl_FragColor = vec4(col, 1.);
+}`;
+
+
+async function lvInit() {
+  if (LV.tried) return LV.ok;
+  LV.tried = true;
+  try {
+    const T = await import('three');
+    const r = new T.WebGLRenderer({ alpha: false, antialias: false, powerPreference: 'low-power' });
+    r.setClearColor(0x000000, 1);
+    LV.T = T; LV.r = r; LV.scene = new T.Scene(); LV.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    LV.mat = new T.ShaderMaterial({
+      vertexShader: VS, fragmentShader: FS, depthTest: false, depthWrite: false,
+      uniforms: { uRes: { value: new T.Vector2(1, 1) }, uT: { value: 0 }, uFill: { value: 0 }, uMode: { value: 2 }, uDpr: { value: 1 }, uLc: { value: new T.Vector3(0.941, 0.835, 0.541) } },
+    });
+    LV.scene.add(new T.Mesh(new T.PlaneGeometry(2, 2), LV.mat));
+    LV.ok = true;
+  } catch (_) { LV.ok = false; }
+  return LV.ok;
+}
+function lvDraw(el, now) {                                 // desenha o card (modo 2 = líquido) no seu canvas
+  const cv = el.querySelector('canvas.rvcv'); if (!cv) return;
+  const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w * dpr), Hh = Math.round(h * dpr);
+  const u = LV.mat.uniforms;
+  if (LV.r.domElement.width !== W || LV.r.domElement.height !== Hh) LV.r.setSize(W, Hh, false);
+  if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
+  u.uRes.value.set(w, h); u.uT.value = (now - LV.t0) / 1000 + (+el.dataset.i || 0) * 1.3; u.uDpr.value = dpr;
+  u.uMode.value = 2; u.uFill.value = evFill(+el.dataset.st, el.dataset.cat);
+  LV.r.render(LV.scene, LV.cam);
+  cv.getContext('2d').drawImage(LV.r.domElement, 0, 0, W, Hh);
+}
+function lvFrame(now) {
+  LV.raf = 0;
+  const cards = [...document.querySelectorAll('#evItems .rvc.gl')];
+  if (!LV.ok || !cards.length || document.hidden) return;
+  if (!cards[0].offsetParent) { if (++LV.retry < 30) LV.raf = requestAnimationFrame(lvFrame); return; }     // tela ainda abrindo: tenta de novo
+  if (now - (LV.last || 0) < 30) { LV.raf = requestAnimationFrame(lvFrame); return; }                       // ~30 fps
+  LV.last = now;
+  for (const c of cards) { const r = c.getBoundingClientRect(); if (r.bottom >= 0 && r.top <= innerHeight) lvDraw(c, now); }   // só os que aparecem na tela
+  LV.raf = requestAnimationFrame(lvFrame);
+}
+function lvKick() { LV.retry = 0; if (LV.ok && !LV.raf) LV.raf = requestAnimationFrame(lvFrame); }
+let lvT = 0;
+function lvTick() {                                        // contagem regressiva do card (e o líquido em CSS, quando não há WebGL)
+  const cards = document.querySelectorAll('#evItems .rvc.liq');
+  if (!cards.length) { clearInterval(lvT); lvT = 0; return; }
+  if (!q('#rnEvLista').classList.contains('open')) return;
+  const now = Date.now();
+  cards.forEach((c) => {
+    const st = +c.dataset.st, left = st - now, lk = c.querySelector('.rvlk');
+    if (lk) { if (left > 0) lk.textContent = 'Começa em ' + cdText(parts(left)); else lk.remove(); }
+    if (c.classList.contains('nogl')) c.style.setProperty('--fill', (evFill(st, c.dataset.cat) * 100).toFixed(3) + '%');
+  });
+}
+async function lvAttach() {                                // liga o three.js aos cards recém-desenhados
+  const cards = [...document.querySelectorAll('#evItems .rvc.liq')];
+  if (!cards.length) return;
+  if (!lvT) lvT = setInterval(lvTick, 1000);
+  if (!(await lvInit())) { document.querySelectorAll('#evItems .rvc.liq').forEach((c) => c.classList.add('nogl')); return; }   // sem WebGL: o CSS faz o líquido
+  document.querySelectorAll('#evItems .rvc.liq').forEach((c) => c.classList.add('gl'));                                       // (a lista pode ter sido redesenhada durante o await)
+  lvKick();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) lvKick(); });
+addEventListener('resize', lvKick);
+
 let listBusy = false;
 async function refreshList(force) {
   if (!sess() || !navigator.onLine || listBusy) return;
@@ -177,7 +306,7 @@ async function refreshList(force) {
     const r = await rpc('emaus_evento_list', args({}));
     if (r && r.ok) {
       roleSet(r.editor);
-      C.items = (r.items || []).map((x) => ({ id: x.id, day: x.day, time: x.time || '', title: x.title, video: !!x.video, fin: !!x.fin, upd: +x.upd || 0 }));
+      C.items = (r.items || []).map((x) => ({ id: x.id, day: x.day, time: x.time || '', title: x.title, video: !!x.video, fin: !!x.fin, upd: +x.upd || 0, cat: +x.cat || 0 }));
       const keep = new Set(C.items.map((x) => x.id));
       Object.keys(C.det).forEach((k) => { if (!keep.has(k) && !C.det[k].fin) delete C.det[k]; });
       C.items.forEach((it) => {            // o editor finalizou: a cópia que o aparelho já tinha passa a ser a única que resta

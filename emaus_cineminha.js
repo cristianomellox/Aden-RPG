@@ -778,7 +778,7 @@ async function mount(id) {
   host.innerHTML = TPL;
   const v = vpEl(); v.classList.toggle('chat', chatOpen); v.classList.toggle('guest', !roleGet());
   wire(v); frame(); showBar();
-  if (C.start - sNow() > 1000) { startCountdown(); askSound(); }
+  if (C.start - sNow() > 1000) { startCountdown(); askSound(); } else cinePing();     // entrou depois do início: também conta
   const evs = {
       onReady: () => {
         if (!active || cur !== id) return;
@@ -810,6 +810,7 @@ async function mount(id) {
   });
 }
 function joinNow() {      // o toque libera o autoplay: entra no ponto em que a sessão está
+  cinePing();
   if (!yt || !ytReady) return;
   const t = C.start ? Math.max(0, (sNow() - C.start) / 1000) : 0;
   yt.unMute(); yt.setVolume(100); yt.seekTo(t, true); yt.playVideo();
@@ -1432,6 +1433,7 @@ function fxCss() {
     '.cnfxav img{width:100%;height:100%;object-fit:cover;display:block}' +
     '.cnfxt{position:absolute;left:12px;right:12px;text-align:center;color:#fff;font:600 17px/1.3 system-ui,sans-serif;text-shadow:0 2px 10px rgba(0,0,0,.85)}.cnfxt b{color:#f0d58a}.cnfxt em{font-style:normal;font-weight:800;letter-spacing:.04em}' +
     '.cnfxt em.k-amor{color:#ff6b88}.cnfxt em.k-pipoca{color:#ffd45a}.cnfxt em.k-coke{color:#ff5a4f}' +
+    '.cnfxface{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:54px;line-height:1;opacity:0;will-change:transform}' +
     '.cnfxe{position:absolute;font-size:84px;line-height:1;animation:cnfxPop 1.1s ease-in-out infinite}@keyframes cnfxPop{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.2)}}';
   document.head.appendChild(s);
 }
@@ -1561,11 +1563,6 @@ function fxBuild(T, kind, d, mkCv, ext) {     // cena em pixels (câmera ortogr�
       });
     };
   } else if (kind === 'choro') {
-    const face = spr(emo('😭'));
-    add(face, .9, 3.4, (u, o, t) => {
-      const e = fxM.outElastic(cl((t - 1) / .7)), sob = 1 + .05 * Math.sin(t * 14);
-      o.position.set(0, Math.sin(t * 14) * 1.5, 120); o.scale.setScalar(Math.max(.0001, 76 * e * sob)); o.material.rotation = Math.sin(t * 9) * .12;
-    });
     const tc = mkCv(48, 64), tx2 = tc.getContext('2d'), tg = tx2.createLinearGradient(0, 0, 0, 64);
     tg.addColorStop(0, '#bfe6ff'); tg.addColorStop(1, '#3a8dde'); tx2.fillStyle = tg; tx2.beginPath(); tx2.moveTo(24, 4); tx2.bezierCurveTo(24, 4, 6, 34, 6, 44); tx2.bezierCurveTo(6, 55, 14, 61, 24, 61); tx2.bezierCurveTo(34, 61, 42, 55, 42, 44); tx2.bezierCurveTo(42, 34, 24, 4, 24, 4); tx2.fill();
     tx2.fillStyle = 'rgba(255,255,255,.55)'; tx2.beginPath(); tx2.ellipse(17, 44, 3, 6, 0, 0, 6.3); tx2.fill();
@@ -1643,6 +1640,8 @@ async function fxPlay(o) {
     return a;
   };
   const solo = !!f.solo, avA = mkAv(o.fn, o.fa, solo ? cx : cx - d), avB = solo ? null : mkAv(o.tn, o.ta, cx + d);
+  let face = null;                                       // /choro: o emoji vive dentro do círculo (o canvas fica atrás do avatar, que é opaco)
+  if (solo) { face = document.createElement('div'); face.className = 'cnfxface'; face.textContent = f.e; avA.appendChild(face); }
   const tx = document.createElement('div'); tx.className = 'cnfxt'; tx.style.bottom = (H - (cy - 59)) + 'px';
   const b1 = document.createElement('b'), b2 = document.createElement('b'), em = document.createElement('em');
   b1.textContent = o.fn; b2.textContent = o.tn; em.className = 'k-' + o.k; em.textContent = f.w;
@@ -1657,9 +1656,9 @@ async function fxPlay(o) {
     catch (e) { console.warn('fx webgl', e); if (r) { try { r.dispose(); } catch (_) {} } r = null; S = null; }
   }
   const cam = r ? new T.OrthographicCamera(-W / 2, W / 2, H / 2, -H / 2, -2000, 2000) : null;
-  if (r) { cam.position.z = 800; r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(W, H, false); r.setClearColor(0, 0); el.appendChild(r.domElement); }
+  if (r) { cam.position.z = 800; r.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); r.setSize(W, H, false); r.setClearColor(0, 0); el.appendChild(r.domElement); if (solo) { r.domElement.style.zIndex = 2; avA.style.zIndex = 1; } }   // /choro: lágrimas por cima do avatar
   let fbE = null;
-  if (!r) { fbE = document.createElement('div'); fbE.className = 'cnfxe'; fbE.textContent = f.e; fbE.style.left = cx + 'px'; fbE.style.top = cy + 'px'; if (!solo) el.appendChild(fbE); }   // sem WebGL: emoji animado
+  if (!r && !solo) { fbE = document.createElement('div'); fbE.className = 'cnfxe'; fbE.textContent = f.e; fbE.style.left = cx + 'px'; fbE.style.top = cy + 'px'; if (!solo) el.appendChild(fbE); }   // sem WebGL: emoji animado
   el.append(avA); if (avB) el.append(avB); if (fbE && solo) el.append(fbE); el.append(tx); document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.add('in'));
   const M = fxM, dom = (t) => {
@@ -1671,9 +1670,11 @@ async function fxPlay(o) {
       const w = M.cl((t - .9) / .4), im = avA.firstChild;
       if (im && im.style) im.style.opacity = 1 - w; avA.style.color = 'rgba(240,213,138,' + (1 - w) + ')';
       avA.style.background = 'rgb(' + Math.round(27 + 9 * w) + ',' + Math.round(27 + 23 * w) + ',' + Math.round(38 + 41 * w) + ')';
-      if (fbE) { fbE.style.opacity = w; fbE.style.fontSize = '58px'; }
+      const e = M.outElastic(M.cl((t - 1) / .7));                    // emoji: entra com mola e fica soluçando
+      face.style.opacity = M.cl((t - .95) / .15);
+      face.style.transform = 'translateY(' + (Math.sin(t * 14) * 1.5) + 'px) rotate(' + (Math.sin(t * 9) * 7) + 'deg) scale(' + (Math.max(.0001, e) * (1 + .05 * Math.sin(t * 14))) + ')';
     }
-    tx.style.opacity = et; tx.style.transform = 'translate(' + sk[0] + 'px,' + ((1 - M.outCubic(et)) * -14 + sk[1]) + 'px)';
+    tx.style.zIndex = 3; tx.style.opacity = et; tx.style.transform = 'translate(' + sk[0] + 'px,' + ((1 - M.outCubic(et)) * -14 + sk[1]) + 'px)';
     if (t > 3.85) el.classList.remove('in');
   };
   return new Promise((done) => {
@@ -1871,6 +1872,12 @@ async function endSession() {          // fim do filme: encerra a sessão para t
    SOM: o navegador pode bloquear o áudio do vídeo. Ao começar a contagem avisamos e, no \"Entendi\" (um toque do usuário),
    destravamos o áudio (AudioContext + áudio mudo) e deixamos o player com o som liberado.
    ===================================================================== */
+let pingVer = -1; try { pingVer = +localStorage.getItem('emaus.cine.ping'); } catch (_) {}
+async function cinePing() {      // filme PROGRAMADO: o 1º usuário que entra a partir de 5 min antes do início avisa todo mundo (o banco libera só 1 vez por filme)
+  if (!C.sch || !C.video || C.ver === pingVer || !C.start || sNow() < C.start - 300000 || !sess()) return;
+  pingVer = C.ver; try { localStorage.setItem('emaus.cine.ping', String(C.ver)); } catch (_) {}     // no máx. 1 chamada por aparelho e por filme
+  try { await rpc('emaus_cine_ping', args({})); } catch (_) {}
+}
 let sndVer = -1; try { sndVer = +sessionStorage.getItem('emaus.cine.snd'); } catch (_) {}
 let actx = null;
 function unlockAudio() {
@@ -1884,7 +1891,7 @@ function askSound() {
 }
 function soundOk() {
   const m = q('#cnSnd'); if (m) m.classList.remove('open');
-  unlockAudio();
+  unlockAudio(); cinePing();
   if (!yt || !ytReady) return;
   try {
     yt.unMute(); yt.setVolume(100);

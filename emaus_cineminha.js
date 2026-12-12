@@ -1433,7 +1433,7 @@ function fxCss() {
     '.cnfxav img{width:100%;height:100%;object-fit:cover;display:block}' +
     '.cnfxt{position:absolute;left:12px;right:12px;text-align:center;color:#fff;font:600 17px/1.3 system-ui,sans-serif;text-shadow:0 2px 10px rgba(0,0,0,.85)}.cnfxt b{color:#f0d58a}.cnfxt em{font-style:normal;font-weight:800;letter-spacing:.04em}' +
     '.cnfxt em.k-amor{color:#ff6b88}.cnfxt em.k-pipoca{color:#ffd45a}.cnfxt em.k-coke{color:#ff5a4f}' +
-    '.cnfxface{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:54px;line-height:1;opacity:0;will-change:transform}' +
+    '.cnfxface{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:54px;line-height:1;opacity:0;color:#fff;-webkit-text-fill-color:#fff;will-change:transform}' +
     '.cnfxe{position:absolute;font-size:84px;line-height:1;animation:cnfxPop 1.1s ease-in-out infinite}@keyframes cnfxPop{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.2)}}';
   document.head.appendChild(s);
 }

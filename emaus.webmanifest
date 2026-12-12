@@ -14,7 +14,7 @@
     "client_mode": "navigate-existing"
   },
   "orientation": "any",
-  "background_color": "#e6ddec",
+  "background_color": "#000000",
   "theme_color": "#06060b",
   "lang": "pt-BR",
   "categories": [

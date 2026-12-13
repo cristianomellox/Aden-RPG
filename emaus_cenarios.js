@@ -9,7 +9,9 @@ const GENAI_URL = 'https://cdn.jsdelivr.net/npm/@google/genai@2.31.0/+esm';   //
 const SEND_CHUNK = 1280;            // 80 ms de áudio a 16 kHz
 const WARN_AT_S = 120, END_AT_S = 60, GIVEUP_AFTER_S = 75;
 const DEBATE_FINISH_S = 360;        // no debate o botão Finalizar aparece a partir de 6 min (ou ao haver resultado)
-const VAD_CFG = { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 120, silenceDurationMs: 800 } };
+const DEBATE_TURN_MAX_S = 120;      // debate: limite de cada fala do participante (2 min)
+const DEBATE_SILENCE_MS = 5000;     // debate: a vez passa após ~5 s sem falar
+const vadCfg = (mode) => ({ automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', prefixPaddingMs: 120, silenceDurationMs: mode === 'ateu' ? DEBATE_SILENCE_MS : 800 } });
 
 const g$ = (s) => document.querySelector(s);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -312,7 +314,7 @@ function newAdv(ctx, A, sdk) {
     warned: false, forced: false, finished: false, closing: false, connected: false, reconnecting: false,
     name: ctx.name, treat: ctx.treat || '', tema: ctx.tema || null, persona: ctx.ateu || null,
     concluded: false, resultado: null, playerEnd: false, playerEndAt: 0, endSaidAt: 0,
-    turnDone: true, toolBusy: false, lastPlayerAt: 0, notes: [], pendingAudio: [], marks: {},
+    turnDone: true, toolBusy: false, lastPlayerAt: 0, utStart: 0, doneSaidAt: 0, holdMicUntil: 0, notes: [], pendingAudio: [], marks: {},
     masterBuf: '', youBuf: '', newTurn: true, hist: [], timer: null, raf: null, wake: null,
   };
 }
@@ -364,7 +366,7 @@ async function connectLive(isRetry) {
   const config = { responseModalities: [adv.sdk.Modality.AUDIO] };
   if (adv.handle) config.sessionResumption = { handle: adv.handle };
   if (adv.degraded) {
-    config.realtimeInputConfig = VAD_CFG; config.inputAudioTranscription = {}; config.outputAudioTranscription = {};
+    config.realtimeInputConfig = vadCfg(adv.mode); config.inputAudioTranscription = {}; config.outputAudioTranscription = {};
     config.contextWindowCompression = { slidingWindow: {} };
     if (adv.voice) config.speechConfig = { voiceConfig: { prebuiltVoiceConfig: { voiceName: adv.voice } } };
   }
@@ -418,6 +420,7 @@ function chunkLoud(b64) {
 }
 function sendAudio(b64) {
   const adv = S.adv, s = adv?.session; if (!s) return;
+  if (adv.holdMicUntil && Date.now() < adv.holdMicUntil) return;   // debate: a fala do participante acabou; aguarda o mediador
   if (adv.connected === false) { if (adv.gotMsg) { adv.pendingAudio.push({ b64, loud: chunkLoud(b64) }); if (adv.pendingAudio.length > 80) adv.pendingAudio.shift(); } return; }
   try { s.sendRealtimeInput({ audio: { data: b64, mimeType: 'audio/pcm;rate=16000' } }); } catch (_) {}
 }
@@ -463,6 +466,15 @@ function flushNotes(adv) {
 }
 
 const END_SAY_RE = /(finaliz|encerr|termin|acab|conclu)\w*[^.!?]{0,30}(sess[ãa]o|debate|epis[óo]dio|cen[áa]rio)|\b(finalizar|encerrar)\b/i;
+// debate: o participante declarou que terminou a fala (só vale no FINAL do que foi dito)
+const DONE_SAY_RE = /(\bterminei\b|\bconclu[ií]\s+(a\s+|minha\s+)?(fala|declara[çc][ãa]o|resposta|considera[çc][õo]es)|(?:^|[\s.,!?])(é|era)\s+isso(\s+a[ií]|\s+mesmo)?|\bencerro\s+(a\s+|minha\s+)?(fala|resposta)|\bpasso\s+a\s+palavra|\bpode\s+passar\s+a\s+palavra)[\s.!,]*$/i;
+// debate: encerra a vez do participante agora ('declared' = ele disse que terminou; 'timeout' = passou de 2 min)
+function endUserTurn(adv, why) {
+  if (!adv.session || adv.finished) return;
+  adv.utStart = 0; adv.doneSaidAt = 0; adv.holdMicUntil = Date.now() + 6000;
+  if (why === 'timeout') sendText('[SISTEMA] TEMPO DA FALA ESGOTADO: o participante usou os 2 minutos e o app encerrou a fala dele(a). Como MEDIADOR, agradeça com cortesia, sem criticar, e siga o formato do debate.');
+  try { adv.session.sendRealtimeInput({ audioStreamEnd: true }); } catch (_) {}
+}
 async function onLiveMessage(msg) {
   const adv = S.adv; if (!adv) return;
   if (msg.sessionResumptionUpdate?.newHandle && msg.sessionResumptionUpdate.resumable !== false) adv.handle = msg.sessionResumptionUpdate.newHandle;
@@ -471,7 +483,7 @@ async function onLiveMessage(msg) {
   if (sc) {
     if (sc.interrupted) { if (!adv.ending && !adv.forced) flushPlayback(adv.A); adv.newTurn = true; adv.turnDone = true; }
     for (const p of sc.modelTurn?.parts || []) {
-      if (p.inlineData?.data && String(p.inlineData.mimeType || '').startsWith('audio')) { adv.turnDone = false; playPcm24(adv.A, p.inlineData.data); }
+      if (p.inlineData?.data && String(p.inlineData.mimeType || '').startsWith('audio')) { adv.turnDone = false; adv.holdMicUntil = 0; adv.utStart = 0; playPcm24(adv.A, p.inlineData.data); }
     }
     if (sc.outputTranscription?.text) {
       if (adv.newTurn) {
@@ -487,9 +499,13 @@ async function onLiveMessage(msg) {
     if (sc.inputTranscription?.text) {
       adv.turnDone = false; adv.lastPlayerAt = Date.now(); adv.youBuf += sc.inputTranscription.text;
       if (END_SAY_RE.test(adv.youBuf)) adv.endSaidAt = Date.now();
+      if (adv.mode === 'ateu' && !adv.concluded) {
+        if (!adv.utStart) adv.utStart = Date.now();
+        adv.doneSaidAt = DONE_SAY_RE.test(adv.youBuf) ? Date.now() : 0;
+      }
       g$('#cpYou').textContent = '“' + adv.youBuf.trim().slice(-160) + '”';
     }
-    if (sc.turnComplete) { adv.newTurn = true; adv.turnDone = true; }
+    if (sc.turnComplete) { adv.newTurn = true; adv.turnDone = true; adv.holdMicUntil = 0; adv.utStart = 0; adv.doneSaidAt = 0; }
   }
   if (msg.toolCall?.functionCalls?.length) await onToolCall(msg.toolCall.functionCalls);
 }
@@ -606,6 +622,11 @@ function advTick() {
   g$('#cpTime').textContent = mmss(left);
   g$('#cpRing').style.strokeDashoffset = String(163.36 * (1 - clamp(left / adv.totalMs, 0, 1)));
   const t = g$('#cpTimer'); t.classList.toggle('warn', left <= WARN_AT_S * 1000 && left > END_AT_S * 1000); t.classList.toggle('crit', left <= END_AT_S * 1000);
+  if (adv.mode === 'ateu' && !adv.concluded && adv.utStart && !masterSpeaking(adv.A) && !adv.toolBusy) {
+    const now = Date.now();
+    if (now - adv.utStart > DEBATE_TURN_MAX_S * 1000) endUserTurn(adv, 'timeout');
+    else if (adv.doneSaidAt && now - adv.doneSaidAt > 1500 && now - adv.lastPlayerAt > 1500) endUserTurn(adv, 'declared');
+  }
   silenceCheck(adv, left); syncFinishUI();
   const el = elapsedS(adv);
   for (const m of MARKS[adv.mode]) if (!adv.marks[m.at] && el >= m.at && left > WARN_AT_S * 1000) { adv.marks[m.at] = true; if (!adv.concluded) queueNote(adv, m.text, false); }
@@ -618,7 +639,7 @@ function advTick() {
   if (!adv.forced && left <= END_AT_S * 1000) {
     adv.forced = true; adv.A.endMute = true; syncFinishUI();
     queueNote(adv, adv.mode === 'ateu'
-      ? `[SISTEMA] ENCERRAR. Resta 1 minuto. Faça a despedida de ${adv.persona?.curto || 'seu personagem'} em 30 a 45 segundos (cordial, com um comentário sincero sobre o debate e o resultado) e chame end_session.`
+      ? `[SISTEMA] ENCERRAR. Resta 1 minuto. Faça o ENCERRAMENTO como MEDIADOR em 30 a 45 segundos (agradecimento, comentário sincero sobre o debate e o resultado, convite da igreja) e chame end_session.`
       : '[SISTEMA] ENCERRAR. Resta 1 minuto. Faça a despedida em 30 a 45 segundos: o personagem principal do episódio dá uma palavra final fiel ao que a Bíblia registra, em tom de encorajamento (sem inventar doutrina); resuma a experiência em tom de narrador e chame end_session.', true);
   }
   if (adv.mode === 'ateu' && adv.concluded && !adv.playerEnd && !adv.forced && Date.now() - adv.concludedAt > 100000

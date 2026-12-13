@@ -475,7 +475,7 @@ function voiceTrack(adv, f, ratio) {
   const loud = Math.sqrt(s / Math.max(1, f.length)) > 0.02, dur = f.length / (ratio * 16000);
   adv.vScore = loud ? (adv.vScore || 0) + dur : Math.max(0, (adv.vScore || 0) - dur * 0.5);
   if (loud) adv.lastVoiceAt = now;
-  if (!adv.utStart && adv.vScore > 0.35 && !masterSpeaking(adv.A)) adv.utStart = now - 350;
+  if (!adv.utStart && adv.vScore > 0.35 && !masterSpeaking(adv.A)) { adv.utStart = now - 350; adv.nudges = 0; }
 }
 // debate: descobre, pelas fórmulas ditas pelo mediador, se quem fala agora é o mediador ou o oponente
 const normTxt = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -486,13 +486,25 @@ function detectRole(adv) {
   const last = (re) => { let m, k = -1; while ((m = re.exec(text))) k = m.index + m[0].length; return k; };
   const toOpp = Math.max(
     last(new RegExp(`(com a palavra|palavra (e|esta) com|passo a palavra a|cedo a palavra a|tem a palavra|a palavra e de)[^.?!]{0,30}\\b${C}\\b`, 'g')),
-    last(new RegExp(`\\b${C}\\b[^.?!]{0,30}(com a palavra|tem a palavra|pode responder|pode perguntar|formule)`, 'g')),
+    last(new RegExp(`\\b${C}\\b[^.?!]{0,30}(com a palavra|tem a palavra|a palavra e sua|sua vez|pode responder|pode perguntar|formule|comece)`, 'g')),
     last(/obrigad[oa],? (mediador|mediadora)/g));
   const toMed = Math.max(
     last(new RegExp(`obrigad[oa],? ${C}`, 'g')),
     U ? last(new RegExp(`\\b${U}\\b[^.?!]{0,25}(a palavra e sua|sua vez|tem a palavra|com a palavra|pode responder|pode replicar)`, 'g')) : -1);
   const role = toOpp > toMed ? 'oponente' : 'mediador';
+  adv.oppMarkEnd = role === 'oponente' ? toOpp : 0;
   if (role !== adv.role) { adv.role = role; adv.oppStart = role === 'oponente' ? Date.now() - 600 : 0; }
+}
+// debate: rede de segurança. Se o turno da IA terminou logo depois de o mediador ceder a palavra ao OPONENTE
+// (que também é a IA), o app manda a IA continuar, em vez de deixar a vez parada.
+function checkHandoff(adv) {
+  if (adv.mode !== 'ateu' || adv.concluded || adv.finished || adv.ending || adv.forced || adv.role !== 'oponente') return;
+  if (normTxt(adv.masterBuf).length - (adv.oppMarkEnd || 0) > 60 || (adv.nudges || 0) >= 2) return;
+  adv.nudges = (adv.nudges || 0) + 1;
+  setTimeout(() => {
+    if (S.adv !== adv || adv.finished || !adv.turnDone || masterSpeaking(adv.A) || adv.utStart) return;
+    sendText('[SISTEMA] CONTINUE: o mediador acabou de ceder a palavra a ' + (adv.persona?.curto || 'ao debatedor') + ', que é interpretado por você (IA), não pela pessoa. Fale AGORA como ' + (adv.persona?.curto || 'o debatedor') + ', cumprindo o que o mediador pediu, e termine devolvendo a palavra à pessoa pelas fórmulas fixas.');
+  }, 400);
 }
 // debate: o participante declarou que terminou a fala (só vale no FINAL do que foi dito)
 const DONE_SAY_RE = /(\bterminei\b|\bconclu[ií]\s+(a\s+|minha\s+)?(fala|declara[çc][ãa]o|resposta|considera[çc][õo]es)|(?:^|[\s.,!?])(é|era)\s+isso(\s+a[ií]|\s+mesmo)?|\bencerro\s+(a\s+|minha\s+)?(fala|resposta)|\bpasso\s+a\s+palavra|\bpode\s+passar\s+a\s+palavra)[\s.!,]*$/i;
@@ -533,7 +545,7 @@ async function onLiveMessage(msg) {
       }
       g$('#cpYou').textContent = '“' + adv.youBuf.trim().slice(-160) + '”';
     }
-    if (sc.turnComplete) { adv.newTurn = true; adv.turnDone = true; adv.holdMicUntil = 0; adv.utStart = 0; adv.doneSaidAt = 0; }
+    if (sc.turnComplete) { adv.newTurn = true; adv.turnDone = true; adv.holdMicUntil = 0; adv.utStart = 0; adv.doneSaidAt = 0; checkHandoff(adv); }
   }
   if (msg.toolCall?.functionCalls?.length) await onToolCall(msg.toolCall.functionCalls);
 }
@@ -624,7 +636,9 @@ async function startArena(adv) {
     const mesh = add(g, new T.Mesh(new T.PlaneGeometry(w, h), mat(0xffffff, { map: t })), x, y, 30);
     mesh.userData.set = (txt, col) => {
       const k = txt + '|' + (col || color); if (k === cur) return; cur = k;
-      cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h); cx.font = font; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+      let fnt = font; for (let n = parseInt((font.match(/(\d+)px/) || [0, 12])[1], 10); n >= 8; n--) { fnt = font.replace(/\d+px/, n + 'px'); cx.font = fnt; if (cx.measureText(txt).width <= w - 6) break; }
+      cx.font = fnt; cx.textAlign = 'center'; cx.textBaseline = 'middle';
       cx.shadowColor = 'rgba(0,0,0,.85)'; cx.shadowBlur = 4; cx.fillStyle = col || color; cx.fillText(txt, w / 2, h / 2 + 0.5); t.needsUpdate = true;
     };
     return mesh;
@@ -648,7 +662,7 @@ async function startArena(adv) {
     const tm = { lp: -1, lc: -1 };
     tm.arc = add(g, new T.Mesh(new T.RingGeometry(19, 22, 64, 1, 0, 6.2831), mat(GOLD, { opacity: .9 })), x, y, 11);
     tm.digits = label(g, x, y + 1, 44, 18, '700 14px system-ui, sans-serif', '#ffffff');
-    tm.cap = label(g, x, -66, 130, 12, '700 9px system-ui, sans-serif', capColor);
+    tm.cap = label(g, x, -68, 130, 12, '700 9px system-ui, sans-serif', capColor);
     return tm;
   };
   const updTimer = (tm, running, left, idleCap, runCap) => {
@@ -693,7 +707,7 @@ async function startArena(adv) {
     P.l.glow = add(g, new T.Mesh(new T.RingGeometry(33.5, 37, 64), mat(GOLD, { opacity: 0, blending: T.AdditiveBlending })), lx, yA, 11);
     label(g, lx, yName, 150, 14, '700 12px Georgia, serif', '#f6f0df').userData.set(String(adv.name || 'Você'));
     // cronômetro da fala do participante
-    P.l = { ...P.l, ...mkTimer(g, lx, -35, '#d9b45a'), noWarn: true };
+    P.l = { ...P.l, ...mkTimer(g, lx, -39, '#d9b45a'), noWarn: true };
 
     // ----- oponente (direita): disco com silhueta de sombra
     const ST_W = { stencilWrite: true, stencilRef: 1, stencilFunc: T.AlwaysStencilFunc, stencilZPass: T.ReplaceStencilOp };
@@ -717,8 +731,8 @@ async function startArena(adv) {
     add(g, new T.Mesh(new T.RingGeometry(30, 33, 64), mat(0x9aa4b8, { opacity: .85 })), rx, yA, 12);
     P.r.glow = add(g, new T.Mesh(new T.RingGeometry(33.5, 37, 64), mat(0x9fb4ff, { opacity: 0, blending: T.AdditiveBlending })), rx, yA, 11);
     label(g, rx, yName, 150, 14, '700 12px Georgia, serif', '#f6f0df').userData.set(adv.persona?.curto || 'Oponente');
-    label(g, rx, -16, 150, 12, '400 10px system-ui, sans-serif', '#c9c2b0').userData.set(adv.persona?.titulo || 'ateu');
-    P.r = { ...P.r, ...mkTimer(g, rx, -35, '#9fb4ff') };   // cronômetro da fala do oponente
+    label(g, rx, -14, Math.max(150, hw - 20), 11, '400 10px system-ui, sans-serif', '#c9c2b0').userData.set(adv.persona?.titulo || 'ateu');
+    P.r = { ...P.r, ...mkTimer(g, rx, -39, '#9fb4ff') };   // cronômetro da fala do oponente
     A.P = P; A.lastProg = -1; A.lastCol = -1;
   };
 

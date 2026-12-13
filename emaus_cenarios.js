@@ -500,7 +500,7 @@ async function onLiveMessage(msg) {
       adv.turnDone = false; adv.lastPlayerAt = Date.now(); adv.youBuf += sc.inputTranscription.text;
       if (END_SAY_RE.test(adv.youBuf)) adv.endSaidAt = Date.now();
       if (adv.mode === 'ateu' && !adv.concluded) {
-        if (!adv.utStart) adv.utStart = Date.now();
+        if (!adv.utStart) adv.utStart = Date.now() - 1200;   // a transcrição chega ~1 s depois do início da fala
         adv.doneSaidAt = DONE_SAY_RE.test(adv.youBuf) ? Date.now() : 0;
       }
       g$('#cpYou').textContent = '“' + adv.youBuf.trim().slice(-160) + '”';
@@ -553,7 +553,191 @@ function setState(state, label) {
   const names = { idle: `${who} desperta…`, speaking: `${who} fala`, listening: `${who} ouve você`, thinking: `${who} pondera…`, muted: 'Microfone silenciado' };
   g$('#cpState').textContent = label || names[state] || '';
 }
-function closeStage() { g$('#cenaPalco').classList.remove('open'); document.body.classList.remove('instage'); }
+// ---------------------------------------------------------------------
+// ARENA 3D DO DEBATE (three.js): avatar do participante + cronômetro da fala (distinto do tempo da sessão)
+// e avatar do oponente (silhueta de homem ou mulher). Se não houver WebGL, o palco antigo (orbe) continua valendo.
+// ---------------------------------------------------------------------
+let ARENA = null;
+function stopArena() {
+  const a = ARENA; ARENA = null; if (!a) return;
+  a.dead = true; cancelAnimationFrame(a.raf);
+  try { a.ro.disconnect(); } catch (_) {}
+  try { a.clear(); a.photo?.dispose(); a.renderer.dispose(); a.renderer.forceContextLoss(); } catch (_) {}
+  a.host.remove(); a.stage.classList.remove('arena');
+}
+async function startArena(adv) {
+  stopArena();
+  const stage = g$('#cenaPalco'), caps = stage.querySelector('.cp-caps');
+  const host = document.createElement('div'), canvas = document.createElement('canvas');
+  host.id = 'cpArena'; host.appendChild(canvas); stage.insertBefore(host, caps);
+  let T, renderer;
+  try { T = await import('three'); } catch (_) { host.remove(); return; }
+  if (S.adv !== adv || adv.finished) { host.remove(); return; }
+  try { renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, stencil: true }); } catch (_) { host.remove(); return; }
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr);
+  const scene = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, -10, 10);
+  const GOLD = 0xf0d58a, ORANGE = 0xffb347, RED = 0xff6b6b, INK = 0x06060b, SHADOW = 0x07080c;
+  const fem = adv.persona?.sexo === 'f';
+  const A = { dead: false, raf: 0, host, stage, renderer, photo: null, group: null, texs: [], w: 0, h: 0, ro: null, lastProg: -1, lastCol: -1 };
+  ARENA = A; stage.classList.add('arena');
+
+  const mat = (color, extra) => new T.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, ...(extra || {}) });
+  const tex = (cv) => { const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; A.texs.push(t); return t; };
+  const add = (g, mesh, x, y, order) => { mesh.position.set(x, y, 0); mesh.renderOrder = order || 1; g.add(mesh); return mesh; };
+  const rrect = (x0, y0, x1, y1, r) => { const s = new T.Shape(); s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.quadraticCurveTo(x1, y0, x1, y0 + r); s.lineTo(x1, y1 - r); s.quadraticCurveTo(x1, y1, x1 - r, y1); s.lineTo(x0 + r, y1); s.quadraticCurveTo(x0, y1, x0, y1 - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0); return s; };
+  const label = (g, x, y, w, h, font, color) => {
+    const cv = document.createElement('canvas'); cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const cx = cv.getContext('2d'), t = tex(cv); let cur = '';
+    const mesh = add(g, new T.Mesh(new T.PlaneGeometry(w, h), mat(0xffffff, { map: t })), x, y, 30);
+    mesh.userData.set = (txt, col) => {
+      const k = txt + '|' + (col || color); if (k === cur) return; cur = k;
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h); cx.font = font; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.shadowColor = 'rgba(0,0,0,.85)'; cx.shadowBlur = 4; cx.fillStyle = col || color; cx.fillText(txt, w / 2, h / 2 + 0.5); t.needsUpdate = true;
+    };
+    return mesh;
+  };
+  const initialTex = () => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+    const g = x.createRadialGradient(46, 40, 6, 64, 64, 80); g.addColorStop(0, '#fff2c4'); g.addColorStop(.55, '#d9b45a'); g.addColorStop(1, '#7a5a1a');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128); x.fillStyle = '#1a1405'; x.font = '700 64px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(String(adv.name || '?').trim().charAt(0).toUpperCase() || '?', 64, 70); return tex(cv);
+  };
+  const shadowBg = () => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+    const g = x.createRadialGradient(40, 32, 4, 64, 64, 92); g.addColorStop(0, '#6c7a92'); g.addColorStop(.6, '#262c3a'); g.addColorStop(1, '#0d1018');
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128); return tex(cv);
+  };
+
+  A.clear = () => {
+    if (!A.group) return;
+    A.group.traverse((o) => { o.geometry?.dispose?.(); if (o.material) { o.material.dispose?.(); } });
+    scene.remove(A.group); A.group = null;
+    A.texs.forEach((t) => t.dispose()); A.texs = [];
+  };
+
+  const build = () => {
+    A.clear();
+    const w = A.w, hw = w / 2, g = new T.Group(); A.group = g; scene.add(g);
+    const lx = -hw / 2 - 2, rx = hw / 2 + 2, yA = 39, yName = -2;
+    const P = { l: {}, r: {} };
+    // painéis
+    for (const [k, x0, x1] of [['l', -hw + 6, -4], ['r', 4, hw - 6]]) {
+      const sh = rrect(x0, -75, x1, 75, 16);
+      add(g, new T.Mesh(new T.ShapeGeometry(sh), mat(INK, { opacity: .55 })), 0, 0, 1);
+      const line = new T.LineLoop(new T.BufferGeometry().setFromPoints(sh.getPoints(8)), new T.LineBasicMaterial({ color: GOLD, transparent: true, opacity: .25, depthTest: false }));
+      line.renderOrder = 2; g.add(line); P[k].border = line;
+    }
+    const vs = label(g, 0, yA, 24, 14, '700 10px Georgia, serif', '#d9b45a'); vs.userData.set('VS');
+
+    // ----- participante (esquerda)
+    const photoMap = A.photo || initialTex();
+    const um = mat(0xffffff, { map: photoMap }); P.l.disc = um;
+    add(g, new T.Mesh(new T.CircleGeometry(30, 64), um), lx, yA, 10);
+    add(g, new T.Mesh(new T.RingGeometry(30, 33, 64), mat(GOLD, { opacity: .9 })), lx, yA, 12);
+    P.l.glow = add(g, new T.Mesh(new T.RingGeometry(33.5, 37, 64), mat(GOLD, { opacity: 0, blending: T.AdditiveBlending })), lx, yA, 11);
+    label(g, lx, yName, 150, 14, '700 12px Georgia, serif', '#f6f0df').userData.set(String(adv.name || 'Você'));
+    // cronômetro da fala
+    const yT = -35;
+    add(g, new T.Mesh(new T.CircleGeometry(19, 48), mat(INK, { opacity: .6 })), lx, yT, 9);
+    add(g, new T.Mesh(new T.RingGeometry(19, 22, 64), mat(GOLD, { opacity: .18 })), lx, yT, 10);
+    P.l.arc = add(g, new T.Mesh(new T.RingGeometry(19, 22, 64, 1, 0, 6.2831), mat(GOLD, { opacity: .9 })), lx, yT, 11);
+    P.l.digits = label(g, lx, yT + 1, 44, 18, '700 14px system-ui, sans-serif', '#ffffff');
+    P.l.cap = label(g, lx, -66, 120, 12, '700 9px system-ui, sans-serif', '#d9b45a');
+
+    // ----- oponente (direita): disco com silhueta de sombra
+    const ST_W = { stencilWrite: true, stencilRef: 1, stencilFunc: T.AlwaysStencilFunc, stencilZPass: T.ReplaceStencilOp };
+    const ST_R = { stencilWrite: true, stencilRef: 1, stencilFunc: T.EqualStencilFunc, stencilFail: T.KeepStencilOp, stencilZFail: T.KeepStencilOp, stencilZPass: T.KeepStencilOp };
+    add(g, new T.Mesh(new T.CircleGeometry(30, 64), mat(0xffffff, { map: shadowBg(), ...ST_W })), rx, yA, 10);
+    const sil = new T.Group(); sil.position.set(rx, yA, 0); g.add(sil); P.r.sil = sil;
+    const smat = () => mat(SHADOW, ST_R);
+    const part = (geo, x, y) => { const m = new T.Mesh(geo, smat()); m.position.set(x, y, 0); m.renderOrder = 11; sil.add(m); return m; };
+    const half = (rxx, ryy) => { const s = new T.Shape(); s.absellipse(0, 0, rxx, ryy, 0, Math.PI, false, 0); return new T.ShapeGeometry(s); };
+    if (fem) {
+      part(new T.ShapeGeometry(rrect(-14, -16, 14, 8, 9)), 0, 0);             // cabelo comprido, atrás
+      part(new T.CircleGeometry(15, 40), 0, 7);
+      part(new T.PlaneGeometry(8, 10), 0, -6);
+      part(new T.CircleGeometry(10.2, 40), 0, 5);
+      part(half(24, 19), 0, -24);
+    } else {
+      part(new T.CircleGeometry(11.6, 40), 0, 6);
+      part(new T.PlaneGeometry(11, 10), 0, -4);
+      part(half(28, 21), 0, -24);
+    }
+    add(g, new T.Mesh(new T.RingGeometry(30, 33, 64), mat(0x9aa4b8, { opacity: .85 })), rx, yA, 12);
+    P.r.glow = add(g, new T.Mesh(new T.RingGeometry(33.5, 37, 64), mat(0x9fb4ff, { opacity: 0, blending: T.AdditiveBlending })), rx, yA, 11);
+    label(g, rx, yName, 150, 14, '700 12px Georgia, serif', '#f6f0df').userData.set(adv.persona?.curto || 'Oponente');
+    label(g, rx, -16, 150, 12, '400 10px system-ui, sans-serif', '#c9c2b0').userData.set(adv.persona?.titulo || 'ateu');
+    P.r.bars = []; for (let i = 0; i < 9; i++) P.r.bars.push(add(g, new T.Mesh(new T.PlaneGeometry(4, 1), mat(0x9fb4ff, { opacity: .85 })), rx - 28 + i * 7, -41, 10));
+    P.r.cap = label(g, rx, -66, 120, 12, '700 9px system-ui, sans-serif', '#9fb4ff');
+    A.P = P; A.lastProg = -1; A.lastCol = -1;
+  };
+
+  const size = () => {
+    const w = Math.max(240, canvas.clientWidth || host.clientWidth || 300), h = Math.max(120, canvas.clientHeight || 156);
+    if (w === A.w && h === A.h) return; A.w = w; A.h = h;
+    renderer.setSize(w, h, false);
+    cam.left = -w / 2; cam.right = w / 2; cam.top = h / 2; cam.bottom = -h / 2; cam.updateProjectionMatrix();
+    build();
+  };
+  A.ro = new ResizeObserver(size); A.ro.observe(host); size();
+
+  // foto do participante (se o servidor de imagens não permitir CORS, fica a inicial dourada)
+  (async () => {
+    try {
+      const u = await window.Emaus?.selfAv?.(); if (!u || A.dead) return;
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        if (A.dead) return;
+        const t = new T.Texture(img); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+        const iw = img.naturalWidth || 1, ih = img.naturalHeight || 1, r = Math.min(iw, ih);
+        t.repeat.set(r / iw, r / ih); t.offset.set((1 - r / iw) / 2, (1 - r / ih) / 2); t.needsUpdate = true;
+        A.photo = t; if (A.P?.l.disc) { A.P.l.disc.map = t; A.P.l.disc.needsUpdate = true; }
+      };
+      img.src = u;
+    } catch (_) {}
+  })();
+
+  const mm = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const frame = (ts) => {
+    if (A.dead) return; A.raf = requestAnimationFrame(frame);
+    const a = S.adv, P = A.P; if (!a || !P || document.hidden) return;
+    const t = ts / 1000, now = Date.now(), speaking = masterSpeaking(a.A);
+    const lvl = parseFloat(g$('#cpOrb').style.getPropertyValue('--lvl')) || 0;
+    const running = !!a.utStart && !speaking && !a.concluded;
+    const left = running ? Math.max(0, DEBATE_TURN_MAX_S - (now - a.utStart) / 1000) : DEBATE_TURN_MAX_S;
+    const prog = left / DEBATE_TURN_MAX_S, secs = Math.ceil(left);
+    const col = !running ? GOLD : left <= 10 ? RED : left <= 30 ? ORANGE : GOLD;
+    // cronômetro
+    if (Math.abs(prog - A.lastProg) > 0.003 || col !== A.lastCol) {
+      A.lastProg = prog; A.lastCol = col;
+      const len = Math.max(0.0001, prog * Math.PI * 2);
+      P.l.arc.geometry.dispose(); P.l.arc.geometry = new T.RingGeometry(19, 22, 64, 1, Math.PI / 2 - len, len);
+      P.l.arc.material.color.setHex(col); P.l.arc.visible = prog > 0.001;
+    }
+    P.l.arc.material.opacity = running ? 1 : 0.4;
+    const dcol = !running ? '#bdb59f' : left <= 10 ? '#ff6b6b' : left <= 30 ? '#ffb347' : '#ffffff';
+    P.l.digits.userData.set(mm(secs), dcol);
+    P.l.cap.userData.set(running ? (left <= 10 ? 'TEMPO ACABANDO' : 'FALANDO') : 'SEU TEMPO', running && left <= 10 ? '#ff6b6b' : '#d9b45a');
+    // participante: brilho segue o microfone quando é a vez dele
+    const mine = !speaking;
+    P.l.glow.material.opacity = mine ? clamp(0.2 + lvl * 0.9, 0, 1) : 0;
+    P.l.glow.scale.setScalar(1 + (mine ? lvl * 0.14 : 0));
+    P.l.border.material.opacity = mine ? 0.75 : 0.22;
+    // oponente: pulsa e mexe as barras quando a IA fala
+    P.r.glow.material.opacity = speaking ? 0.35 + 0.3 * Math.abs(Math.sin(t * 5)) : 0;
+    P.r.glow.scale.setScalar(1 + (speaking ? 0.05 * Math.abs(Math.sin(t * 5)) : 0));
+    P.r.border.material.opacity = speaking ? 0.75 : 0.22;
+    P.r.sil.position.y = 39 + Math.sin(t * 1.4) * 0.7;
+    P.r.sil.rotation.z = speaking ? Math.sin(t * 2.2) * 0.035 : 0;
+    P.r.bars.forEach((b, i) => { const h = speaking ? 3 + 19 * (0.25 + 0.75 * Math.abs(Math.sin(t * 7 + i * 1.3) * Math.cos(t * 3.1 + i))) : 3; b.scale.y = h; b.material.opacity = speaking ? 0.9 : 0.35; });
+    P.r.cap.userData.set(speaking ? 'FALANDO' : 'OUVINDO VOCÊ');
+    renderer.render(scene, cam);
+  };
+  A.raf = requestAnimationFrame(frame);
+}
+
+function closeStage() { stopArena(); g$('#cenaPalco').classList.remove('open'); document.body.classList.remove('instage'); }
 function elapsedS(adv) { return (adv.totalMs - (adv.endMs - serverNow())) / 1000; }
 function finishAvail(a) {
   if (!a || a.finished || a.playerEnd || a.forced) return false;
@@ -563,11 +747,12 @@ function syncFinishUI() { const a = S.adv, b = g$('#cpFinish'); b.hidden = !fini
 
 function enterStage() {
   const adv = S.adv, M = MODES[adv.mode], A = adv.A;
-  document.body.classList.add('instage'); g$('#cenaPalco').classList.add('open');
+  document.body.classList.add('instage'); g$('#cenaPalco').classList.add('open'); g$('#cenaPalco').dataset.mode = adv.mode;
   g$('#cpTitle').innerHTML = `${esc(M.title)}<small>${adv.mode === 'biblico' && adv.tema ? esc(adv.tema.nome + ' · ' + adv.tema.ref) : (adv.persona ? 'com ' + esc(adv.persona.nome) + ' · ' + esc(adv.persona.titulo) : 'debate')}</small>`;
   g$('#cpMaster').textContent = ''; g$('#cpYou').textContent = '';
   g$('#cpPhones').setAttribute('aria-pressed', String(A.headphones)); g$('#cpMic').classList.remove('muted');
   setState('idle'); syncFinishUI();
+  if (adv.mode === 'ateu') startArena(adv).catch(() => {});
   const ratio = A.ctx.sampleRate / 16000;
   A.node.port.onmessage = (e) => {
     const open = !(A.micMuted || A.endMute || (!A.headphones && masterSpeaking(A)));     // sem eco: não ouve enquanto a IA fala

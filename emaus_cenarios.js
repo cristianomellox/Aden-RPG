@@ -297,9 +297,9 @@ const MARKS = {
     { at: 1380, text: '[SISTEMA] MARCO (23 min), NÃO responda falando agora; aplique na sua próxima fala: se o episódio ainda não terminou, conclua-o AGORA, fiel ao relato, para sobrar tempo da conversa final.' },
   ],
   ateu: [
-    { at: 300, text: '[SISTEMA] MARCO (5 min), NÃO responda falando agora; aplique na sua próxima fala: o debate já deve ter percorrido pelo menos duas objeções; aprofunde a mais forte e cobre uma resposta consistente.' },
-    { at: 900, text: '[SISTEMA] MARCO (15 min), NÃO responda falando agora; aplique na sua próxima fala: a conversão já é possível, mas só se os critérios foram cumpridos (três linhas distintas e boas respostas às suas duas melhores objeções). Se não, continue firme e justo.' },
-    { at: 1320, text: '[SISTEMA] MARCO (22 min), NÃO responda falando agora; aplique na sua próxima fala: caminhe para a conclusão do debate; se ainda não houve resultado, prepare-se para declará-lo (scene_complete) até o minuto 26.' },
+    { at: 300, text: '[SISTEMA] MARCO (5 min), NÃO responda falando agora; aplique na sua próxima fala: o debate já deve ter passado das declarações iniciais e das perguntas do mediador; conduza as perguntas cruzadas entre os debatedores, com réplica e tréplica.' },
+    { at: 900, text: '[SISTEMA] MARCO (15 min), NÃO responda falando agora; aplique na sua próxima fala: o debate deve estar no bloco temático; a conversão já é possível, mas só se os critérios foram cumpridos (três linhas distintas e boas respostas às duas melhores objeções do debatedor). Se não, continue firme e justo.' },
+    { at: 1320, text: '[SISTEMA] MARCO (22 min), NÃO responda falando agora; aplique na sua próxima fala: o mediador deve caminhar para as considerações finais; se ainda não houve resultado, declare-o (scene_complete) antes da consideração final do debatedor, até o minuto 26.' },
   ],
 };
 
@@ -388,8 +388,8 @@ async function connectLive(isRetry) {
     sendText(recapText(adv, speech));
   } else {
     sendText(adv.mode === 'ateu'
-      ? '[SISTEMA] INICIAR. Siga a abertura: apresente-se do seu jeito (nome, ocupação e que é ateu), chame o participante pelo nome e pergunte por que ele(a) acredita em Deus.'
-      : `[SISTEMA] INICIAR. EPISÓDIO: "${adv.tema?.nome}" (${adv.tema?.ref}). Siga a abertura: boas-vindas calorosas chamando o participante pelo nome, a luz suave que o leva para outra época, e o primeiro personagem em cena falando em primeira pessoa. Não pergunte o nome nem liste opções.`);
+      ? '[SISTEMA] INICIAR. Abra o debate como MEDIADOR, de forma humana e variada (acolha o público, apresente os dois debatedores e o formato) e conceda a palavra ao participante, pelo nome, para a declaração inicial: por que ele(a) crê.'
+      : `[SISTEMA] INICIAR. EPISÓDIO: "${adv.tema?.nome}" (${adv.tema?.ref}). Siga a abertura do seu roteiro, de forma humana e diferente de sessões anteriores: boas-vindas calorosas chamando o participante pelo nome, a passagem para outra época, e o primeiro personagem em cena falando em primeira pessoa e já incluindo o participante. Não pergunte o nome, não pergunte como ele se sente e não liste opções.`);
   }
 }
 
@@ -591,13 +591,13 @@ function silenceCheck(adv, left) {
   if (!adv.silenceStage) {
     adv.silenceStage = 1;
     sendText(adv.mode === 'ateu'
-      ? '[SISTEMA] DICA: a pessoa está calada há mais de 15 segundos. Reformule sua última pergunta de forma mais curta e simples, sem entregar a resposta, e CALE-SE.'
+      ? '[SISTEMA] DICA: a pessoa está calada há mais de 15 segundos (provavelmente organizando o raciocínio). Como MEDIADOR, diga em uma frase calma que o tempo é dela e que, se quiser, você reformula a pergunta, e CALE-SE.'
       : '[SISTEMA] DICA: a pessoa está calada há mais de 10 segundos. Dê AGORA, em voz, três opções curtas e numeradas do que ela pode perguntar ou fazer na cena ("Você pode: primeiro, ...; segundo, ...; ou terceiro, ...") e CALE-SE.');
     return;
   }
   sendText(adv.mode === 'ateu'
-    ? '[SISTEMA] SILENCIO: a pessoa continua calada. Traga um NOVO ângulo, com uma objeção diferente, em 4 a 6 frases, e CALE-SE.'
-    : '[SISTEMA] SILENCIO: a pessoa continua calada. Conduza a cena SOZINHO com UMA fala ou ação de um personagem em primeira pessoa (5 a 8 frases) que avance o relato, sem criar fatos novos, termine com um convite e CALE-SE.');
+    ? '[SISTEMA] SILENCIO: a pessoa continua calada. Como MEDIADOR, informe com cortesia que o tempo desta resposta se esgotou e reformule a pergunta de forma mais simples ou passe ao próximo item; se for o caso, o debatedor faz uma observação nova e curta e o mediador devolve a palavra à pessoa, pelo nome. CALE-SE.'
+    : '[SISTEMA] SILENCIO: a pessoa continua calada. Conduza a cena SOZINHO com UMA fala ou ação de um personagem em primeira pessoa (5 a 8 frases) que avance o relato, sem criar fatos novos, e termine com uma pergunta ou um pedido concreto de um personagem à pessoa (nunca sobre o que ela sente) e CALE-SE.');
 }
 
 function advTick() {

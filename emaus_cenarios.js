@@ -377,13 +377,15 @@ async function connectLive(isRetry) {
       onmessage: (m) => {
         if (!adv.gotMsg) { adv.gotMsg = true; adv.liveMs = Date.now(); callFn({ action: 'live', slot_id: adv.slotId }).catch(() => {}); }
         adv.reconnects = 0;
+        if (g$('#cpOrb').dataset.state === 'thinking') setState('listening');   // limpa o aviso "Reconectando…"
         onLiveMessage(m).catch((e) => console.error('[cenarios] msg:', e));
       },
       onerror: (e) => { adv.lastErr = `${e?.type || 'error'}: ${String(e?.message || e?.error?.message || 'erro de conexão')}`; },
-      onclose: (e) => { adv.lastClose = `código ${e?.code ?? '?'} ${e?.reason || ''}`.trim(); adv.connected = false; onLiveClosed(); },
+      onclose: (e) => { adv.lastClose = `código ${e?.code ?? '?'} ${e?.reason || ''}`.trim(); adv.connected = false; console.warn('[cenarios] conexão Live fechada:', adv.lastClose); onLiveClosed(); },
     },
   });
   adv.connected = true;
+  if (isRetry && g$('#cpOrb').dataset.state === 'thinking') setState('listening');
   if (isRetry) {
     const buf = adv.pendingAudio.splice(0), speech = buf.some((c) => c.loud);
     if (speech) buf.forEach((c) => { try { adv.session.sendRealtimeInput({ audio: { data: c.b64, mimeType: 'audio/pcm;rate=16000' } }); } catch (_) {} });
@@ -466,12 +468,38 @@ function flushNotes(adv) {
 }
 
 const END_SAY_RE = /(finaliz|encerr|termin|acab|conclu)\w*[^.!?]{0,30}(sess[ãa]o|debate|epis[óo]dio|cen[áa]rio)|\b(finalizar|encerrar)\b/i;
+// debate: detecta o início da fala do participante pelo próprio microfone (a transcrição só chega depois da fala)
+function voiceTrack(adv, f, ratio) {
+  const now = Date.now(); if (adv.holdMicUntil && now < adv.holdMicUntil) return;
+  let s = 0; for (let i = 0; i < f.length; i++) s += f[i] * f[i];
+  const loud = Math.sqrt(s / Math.max(1, f.length)) > 0.02, dur = f.length / (ratio * 16000);
+  adv.vScore = loud ? (adv.vScore || 0) + dur : Math.max(0, (adv.vScore || 0) - dur * 0.5);
+  if (loud) adv.lastVoiceAt = now;
+  if (!adv.utStart && adv.vScore > 0.35 && !masterSpeaking(adv.A)) adv.utStart = now - 350;
+}
+// debate: descobre, pelas fórmulas ditas pelo mediador, se quem fala agora é o mediador ou o oponente
+const normTxt = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const escRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function detectRole(adv) {
+  const cur = normTxt(adv.persona?.curto); if (!cur) return;
+  const text = normTxt(adv.masterBuf), usr = normTxt(String(adv.name || '').split(/\s+/)[0]), C = escRe(cur), U = usr ? escRe(usr) : '';
+  const last = (re) => { let m, k = -1; while ((m = re.exec(text))) k = m.index + m[0].length; return k; };
+  const toOpp = Math.max(
+    last(new RegExp(`(com a palavra|palavra (e|esta) com|passo a palavra a|cedo a palavra a|tem a palavra|a palavra e de)[^.?!]{0,30}\\b${C}\\b`, 'g')),
+    last(new RegExp(`\\b${C}\\b[^.?!]{0,30}(com a palavra|tem a palavra|pode responder|pode perguntar|formule)`, 'g')),
+    last(/obrigad[oa],? (mediador|mediadora)/g));
+  const toMed = Math.max(
+    last(new RegExp(`obrigad[oa],? ${C}`, 'g')),
+    U ? last(new RegExp(`\\b${U}\\b[^.?!]{0,25}(a palavra e sua|sua vez|tem a palavra|com a palavra|pode responder|pode replicar)`, 'g')) : -1);
+  const role = toOpp > toMed ? 'oponente' : 'mediador';
+  if (role !== adv.role) { adv.role = role; adv.oppStart = role === 'oponente' ? Date.now() - 600 : 0; }
+}
 // debate: o participante declarou que terminou a fala (só vale no FINAL do que foi dito)
 const DONE_SAY_RE = /(\bterminei\b|\bconclu[ií]\s+(a\s+|minha\s+)?(fala|declara[çc][ãa]o|resposta|considera[çc][õo]es)|(?:^|[\s.,!?])(é|era)\s+isso(\s+a[ií]|\s+mesmo)?|\bencerro\s+(a\s+|minha\s+)?(fala|resposta)|\bpasso\s+a\s+palavra|\bpode\s+passar\s+a\s+palavra)[\s.!,]*$/i;
 // debate: encerra a vez do participante agora ('declared' = ele disse que terminou; 'timeout' = passou de 2 min)
 function endUserTurn(adv, why) {
   if (!adv.session || adv.finished) return;
-  adv.utStart = 0; adv.doneSaidAt = 0; adv.holdMicUntil = Date.now() + 6000;
+  adv.utStart = 0; adv.doneSaidAt = 0; adv.vScore = 0; adv.holdMicUntil = Date.now() + 6000;
   if (why === 'timeout') sendText('[SISTEMA] TEMPO DA FALA ESGOTADO: o participante usou os 2 minutos e o app encerrou a fala dele(a). Como MEDIADOR, agradeça com cortesia, sem criticar, e siga o formato do debate.');
   try { adv.session.sendRealtimeInput({ audioStreamEnd: true }); } catch (_) {}
 }
@@ -490,9 +518,10 @@ async function onLiveMessage(msg) {
         if (adv.masterBuf) adv.hist.push({ who: 'Você', text: adv.masterBuf.slice(-320) });
         if (adv.youBuf) adv.hist.push({ who: adv.name, text: adv.youBuf.trim().slice(-200) });
         if (adv.hist.length > 24) adv.hist.splice(0, adv.hist.length - 24);
-        adv.masterBuf = ''; adv.youBuf = ''; g$('#cpYou').textContent = ''; adv.newTurn = false;
+        adv.masterBuf = ''; adv.youBuf = ''; g$('#cpYou').textContent = ''; adv.newTurn = false; adv.role = 'mediador'; adv.oppStart = 0;
       }
       adv.masterBuf += sc.outputTranscription.text;
+      if (adv.mode === 'ateu') detectRole(adv);
       const m = g$('#cpMaster'), stick = m.scrollHeight - m.scrollTop - m.clientHeight < 48;
       m.textContent = adv.masterBuf.slice(-6000); if (stick) m.scrollTop = m.scrollHeight;
     }
@@ -500,7 +529,6 @@ async function onLiveMessage(msg) {
       adv.turnDone = false; adv.lastPlayerAt = Date.now(); adv.youBuf += sc.inputTranscription.text;
       if (END_SAY_RE.test(adv.youBuf)) adv.endSaidAt = Date.now();
       if (adv.mode === 'ateu' && !adv.concluded) {
-        if (!adv.utStart) adv.utStart = Date.now() - 1200;   // a transcrição chega ~1 s depois do início da fala
         adv.doneSaidAt = DONE_SAY_RE.test(adv.youBuf) ? Date.now() : 0;
       }
       g$('#cpYou').textContent = '“' + adv.youBuf.trim().slice(-160) + '”';
@@ -570,6 +598,10 @@ async function startArena(adv) {
   const stage = g$('#cenaPalco'), caps = stage.querySelector('.cp-caps');
   const host = document.createElement('div'), canvas = document.createElement('canvas');
   host.id = 'cpArena'; host.appendChild(canvas); stage.insertBefore(host, caps);
+  // botão "Passar a palavra": aparece enquanto o cronômetro do participante conta e encerra a vez dele
+  const btn = document.createElement('button'); btn.type = 'button'; btn.id = 'cpPass'; btn.hidden = true; btn.textContent = 'Passar a palavra';
+  btn.onclick = () => { const a = S.adv; if (a && a.utStart && !a.finished && !a.concluded) { btn.hidden = true; endUserTurn(a, 'declared'); } };
+  host.appendChild(btn);
   let T, renderer;
   try { T = await import('three'); } catch (_) { host.remove(); return; }
   if (S.adv !== adv || adv.finished) { host.remove(); return; }
@@ -609,6 +641,29 @@ async function startArena(adv) {
     x.fillStyle = g; x.fillRect(0, 0, 128, 128); return tex(cv);
   };
 
+  const mm = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  const mkTimer = (g, x, y, capColor) => {
+    add(g, new T.Mesh(new T.CircleGeometry(19, 48), mat(INK, { opacity: .6 })), x, y, 9);
+    add(g, new T.Mesh(new T.RingGeometry(19, 22, 64), mat(GOLD, { opacity: .18 })), x, y, 10);
+    const tm = { lp: -1, lc: -1 };
+    tm.arc = add(g, new T.Mesh(new T.RingGeometry(19, 22, 64, 1, 0, 6.2831), mat(GOLD, { opacity: .9 })), x, y, 11);
+    tm.digits = label(g, x, y + 1, 44, 18, '700 14px system-ui, sans-serif', '#ffffff');
+    tm.cap = label(g, x, -66, 130, 12, '700 9px system-ui, sans-serif', capColor);
+    return tm;
+  };
+  const updTimer = (tm, running, left, idleCap, runCap) => {
+    const prog = left / DEBATE_TURN_MAX_S, col = !running ? GOLD : left <= 10 ? RED : left <= 30 ? ORANGE : GOLD;
+    if (Math.abs(prog - tm.lp) > 0.003 || col !== tm.lc) {
+      tm.lp = prog; tm.lc = col; const len = Math.max(0.0001, prog * Math.PI * 2);
+      tm.arc.geometry.dispose(); tm.arc.geometry = new T.RingGeometry(19, 22, 64, 1, Math.PI / 2 - len, len);
+      tm.arc.material.color.setHex(col); tm.arc.visible = prog > 0.001;
+    }
+    tm.arc.material.opacity = running ? 1 : 0.4;
+    tm.digits.userData.set(mm(Math.ceil(left)), !running ? '#bdb59f' : left <= 10 ? '#ff6b6b' : left <= 30 ? '#ffb347' : '#ffffff');
+    const warn = running && left <= 10 && !tm.noWarn;
+    tm.cap.userData.set(warn ? 'TEMPO ACABANDO' : running ? runCap : idleCap, warn ? '#ff6b6b' : null);
+  };
+
   A.clear = () => {
     if (!A.group) return;
     A.group.traverse((o) => { o.geometry?.dispose?.(); if (o.material) { o.material.dispose?.(); } });
@@ -637,13 +692,8 @@ async function startArena(adv) {
     add(g, new T.Mesh(new T.RingGeometry(30, 33, 64), mat(GOLD, { opacity: .9 })), lx, yA, 12);
     P.l.glow = add(g, new T.Mesh(new T.RingGeometry(33.5, 37, 64), mat(GOLD, { opacity: 0, blending: T.AdditiveBlending })), lx, yA, 11);
     label(g, lx, yName, 150, 14, '700 12px Georgia, serif', '#f6f0df').userData.set(String(adv.name || 'Você'));
-    // cronômetro da fala
-    const yT = -35;
-    add(g, new T.Mesh(new T.CircleGeometry(19, 48), mat(INK, { opacity: .6 })), lx, yT, 9);
-    add(g, new T.Mesh(new T.RingGeometry(19, 22, 64), mat(GOLD, { opacity: .18 })), lx, yT, 10);
-    P.l.arc = add(g, new T.Mesh(new T.RingGeometry(19, 22, 64, 1, 0, 6.2831), mat(GOLD, { opacity: .9 })), lx, yT, 11);
-    P.l.digits = label(g, lx, yT + 1, 44, 18, '700 14px system-ui, sans-serif', '#ffffff');
-    P.l.cap = label(g, lx, -66, 120, 12, '700 9px system-ui, sans-serif', '#d9b45a');
+    // cronômetro da fala do participante
+    P.l = { ...P.l, ...mkTimer(g, lx, -35, '#d9b45a'), noWarn: true };
 
     // ----- oponente (direita): disco com silhueta de sombra
     const ST_W = { stencilWrite: true, stencilRef: 1, stencilFunc: T.AlwaysStencilFunc, stencilZPass: T.ReplaceStencilOp };
@@ -668,8 +718,7 @@ async function startArena(adv) {
     P.r.glow = add(g, new T.Mesh(new T.RingGeometry(33.5, 37, 64), mat(0x9fb4ff, { opacity: 0, blending: T.AdditiveBlending })), rx, yA, 11);
     label(g, rx, yName, 150, 14, '700 12px Georgia, serif', '#f6f0df').userData.set(adv.persona?.curto || 'Oponente');
     label(g, rx, -16, 150, 12, '400 10px system-ui, sans-serif', '#c9c2b0').userData.set(adv.persona?.titulo || 'ateu');
-    P.r.bars = []; for (let i = 0; i < 9; i++) P.r.bars.push(add(g, new T.Mesh(new T.PlaneGeometry(4, 1), mat(0x9fb4ff, { opacity: .85 })), rx - 28 + i * 7, -41, 10));
-    P.r.cap = label(g, rx, -66, 120, 12, '700 9px system-ui, sans-serif', '#9fb4ff');
+    P.r = { ...P.r, ...mkTimer(g, rx, -35, '#9fb4ff') };   // cronômetro da fala do oponente
     A.P = P; A.lastProg = -1; A.lastCol = -1;
   };
 
@@ -698,40 +747,30 @@ async function startArena(adv) {
     } catch (_) {}
   })();
 
-  const mm = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const frame = (ts) => {
     if (A.dead) return; A.raf = requestAnimationFrame(frame);
     const a = S.adv, P = A.P; if (!a || !P || document.hidden) return;
     const t = ts / 1000, now = Date.now(), speaking = masterSpeaking(a.A);
     const lvl = parseFloat(g$('#cpOrb').style.getPropertyValue('--lvl')) || 0;
-    const running = !!a.utStart && !speaking && !a.concluded;
-    const left = running ? Math.max(0, DEBATE_TURN_MAX_S - (now - a.utStart) / 1000) : DEBATE_TURN_MAX_S;
-    const prog = left / DEBATE_TURN_MAX_S, secs = Math.ceil(left);
-    const col = !running ? GOLD : left <= 10 ? RED : left <= 30 ? ORANGE : GOLD;
-    // cronômetro
-    if (Math.abs(prog - A.lastProg) > 0.003 || col !== A.lastCol) {
-      A.lastProg = prog; A.lastCol = col;
-      const len = Math.max(0.0001, prog * Math.PI * 2);
-      P.l.arc.geometry.dispose(); P.l.arc.geometry = new T.RingGeometry(19, 22, 64, 1, Math.PI / 2 - len, len);
-      P.l.arc.material.color.setHex(col); P.l.arc.visible = prog > 0.001;
-    }
-    P.l.arc.material.opacity = running ? 1 : 0.4;
-    const dcol = !running ? '#bdb59f' : left <= 10 ? '#ff6b6b' : left <= 30 ? '#ffb347' : '#ffffff';
-    P.l.digits.userData.set(mm(secs), dcol);
-    P.l.cap.userData.set(running ? (left <= 10 ? 'TEMPO ACABANDO' : 'FALANDO') : 'SEU TEMPO', running && left <= 10 ? '#ff6b6b' : '#d9b45a');
+    const oppTalk = speaking && a.role === 'oponente', medTalk = speaking && !oppTalk;
+    const run = !!a.utStart && !speaking && !a.concluded;
+    const left = run ? Math.max(0, DEBATE_TURN_MAX_S - (now - a.utStart) / 1000) : DEBATE_TURN_MAX_S;
+    updTimer(P.l, run, left, 'SEU TEMPO', '');   // com o timer rodando, o botão ocupa o lugar da legenda
+    if (btn.hidden === run) btn.hidden = !run;
+    const runO = oppTalk && !!a.oppStart;
+    const leftO = runO ? Math.max(0, DEBATE_TURN_MAX_S - (now - a.oppStart) / 1000) : DEBATE_TURN_MAX_S;
+    updTimer(P.r, runO, leftO, medTalk ? 'MEDIADOR FALA' : 'AGUARDANDO', 'FALANDO');
     // participante: brilho segue o microfone quando é a vez dele
     const mine = !speaking;
     P.l.glow.material.opacity = mine ? clamp(0.2 + lvl * 0.9, 0, 1) : 0;
     P.l.glow.scale.setScalar(1 + (mine ? lvl * 0.14 : 0));
     P.l.border.material.opacity = mine ? 0.75 : 0.22;
-    // oponente: pulsa e mexe as barras quando a IA fala
-    P.r.glow.material.opacity = speaking ? 0.35 + 0.3 * Math.abs(Math.sin(t * 5)) : 0;
-    P.r.glow.scale.setScalar(1 + (speaking ? 0.05 * Math.abs(Math.sin(t * 5)) : 0));
-    P.r.border.material.opacity = speaking ? 0.75 : 0.22;
+    // oponente: pulsa quando é ELE quem fala (não o mediador)
+    P.r.glow.material.opacity = oppTalk ? 0.35 + 0.3 * Math.abs(Math.sin(t * 5)) : 0;
+    P.r.glow.scale.setScalar(1 + (oppTalk ? 0.05 * Math.abs(Math.sin(t * 5)) : 0));
+    P.r.border.material.opacity = oppTalk ? 0.75 : medTalk ? 0.4 : 0.22;
     P.r.sil.position.y = 39 + Math.sin(t * 1.4) * 0.7;
-    P.r.sil.rotation.z = speaking ? Math.sin(t * 2.2) * 0.035 : 0;
-    P.r.bars.forEach((b, i) => { const h = speaking ? 3 + 19 * (0.25 + 0.75 * Math.abs(Math.sin(t * 7 + i * 1.3) * Math.cos(t * 3.1 + i))) : 3; b.scale.y = h; b.material.opacity = speaking ? 0.9 : 0.35; });
-    P.r.cap.userData.set(speaking ? 'FALANDO' : 'OUVINDO VOCÊ');
+    P.r.sil.rotation.z = oppTalk ? Math.sin(t * 2.2) * 0.035 : 0;
     renderer.render(scene, cam);
   };
   A.raf = requestAnimationFrame(frame);
@@ -758,6 +797,7 @@ function enterStage() {
     const open = !(A.micMuted || A.endMute || (!A.headphones && masterSpeaking(A)));     // sem eco: não ouve enquanto a IA fala
     recGate(adv.rec, open);
     if (!open) return;
+    if (adv.mode === 'ateu' && !adv.concluded) voiceTrack(adv, e.data, ratio);
     const f = e.data, outLen = Math.floor(f.length / ratio);
     for (let i = 0; i < outLen; i++) { const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio)); let sum = 0; for (let j = a; j < b && j < f.length; j++) sum += f[j]; A.acc.push(sum / (b - a)); }
     while (A.acc.length >= SEND_CHUNK) sendAudio(b64FromFloats(A.acc.splice(0, SEND_CHUNK)));
@@ -809,7 +849,8 @@ function advTick() {
   const t = g$('#cpTimer'); t.classList.toggle('warn', left <= WARN_AT_S * 1000 && left > END_AT_S * 1000); t.classList.toggle('crit', left <= END_AT_S * 1000);
   if (adv.mode === 'ateu' && !adv.concluded && adv.utStart && !masterSpeaking(adv.A) && !adv.toolBusy) {
     const now = Date.now();
-    if (now - adv.utStart > DEBATE_TURN_MAX_S * 1000) endUserTurn(adv, 'timeout');
+    if (now - (adv.lastVoiceAt || 0) > 5500) { adv.utStart = 0; adv.vScore = 0; adv.doneSaidAt = 0; }   // a vez acabou por silêncio
+    else if (now - adv.utStart > DEBATE_TURN_MAX_S * 1000) endUserTurn(adv, 'timeout');
     else if (adv.doneSaidAt && now - adv.doneSaidAt > 1500 && now - adv.lastPlayerAt > 1500) endUserTurn(adv, 'declared');
   }
   silenceCheck(adv, left); syncFinishUI();

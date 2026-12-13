@@ -498,13 +498,18 @@ function detectRole(adv) {
 // debate: rede de segurança. Se o turno da IA terminou logo depois de o mediador ceder a palavra ao OPONENTE
 // (que também é a IA), o app manda a IA continuar, em vez de deixar a vez parada.
 function checkHandoff(adv) {
-  if (adv.mode !== 'ateu' || adv.concluded || adv.finished || adv.ending || adv.forced || adv.role !== 'oponente') return;
-  if (normTxt(adv.masterBuf).length - (adv.oppMarkEnd || 0) > 60 || (adv.nudges || 0) >= 2) return;
-  adv.nudges = (adv.nudges || 0) + 1;
+  if (adv.mode !== 'ateu') return;
+  // espera ~1,2 s: a transcrição de saída pode chegar DEPOIS do fim do áudio/turnComplete
   setTimeout(() => {
-    if (S.adv !== adv || adv.finished || !adv.turnDone || masterSpeaking(adv.A) || adv.utStart) return;
+    if (S.adv !== adv || adv.finished || adv.ending || adv.forced || adv.concluded) return;
+    if (!adv.turnDone || masterSpeaking(adv.A) || adv.utStart || !adv.masterBuf) return;
+    detectRole(adv);
+    if (adv.role !== 'oponente') return;
+    if (normTxt(adv.masterBuf).length - (adv.oppMarkEnd || 0) > 60 || (adv.nudges || 0) >= 2) return;
+    adv.nudges = (adv.nudges || 0) + 1;
+    console.info('[cenarios] vez cedida ao oponente sem fala: enviando CONTINUE', adv.nudges);
     sendText('[SISTEMA] CONTINUE: o mediador acabou de ceder a palavra a ' + (adv.persona?.curto || 'ao debatedor') + ', que é interpretado por você (IA), não pela pessoa. Fale AGORA como ' + (adv.persona?.curto || 'o debatedor') + ', cumprindo o que o mediador pediu, e termine devolvendo a palavra à pessoa pelas fórmulas fixas.');
-  }, 400);
+  }, 1200);
 }
 // debate: o participante declarou que terminou a fala (só vale no FINAL do que foi dito)
 const DONE_SAY_RE = /(\bterminei\b|\bconclu[ií]\s+(a\s+|minha\s+)?(fala|declara[çc][ãa]o|resposta|considera[çc][õo]es)|(?:^|[\s.,!?])(é|era)\s+isso(\s+a[ií]|\s+mesmo)?|\bencerro\s+(a\s+|minha\s+)?(fala|resposta)|\bpasso\s+a\s+palavra|\bpode\s+passar\s+a\s+palavra)[\s.!,]*$/i;
@@ -788,6 +793,7 @@ async function startArena(adv) {
     renderer.render(scene, cam);
   };
   A.raf = requestAnimationFrame(frame);
+  console.info('[cenarios] arena do debate ativa (build com trava de passagem de palavra)');
 }
 
 function closeStage() { stopArena(); g$('#cenaPalco').classList.remove('open'); document.body.classList.remove('instage'); }

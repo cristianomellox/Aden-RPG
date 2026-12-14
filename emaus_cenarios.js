@@ -22,6 +22,33 @@ const mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return Strin
 const nf = (n) => Number(n || 0).toLocaleString('pt-BR');
 
 // ---------- episódios bíblicos (mesmos ids do emaus-token.ts; sem Evangelhos e Apocalipse) ----------
+const FE_DESC = {
+  n_pentecostes: 'O Espírito Santo desce sobre os discípulos em Jerusalém, e Pedro prega a uma multidão de várias nações.',
+  n_coxo: 'Pedro e João curam um homem coxo à porta do Templo e passam a ser interrogados pelas autoridades.',
+  n_ananias_safira: 'A igreja vive em generosidade, mas um casal mente sobre uma oferta e enfrenta um juízo solene.',
+  n_apostolos_preso: 'Os apóstolos são presos por pregar, libertados por um anjo e voltam a ensinar no Templo.',
+  n_estevao: 'Estêvão, cheio do Espírito, defende a fé diante do Sinédrio e se torna o primeiro mártir.',
+  n_filipe_eunuco: 'Filipe encontra um oficial etíope lendo Isaías na estrada de Gaza e lhe explica o evangelho.',
+  n_saulo_damasco: 'O perseguidor Saulo encontra Jesus, e Ananias é enviado, com receio, para orar por ele em Damasco.',
+  n_tabita: 'Pedro vai a Jope, onde a discípula Tabita morreu, e ora por ela diante das viúvas que a choram.',
+  n_cornelio: 'Um centurião romano e Pedro recebem visões, e o evangelho chega aos gentios em Cesareia.',
+  n_pedro_prisao: 'Pedro é preso por Herodes, a igreja ora por ele e um anjo o liberta da prisão.',
+  n_chipre: 'Paulo e Barnabé pregam em Chipre, e Paulo confronta o mágico Elimas diante do procônsul.',
+  n_listra: 'Em Listra, uma cura causa tumulto, o povo quer adorar Paulo e Barnabé, e logo depois Paulo é apedrejado.',
+  n_concilio: 'A igreja se reúne em Jerusalém para decidir se os gentios precisam seguir a lei de Moisés.',
+  n_filipos: 'Paulo e Silas são presos, cantam à meia-noite, um terremoto abre as portas e o carcereiro crê.',
+  n_bereia: 'Paulo prega em Tessalônica, enfrenta oposição e, em Bereia, os judeus examinam as Escrituras todos os dias.',
+  n_atenas: 'Paulo discursa diante dos filósofos no Areópago, partindo do altar ao "Deus desconhecido".',
+  n_corinto: 'Paulo trabalha com Priscila e Áquila, prega em Corinto e é encorajado pelo Senhor numa visão.',
+  n_efeso: 'O evangelho abala o comércio de ídolos em Éfeso, e os ourives provocam um grande tumulto no teatro.',
+  n_eutico: 'Paulo prolonga um sermão noturno em Trôade, um jovem cai da janela e é restaurado à vida.',
+  n_mileto: 'Paulo se despede em lágrimas dos presbíteros de Éfeso, que o acompanham até o navio.',
+  n_jerusalem_preso: 'Paulo é agarrado no Templo, preso pelos romanos e fala ao povo e ao Sinédrio.',
+  n_agripa: 'Paulo testemunha a sua fé diante do governador Félix, do governador Festo e do rei Agripa.',
+  n_naufragio: 'Uma tempestade violenta, dias à deriva e o naufrágio em Malta, onde todos se salvam.',
+  n_roma: 'Paulo chega a Roma como prisioneiro e, mesmo preso, recebe visitas e anuncia o reino de Deus.',
+  n_onesimo: 'Paulo escreve a Filemom pedindo que receba de volta Onésimo, o escravo fugitivo, como irmão.',
+};
 const FE = [
   ["n_pentecostes", "O Dia de Pentecostes em Jerusalém", "Atos 2", "nt"],
   ["n_coxo", "A Cura do Coxo na Porta Formosa", "Atos 3–4", "nt"],
@@ -48,8 +75,37 @@ const FE = [
   ["n_naufragio", "A Tempestade e o Naufrágio de Paulo em Malta", "Atos 27–28:10", "nt"],
   ["n_roma", "Paulo Prisioneiro em Roma", "Atos 28:11–31", "nt"],
   ["n_onesimo", "Onésimo, o Escravo Fugitivo, e a Carta a Filemom", "Filemom 1", "nt"]
-].map(([id, name, ref, sec]) => ({ id, name, ref, sec }));
+].map(([id, name, ref, sec]) => ({ id, name, ref, sec, desc: FE_DESC[id] || '' }));
 const FE_BY_ID = Object.fromEntries(FE.map((t) => [t.id, t]));
+
+
+// ---------- DEBATES (lista, descrições e lados) ----------
+const DEB_COLORS = ['#e0a53c', '#5aa8ff', '#4cc27a', '#c77dff', '#ff7a6b'];
+const DEBATES = [
+  { id: 'arm_cal', title: 'Arminianismo vs Calvinismo', color: DEB_COLORS[0],
+    desc: 'Um dos debates mais antigos e intensos da teologia cristã sobre como a salvação acontece. Os calvinistas ensinam que Deus escolhe soberanamente quem será salvo, sem condição prévia, e que a sua graça é eficaz e irresistível. Os arminianos ensinam que Deus oferece a salvação a todos, que a eleição leva em conta a fé que ele prevê e que o ser humano, ajudado pela graça, pode responder, resistir e até se afastar. Está em jogo como a soberania de Deus e a responsabilidade humana se relacionam.',
+    lados: [
+      { id: 'a', nome: 'Arminianismo', sub: 'Deus oferece a salvação a todos, e a pessoa, capacitada pela graça, responde livremente.' },
+      { id: 'b', nome: 'Calvinismo', sub: 'Deus elege soberanamente quem será salvo, e a sua graça chama eficazmente os eleitos.' } ] },
+  { id: 'trin_uni', title: 'Trinitarismo vs Unicismo', color: DEB_COLORS[1],
+    desc: 'Debate sobre quem é Deus. O trinitarismo, posição histórica da maioria dos cristãos, ensina que há um só Deus que existe eternamente em três pessoas distintas: Pai, Filho e Espírito Santo. O unicismo (ou "somente Jesus") ensina que há um só Deus e uma só pessoa, que se manifesta de modos diferentes como Pai, Filho e Espírito Santo, sendo Jesus o nome em que tudo se revela. O debate passa por textos como Deuteronômio 6:4, Mateus 28:19, João 1 e Atos 2:38.',
+    lados: [
+      { id: 'a', nome: 'Trinitarismo', sub: 'Um só Deus em três pessoas distintas: Pai, Filho e Espírito Santo.' },
+      { id: 'b', nome: 'Unicismo', sub: 'Um só Deus, uma só pessoa, manifestado como Pai, Filho e Espírito Santo.' } ] },
+  { id: 'pre_pos', title: 'Pré-tribulacionismo vs Pós-tribulacionismo', color: DEB_COLORS[2],
+    desc: 'Debate sobre o momento em que Jesus vem buscar a sua igreja em relação à grande tribulação. Para o pré-tribulacionismo, a igreja é arrebatada antes da tribulação e livrada dela. Para o pós-tribulacionismo, a igreja passa pela tribulação e é arrebatada na volta gloriosa de Cristo, depois dela. A discussão envolve Daniel 9, Mateus 24, 1 Tessalonicenses 4 e 5, 2 Tessalonicenses 2 e o Apocalipse, e toca na esperança e na vigilância da igreja.',
+    lados: [
+      { id: 'a', nome: 'Pré-tribulacionismo', sub: 'A igreja é arrebatada antes da grande tribulação e livrada da ira.' },
+      { id: 'b', nome: 'Pós-tribulacionismo', sub: 'A igreja passa pela tribulação e é arrebatada na volta gloriosa de Cristo.' } ] },
+  { id: 'ces_con', title: 'Cessacionismo vs Continuísmo', color: DEB_COLORS[3],
+    desc: 'Debate sobre os dons sobrenaturais do Espírito Santo, como profecia, línguas e cura. O cessacionismo defende que os dons de revelação e de sinais cessaram com a era dos apóstolos, quando a Bíblia ficou completa, embora Deus ainda possa agir e curar. O continuísmo defende que todos os dons continuam até a volta de Cristo, sempre sob a autoridade da Escritura e avaliados pela igreja. Textos centrais: 1 Coríntios 12 a 14, Efésios 2 e 4, Hebreus 2 e Joel 2.',
+    lados: [
+      { id: 'a', nome: 'Cessacionismo', sub: 'Os dons de revelação e de sinais cessaram com a era apostólica e o cânon completo.' },
+      { id: 'b', nome: 'Continuísmo', sub: 'Todos os dons do Espírito continuam até a volta de Cristo, sob a Escritura.' } ] },
+  { id: 'ateu', title: 'Debate com ateu', color: DEB_COLORS[4], lados: null,
+    desc: 'Debate sobre a fé cristã e a crença em Deus e em Jesus contra um ateu inteligente e educado, de uma linha diferente a cada sessão. Você defende a fé, e o oponente apresenta as objeções do ateísmo, como o problema do mal, o ocultamento de Deus, a moral sem Deus e a confiabilidade da Bíblia. Se os seus argumentos forem sólidos, o debate pode terminar de formas surpreendentes.' },
+];
+const DEB_BY_ID = Object.fromEntries(DEBATES.map((d) => [d.id, d]));
 
 const MODES = {
   biblico: {
@@ -59,8 +115,8 @@ const MODES = {
     hintMs: 10000, silMs: 30000,
   },
   ateu: {
-    title: 'Debate Com Ateu', who: 'Ateu', ic: 'debate',
-    desc: 'Debata com um ateu sobre a Fé Cristã e sobre a crença em Deus e em Jesus.',
+    title: 'Debates', who: 'Oponente', ic: 'debate',
+    desc: 'Escolha um tema e debate por voz com um oponente de IA, conduzido por um mediador, com tempo para cada lado, perguntas, réplicas e considerações finais.',
     labels: ['Firmeza', 'Argumentação', 'Persuasão', 'Postura'],
     hintMs: 15000, silMs: 40000,
   },
@@ -171,6 +227,7 @@ async function openLobby(mode) {
   g$('#clDesc').textContent = M.desc;
   g$('#clPhonesWrap').hidden = false;
   g$('#clPhones').checked = (typeof LS !== 'undefined' && LS.get('emaus.cena.phones') === '1');
+  g$('#cenaLobby').classList.toggle('deb', S.mode === 'ateu');
   g$('#clBody').innerHTML = '<div class="spin"></div>';
   g$('#clStart').hidden = true;
   await refreshLobby(true);
@@ -183,6 +240,10 @@ async function refreshLobby(force) {
   btn.hidden = true;
   if (!st) { body.innerHTML = '<p class="cl-sub">Não foi possível carregar agora. Verifique sua conexão.</p>'; return; }
   const sl = st.slot, M = MODES[S.mode];
+  if (!sl && S.mode === 'ateu') {
+    body.innerHTML = `<p class="cl-sub">Escolha o tema do debate. Sessão de até ${st.session_minutes} minutos, por voz, valendo até <b>${st.max_points} pontos</b> no ranking do mês. Você tem uma tentativa por dia.</p><div class="lvlist deblist" id="debList">${DEBATES.map((d) => `<button type="button" class="lvc" data-deb="${d.id}" style="--lc:${d.color}"><span class="lvn">${esc(d.title)}</span><span class="lvd cl2">${esc(d.desc)}</span></button>`).join('')}</div>`;
+    return;
+  }
   if (!sl) {
     body.innerHTML = `<p class="cl-sub">Sessão de até ${st.session_minutes} minutos, por voz. Valendo até <b>${st.max_points} pontos</b> no ranking do mês. Você tem uma tentativa por dia.</p>`;
     btn.hidden = false; btn.textContent = 'Iniciar';
@@ -210,6 +271,47 @@ async function releaseStuck(slotId) {
   finally { S.releasing = null; }
 }
 
+
+// ---------------------------------------------------------------------
+// MODAL DO DEBATE (descrição completa + escolha do lado a defender)
+// ---------------------------------------------------------------------
+let DM = { id: null, lado: null };
+function ensureDebModal() {
+  if (g$('#debModal')) return;
+  document.body.insertAdjacentHTML('beforeend', `<div class="ov dm-ov" id="debModal"><div class="dm" role="dialog" aria-modal="true" aria-labelledby="dmTitle">
+    <div class="pht"><span id="dmTitle"></span><button id="dmNo" aria-label="Fechar"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="dm-body"><p class="dm-desc" id="dmDesc"></p><div class="dm-sides" id="dmSides"></div><p class="dm-hint" id="dmHint"></p></div>
+    <div class="dm-bar"><button class="btn" id="dmGo" disabled>Continuar</button></div></div></div>`);
+  g$('#dmNo').onclick = closeDebModal;
+  g$('#debModal').addEventListener('click', (e) => { if (e.target.id === 'debModal') closeDebModal(); });
+  g$('#dmSides').addEventListener('click', (e) => { const b = e.target.closest('.dm-side'); if (b) pickLado(b.dataset.lado); });
+  g$('#dmGo').onclick = () => {
+    const d = DEB_BY_ID[DM.id]; if (!d || S.adv || S.starting) return;
+    if (d.lados && !DM.lado) return;
+    try { LS.set('emaus.cena.phones', g$('#clPhones').checked ? '1' : '0'); } catch (_) {}
+    closeDebModal();
+    begin('ateu', null, d.lados ? { debate: d.id, lado: DM.lado } : null);
+  };
+}
+function openDebModal(id) {
+  const d = DEB_BY_ID[id]; if (!d) return; ensureDebModal(); DM = { id, lado: null };
+  g$('#dmTitle').textContent = d.title; g$('#dmDesc').textContent = d.desc;
+  g$('#dmSides').hidden = !d.lados;
+  g$('#dmSides').innerHTML = d.lados ? d.lados.map((l) => `<button type="button" class="dm-side" data-lado="${l.id}" aria-pressed="false"><i></i><b>${esc(l.nome)}</b><small>${esc(l.sub)}</small></button>`).join('') : '';
+  g$('#dmHint').textContent = d.lados ? 'Escolha a posição que você vai defender. O seu oponente defenderá a outra.' : '';
+  g$('#dmGo').textContent = d.lados ? 'Continuar' : 'Iniciar'; g$('#dmGo').disabled = !!d.lados;
+  g$('#debModal').classList.add('open'); g$('.dm-body').scrollTop = 0;
+}
+function pickLado(l) {
+  const d = DEB_BY_ID[DM.id]; if (!d || !d.lados) return;
+  DM.lado = DM.lado === l ? null : l;
+  g$('#dmSides').querySelectorAll('.dm-side').forEach((b) => { const on = b.dataset.lado === DM.lado; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  const me = d.lados.find((x) => x.id === DM.lado), opp = d.lados.find((x) => x.id !== DM.lado);
+  g$('#dmHint').innerHTML = me ? `Você defenderá <b>${esc(me.nome)}</b>. O seu oponente defenderá <b>${esc(opp.nome)}</b>.` : 'Escolha a posição que você vai defender. O seu oponente defenderá a outra.';
+  g$('#dmGo').disabled = !me;
+}
+function closeDebModal() { g$('#debModal')?.classList.remove('open'); }
+
 // ---------------------------------------------------------------------
 // SELETOR DE EPISÓDIO (Reviver Momentos Bíblicos): sem "me surpreenda"; se não escolher, o app sorteia
 // ---------------------------------------------------------------------
@@ -219,7 +321,7 @@ function renderPick() {
   [['nt', 'Novo Testamento']].forEach(([sec, title]) => {
     const items = FE.filter((t) => t.sec === sec && (!q || norm(t.name + ' ' + t.ref).includes(q)));
     if (!items.length) return;
-    h += `<div class="cpk-sec">${title}</div>` + items.map((t) => `<button type="button" class="cpk-opt${S.pickSel === t.id ? ' sel' : ''}" data-id="${t.id}"><i></i><span>${esc(t.name)}<small>${esc(t.ref)}</small></span></button>`).join('');
+    h += `<div class="cpk-sec">${title}</div>` + items.map((t, i) => `<button type="button" class="lvc cpk-card${S.pickSel === t.id ? ' sel' : ''}" data-id="${t.id}" style="--lc:${['#4cc27a', '#5aa8ff', '#f0b43c'][i % 3]}"><span class="lvn">${esc(t.name)}</span><span class="lvr">${esc(t.ref)}</span><span class="lvd">${esc(t.desc)}</span></button>`).join('');
   });
   box.innerHTML = h || '<p class="cl-sub" style="text-align:center">Nenhum episódio encontrado.</p>';
   box.scrollTop = keep;
@@ -298,6 +400,11 @@ const MARKS = {
     { at: 1200, text: '[SISTEMA] MARCO (20 min), NÃO responda falando agora; aplique na sua próxima fala: leve o episódio ao seu desfecho nos próximos minutos, exatamente como no relato; depois chame scene_complete e inicie a conversa final.' },
     { at: 1380, text: '[SISTEMA] MARCO (23 min), NÃO responda falando agora; aplique na sua próxima fala: se o episódio ainda não terminou, conclua-o AGORA, fiel ao relato, para sobrar tempo da conversa final.' },
   ],
+  teo: [
+    { at: 300, text: '[SISTEMA] MARCO (5 min), NÃO responda falando agora; aplique na sua próxima fala: o debate já deve ter passado das declarações iniciais e das primeiras perguntas do mediador; conduza as perguntas cruzadas entre os debatedores, com réplica e tréplica, alternando quem pergunta.' },
+    { at: 900, text: '[SISTEMA] MARCO (15 min), NÃO responda falando agora; aplique na sua próxima fala: o debate deve estar no bloco temático; ninguém muda de posição (não há conversão neste debate). Mantenha o equilíbrio de perguntas entre os debatedores.' },
+    { at: 1320, text: '[SISTEMA] MARCO (22 min), NÃO responda falando agora; aplique na sua próxima fala: o mediador deve caminhar para as considerações finais; se ainda não houve resultado, declare-o (scene_complete) antes da consideração final do debatedor, até o minuto 26.' },
+  ],
   ateu: [
     { at: 300, text: '[SISTEMA] MARCO (5 min), NÃO responda falando agora; aplique na sua próxima fala: o debate já deve ter passado das declarações iniciais e das perguntas do mediador; conduza as perguntas cruzadas entre os debatedores, com réplica e tréplica.' },
     { at: 900, text: '[SISTEMA] MARCO (15 min), NÃO responda falando agora; aplique na sua próxima fala: o debate deve estar no bloco temático; a conversão já é possível, mas só se os critérios foram cumpridos (três linhas distintas e boas respostas às duas melhores objeções do debatedor). Se não, continue firme e justo.' },
@@ -312,27 +419,27 @@ function newAdv(ctx, A, sdk) {
     endMs: startMs + ctx.session_minutes * 60000, totalMs: ctx.session_minutes * 60000,
     session: null, handle: null, reconnects: 0, opened: false, gotMsg: false,
     warned: false, forced: false, finished: false, closing: false, connected: false, reconnecting: false,
-    name: ctx.name, treat: ctx.treat || '', tema: ctx.tema || null, persona: ctx.ateu || null,
+    name: ctx.name, treat: ctx.treat || '', tema: ctx.tema || null, persona: ctx.ateu || null, debate: (ctx.ateu && ctx.ateu.debate) || null,
     concluded: false, resultado: null, playerEnd: false, playerEndAt: 0, endSaidAt: 0,
     turnDone: true, toolBusy: false, lastPlayerAt: 0, utStart: 0, doneSaidAt: 0, holdMicUntil: 0, notes: [], pendingAudio: [], marks: {},
     masterBuf: '', youBuf: '', newTurn: true, hist: [], timer: null, raf: null, wake: null,
   };
 }
 
-async function begin(mode, tema) {
+async function begin(mode, tema, extra) {
   if (S.starting || S.adv) return; S.starting = true;
-  try { await _begin(mode, tema); } finally { S.starting = false; }
+  try { await _begin(mode, tema, extra); } finally { S.starting = false; }
 }
 
-async function _begin(mode, tema) {
+async function _begin(mode, tema, extra) {
   const M = MODES[mode]; let A = null, ctx = null;
   closePick();
   busy(true, 'Preparando o microfone…');
   try {
     A = await initAudio();                              // 1º: microfone (se negar, a tentativa do dia não é gasta)
     A.headphones = g$('#clPhones').checked;
-    busy(true, mode === 'ateu' ? 'Chamando o ateu…' : 'Chamando o Narrador…');
-    ctx = await callFn({ action: 'start', mode, fe: { tema: tema || null } });
+    busy(true, mode === 'ateu' ? (extra?.debate ? 'Chamando o oponente…' : 'Chamando o ateu…') : 'Chamando o Narrador…');
+    ctx = await callFn({ action: 'start', mode, fe: { tema: tema || null, ...(extra || {}) } });
     S.offset = ctx.now ? new Date(ctx.now).getTime() - Date.now() : 0;
     const sdk = await import(GENAI_URL);
     S.adv = newAdv(ctx, A, sdk);
@@ -392,7 +499,7 @@ async function connectLive(isRetry) {
     sendText(recapText(adv, speech));
   } else {
     sendText(adv.mode === 'ateu'
-      ? '[SISTEMA] INICIAR. Abra o debate como MEDIADOR, de forma humana e variada (acolha o público, apresente os dois debatedores e o formato) e conceda a palavra ao participante, pelo nome, para a declaração inicial: por que ele(a) crê.'
+      ? '[SISTEMA] INICIAR. Abra o debate como MEDIADOR, de forma humana e variada (acolha o público, apresente os dois debatedores e o formato) e conceda a palavra ao participante, pelo nome, para a declaração inicial: ' + (adv.debate ? 'a posição que ele(a) defende (' + adv.debate.user.nome + ') e por que a defende, no debate "' + adv.debate.titulo + '".' : 'por que ele(a) crê.')
       : `[SISTEMA] INICIAR. EPISÓDIO: "${adv.tema?.nome}" (${adv.tema?.ref}). Siga a abertura do seu roteiro, de forma humana e diferente de sessões anteriores: boas-vindas calorosas chamando o participante pelo nome, a passagem para outra época, e o primeiro personagem em cena falando em primeira pessoa e já incluindo o participante. Não pergunte o nome, não pergunte como ele se sente e não liste opções.`);
   }
 }
@@ -564,7 +671,7 @@ async function onToolCall(calls) {
       if (c.name === 'scene_complete') {
         if (adv.concluded) out = { ok: true, aviso: 'Já registrado. Continue a conversa de fechamento.' };
         else {
-          adv.concluded = true; adv.concludedAt = Date.now(); adv.resultado = adv.mode === 'ateu' ? String(a.resultado || 'empate') : 'concluido'; syncFinishUI();
+          adv.concluded = true; adv.concludedAt = Date.now(); adv.resultado = adv.mode === 'ateu' ? (adv.debate && a.resultado === 'convertido' ? 'vencido' : String(a.resultado || 'empate')) : 'concluido'; syncFinishUI();
           out = { ok: true, instrucao: adv.mode === 'ateu'
             ? 'Resultado registrado. Agora comente o resultado e o debate com sinceridade, faça a despedida (30 a 45 segundos) e chame end_session. Não fique calado esperando e não retome o debate. Exceção: se a pessoa falar agora (por exemplo, para orar com você), responda com brevidade e então se despeça e encerre.'
             : 'Episódio concluído. Agora a CONVERSA FINAL com o personagem principal, dentro do que a Bíblia registra, sem novos episódios. NÃO encerre por conta própria: espere FINALIZAR, o pedido expresso da pessoa ou ENCERRAR.' };
@@ -807,7 +914,7 @@ function syncFinishUI() { const a = S.adv, b = g$('#cpFinish'); b.hidden = !fini
 function enterStage() {
   const adv = S.adv, M = MODES[adv.mode], A = adv.A;
   document.body.classList.add('instage'); g$('#cenaPalco').classList.add('open'); g$('#cenaPalco').dataset.mode = adv.mode;
-  g$('#cpTitle').innerHTML = `${esc(M.title)}<small>${adv.mode === 'biblico' && adv.tema ? esc(adv.tema.nome + ' · ' + adv.tema.ref) : (adv.persona ? 'com ' + esc(adv.persona.nome) + ' · ' + esc(adv.persona.titulo) : 'debate')}</small>`;
+  g$('#cpTitle').innerHTML = `${esc(adv.debate ? adv.debate.titulo : M.title)}<small>${adv.mode === 'biblico' && adv.tema ? esc(adv.tema.nome + ' · ' + adv.tema.ref) : (adv.persona ? 'com ' + esc(adv.persona.nome) + ' · ' + esc(adv.persona.titulo) : 'debate')}</small>`;
   g$('#cpMaster').textContent = ''; g$('#cpYou').textContent = '';
   g$('#cpPhones').setAttribute('aria-pressed', String(A.headphones)); g$('#cpMic').classList.remove('muted');
   setState('idle'); syncFinishUI();
@@ -875,7 +982,7 @@ function advTick() {
   }
   silenceCheck(adv, left); syncFinishUI();
   const el = elapsedS(adv);
-  for (const m of MARKS[adv.mode]) if (!adv.marks[m.at] && el >= m.at && left > WARN_AT_S * 1000) { adv.marks[m.at] = true; if (!adv.concluded) queueNote(adv, m.text, false); }
+  for (const m of MARKS[adv.debate ? 'teo' : adv.mode]) if (!adv.marks[m.at] && el >= m.at && left > WARN_AT_S * 1000) { adv.marks[m.at] = true; if (!adv.concluded) queueNote(adv, m.text, false); }
   if (!adv.warned && left <= WARN_AT_S * 1000) {
     adv.warned = true;
     queueNote(adv, adv.mode === 'ateu'
@@ -937,14 +1044,14 @@ async function finishAdventure(payload, fallback, reason) {
   if (!fallback) { adv.ending = true; adv.A.endMute = true; await awaitMasterDone(adv); }
   const resultado = payload?.resultado || adv.resultado || null;
   const clientSeconds = adv.liveMs ? Math.round((Date.now() - adv.liveMs) / 1000) : null;
-  const meta = { mode: adv.mode, tema: adv.tema?.nome || '', treat: adv.treat, name: adv.name };
+  const meta = { mode: adv.mode, debate: adv.debate?.titulo || '', tema: adv.tema?.nome || '', treat: adv.treat, name: adv.name };
   let recRes = null;
   if (adv.rec) { try { recRes = await stopRecorder(adv.rec); } catch (_) {} }
   teardown(); S.adv = null; closeStage();
   const p = payload || { courage: 12, creativity: 12, resolution: 12, roleplay: 12, outcome: 'vitoria_parcial', chronicle: '' };
-  const pending = { slot_id: adv.slotId, detail: { courage: p.courage, creativity: p.creativity, resolution: p.resolution, roleplay: p.roleplay }, outcome: p.outcome, chronicle: p.chronicle, title: p.title || '', client_seconds: clientSeconds, boss: adv.mode === 'ateu' && resultado === 'convertido', resultado, reason: reason || (fallback ? 'fallback' : 'narrador'), meta };
+  const pending = { slot_id: adv.slotId, detail: { courage: p.courage, creativity: p.creativity, resolution: p.resolution, roleplay: p.roleplay }, outcome: p.outcome, chronicle: p.chronicle, title: p.title || '', client_seconds: clientSeconds, boss: adv.mode === 'ateu' && (adv.debate ? resultado === 'vencido' : resultado === 'convertido'), resultado, reason: reason || (fallback ? 'fallback' : 'narrador'), meta };
   try { localStorage.setItem(pendKey(adv.slotId), JSON.stringify(pending)); } catch (_) {}
-  if (recRes) sendRecording({ ...recRes, advType: adv.mode, title: p.title || '', outcome: p.outcome || '' }).catch(() => {});
+  if (recRes) sendRecording({ ...recRes, advType: adv.debate ? 'debate-' + adv.debate.id : adv.mode, title: p.title || '', outcome: p.outcome || '' }).catch(() => {});
   await submitFinish(pending);
 }
 async function submitFinish(pending) {
@@ -966,6 +1073,7 @@ async function submitFinish(pending) {
 const RES_NAMES = {
   biblico: { vitoria: 'Episódio concluído', vitoria_parcial: 'Episódio vivido em parte', fuga: 'Sessão interrompida', derrota: 'Sessão interrompida' },
   ateu: { convertido: 'O ateu se converteu!', vencido: 'Você venceu o debate', empate: 'Debate empatado', perdido: 'O ateu venceu o debate' },
+  teo: { vencido: 'Você venceu o debate', empate: 'Debate empatado', perdido: 'O oponente venceu o debate' },
 };
 const REASON_NOTE = {
   connection_lost: 'A conexão caiu e não voltou. A nota foi neutra; os pontos foram calculados pelo tempo jogado.',
@@ -977,11 +1085,12 @@ function countUp(e, to, ms) { const t0 = performance.now(); const step = (t) => 
 
 function showResult(r, pending) {
   const meta = pending.meta || {}, mode = meta.mode || 'biblico', M = MODES[mode], d = r.detail || {};
-  const title = mode === 'ateu' && pending.resultado && RES_NAMES.ateu[pending.resultado] ? RES_NAMES.ateu[pending.resultado] : RES_NAMES.biblico[r.outcome] || 'Sessão encerrada';
+  const RN = meta.debate ? RES_NAMES.teo : RES_NAMES.ateu;
+  const title = mode === 'ateu' && pending.resultado && RN[pending.resultado] ? RN[pending.resultado] : RES_NAMES.biblico[r.outcome] || 'Sessão encerrada';
   const bad = r.outcome === 'derrota' || r.outcome === 'fuga' || pending.resultado === 'perdido';
   const C = 2 * Math.PI * 56, keys = ['courage', 'creativity', 'resolution', 'roleplay'];
   g$('#rsIn').innerHTML = `
-    <div class="rs-eye">${esc(M.title)}</div>
+    <div class="rs-eye">${esc(meta.debate || M.title)}</div>
     <h2 class="rs-title ${bad ? 'bad' : ''}">${esc(title)}</h2>
     ${r.title ? `<p class="rs-adv">✧ ${esc(r.title)} ✧</p>` : ''}
     <div class="rs-ring"><svg viewBox="0 0 130 130" width="130" height="130"><circle cx="65" cy="65" r="56" fill="none" stroke="rgba(217,180,90,.22)" stroke-width="8"/><circle id="rsArc" cx="65" cy="65" r="56" fill="none" stroke="#f0d58a" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}" style="transition:stroke-dashoffset 1.6s cubic-bezier(.2,.8,.2,1);transform:rotate(-90deg);transform-origin:center"/></svg><div class="num"><span id="rsNum">0</span><small>NOTA</small></div></div>
@@ -1006,13 +1115,15 @@ function closeResult() { g$('#cenaRes').classList.remove('open'); S.status = nul
 // LIGAÇÕES (botões)
 // ---------------------------------------------------------------------
 function bind() {
+  { const e = g$('#cnAteu .pcn'); if (e) e.textContent = 'Debates'; }
+  g$('#clBody').addEventListener('click', (e) => { const b = e.target.closest('[data-deb]'); if (b && !S.adv && !S.starting) openDebModal(b.dataset.deb); });
   g$('#cnBiblico').onclick = () => window.Emaus.go('cenarios-biblico');
   g$('#cnAteu').onclick = () => window.Emaus.go('cenarios-ateu');
   g$('#clStart').onclick = () => { if (S.adv || S.starting) return; try { LS.set('emaus.cena.phones', g$('#clPhones').checked ? '1' : '0'); } catch (_) {} if (S.mode === 'biblico') openPick(); else begin('ateu', null); };
   g$('#cpkNo').onclick = closePick;
   g$('#cpkGo').onclick = () => begin('biblico', S.pickSel);
   g$('#cpkSearch').addEventListener('input', renderPick);
-  g$('#cpkList').addEventListener('click', (e) => { const b = e.target.closest('.cpk-opt'); if (!b) return; S.pickSel = S.pickSel === b.dataset.id ? null : b.dataset.id; renderPick(); });
+  g$('#cpkList').addEventListener('click', (e) => { const b = e.target.closest('.cpk-card'); if (!b) return; S.pickSel = S.pickSel === b.dataset.id ? null : b.dataset.id; renderPick(); });
   g$('#cpLeave').onclick = () => window.Emaus.back();
   g$('#cpMic').onclick = () => { const a = S.adv; if (!a) return; a.A.micMuted = !a.A.micMuted; g$('#cpMic').classList.toggle('muted', a.A.micMuted); g$('#cpMic').setAttribute('aria-pressed', String(a.A.micMuted)); setState(a.A.micMuted ? 'muted' : 'listening'); };
   g$('#cpPhones').onclick = () => { const a = S.adv; if (!a) return; a.A.headphones = !a.A.headphones; g$('#cpPhones').setAttribute('aria-pressed', String(a.A.headphones)); };

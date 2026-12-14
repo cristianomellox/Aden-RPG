@@ -240,6 +240,7 @@ async function refreshLobby(force) {
   btn.hidden = true;
   if (!st) { body.innerHTML = '<p class="cl-sub">Não foi possível carregar agora. Verifique sua conexão.</p>'; return; }
   const sl = st.slot, M = MODES[S.mode];
+  if (S.mode === 'ateu') g$('#clPhonesWrap').hidden = !!sl;
   if (!sl && S.mode === 'ateu') {
     body.innerHTML = `<p class="cl-sub">Escolha o tema do debate. Sessão de até ${st.session_minutes} minutos, por voz, valendo até <b>${st.max_points} pontos</b> no ranking do mês. Você tem uma tentativa por dia.</p><div class="lvlist deblist" id="debList">${DEBATES.map((d) => `<button type="button" class="lvc" data-deb="${d.id}" style="--lc:${d.color}"><span class="lvn">${esc(d.title)}</span><span class="lvd cl2">${esc(d.desc)}</span></button>`).join('')}</div>`;
     return;
@@ -598,8 +599,8 @@ function detectRole(adv) {
   const toMed = Math.max(
     last(new RegExp(`obrigad[oa],? ${C}`, 'g')),
     U ? last(new RegExp(`\\b${U}\\b[^.?!]{0,25}(a palavra e sua|sua vez|tem a palavra|com a palavra|pode responder|pode replicar)`, 'g')) : -1);
-  const role = toOpp > toMed ? 'oponente' : 'mediador';
-  adv.oppMarkEnd = role === 'oponente' ? toOpp : 0;
+  const role = (toOpp < 0 && toMed < 0) ? (adv.baseRole || 'mediador') : (toOpp > toMed ? 'oponente' : 'mediador');
+  adv.oppMarkEnd = role === 'oponente' ? Math.max(0, toOpp) : 0;
   if (role !== adv.role) { adv.role = role; adv.oppStart = role === 'oponente' ? Date.now() - 600 : 0; }
 }
 // debate: rede de segurança. Se o turno da IA terminou logo depois de o mediador ceder a palavra ao OPONENTE
@@ -611,9 +612,13 @@ function checkHandoff(adv) {
     if (S.adv !== adv || adv.finished || adv.ending || adv.forced || adv.concluded) return;
     if (!adv.turnDone || masterSpeaking(adv.A) || adv.utStart || !adv.masterBuf) return;
     detectRole(adv);
-    if (adv.role !== 'oponente') return;
-    if (normTxt(adv.masterBuf).length - (adv.oppMarkEnd || 0) > 60 || (adv.nudges || 0) >= 2) return;
-    adv.nudges = (adv.nudges || 0) + 1;
+    const text = normTxt(adv.masterBuf).trim(), cur = normTxt(adv.persona?.curto), usr = normTxt(String(adv.name || '').split(/\s+/)[0]);
+    const lastSent = text.split(/(?<=[.?!])\s+/).filter(Boolean).pop() || '';
+    // a última frase do mediador se dirige ao oponente (e não à pessoa) e não é só um agradecimento
+    const toOppLast = !!cur && lastSent.includes(cur) && !(usr && lastSent.includes(usr)) && !/obrigad[oa]/.test(lastSent);
+    const ceded = (adv.role === 'oponente' && text.length - (adv.oppMarkEnd || 0) <= 60) || toOppLast;
+    if (!ceded || (adv.nudges || 0) >= 2) return;
+    adv.nudges = (adv.nudges || 0) + 1; adv.pendingOpp = true;
     console.info('[cenarios] vez cedida ao oponente sem fala: enviando CONTINUE', adv.nudges);
     sendText('[SISTEMA] CONTINUE: o mediador acabou de ceder a palavra a ' + (adv.persona?.curto || 'ao debatedor') + ', que é interpretado por você (IA), não pela pessoa. Fale AGORA como ' + (adv.persona?.curto || 'o debatedor') + ', cumprindo o que o mediador pediu, e termine devolvendo a palavra à pessoa pelas fórmulas fixas.');
   }, 1200);
@@ -642,7 +647,9 @@ async function onLiveMessage(msg) {
         if (adv.masterBuf) adv.hist.push({ who: 'Você', text: adv.masterBuf.slice(-320) });
         if (adv.youBuf) adv.hist.push({ who: adv.name, text: adv.youBuf.trim().slice(-200) });
         if (adv.hist.length > 24) adv.hist.splice(0, adv.hist.length - 24);
-        adv.masterBuf = ''; adv.youBuf = ''; g$('#cpYou').textContent = ''; adv.newTurn = false; adv.role = 'mediador'; adv.oppStart = 0;
+        adv.masterBuf = ''; adv.youBuf = ''; g$('#cpYou').textContent = ''; adv.newTurn = false;
+        if (adv.pendingOpp) { adv.pendingOpp = false; adv.baseRole = 'oponente'; adv.role = 'oponente'; adv.oppStart = Date.now(); }   // continuação: quem fala agora é o oponente
+        else { adv.baseRole = 'mediador'; adv.role = 'mediador'; adv.oppStart = 0; }
       }
       adv.masterBuf += sc.outputTranscription.text;
       if (adv.mode === 'ateu') detectRole(adv);

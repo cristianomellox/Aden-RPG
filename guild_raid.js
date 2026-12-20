@@ -298,13 +298,33 @@ function loadBatchState() {
     }
 }
 
+// --- PLAYER DETAILS (1 chamada compartilhada por cachePlayerStats e loadInitialPlayerState) ---
+const RAID_COLUMNS = "id, current_floor, monster_health, initial_monster_health, starts_at, ends_at";
+const PLAYER_DETAILS_TTL_MS = 120000;
+let _raidPlayerDetails = null, _raidPlayerDetailsAt = 0, _raidPlayerDetailsPromise = null;
+async function getRaidPlayerDetails() {
+    if (!userId) return null;
+    if (_raidPlayerDetails && (Date.now() - _raidPlayerDetailsAt) < PLAYER_DETAILS_TTL_MS) return _raidPlayerDetails;
+    if (_raidPlayerDetailsPromise) return _raidPlayerDetailsPromise;
+    _raidPlayerDetailsPromise = (async () => {
+        try {
+            const { data, error } = await supabase.rpc("get_player_details_for_raid", { p_player_id: userId });
+            if (error || !data) return null;
+            _raidPlayerDetails = data;
+            _raidPlayerDetailsAt = Date.now();
+            return data;
+        } finally { _raidPlayerDetailsPromise = null; }
+    })();
+    return _raidPlayerDetailsPromise;
+}
+
 // --- PLAYER STATS CACHE ---
 async function cachePlayerStats() {
     if (playerStatsCache) return; 
     if (!userId) return;
     try {
-        const { data, error } = await supabase.rpc("get_player_details_for_raid", { p_player_id: userId });
-        if (data && !error) {
+        const data = await getRaidPlayerDetails();
+        if (data) {
             playerStatsCache = {
                 min_attack: Number(data.min_attack || 0),
                 attack: Number(data.attack || 0),
@@ -1322,20 +1342,23 @@ async function handleRaidCountdown(raidData) {
     countdownInterval = setInterval(updateTimer, 1000);
 }
 
-async function loadRaid() {
+async function loadRaid(prefetched = null) {
     if (!userGuildId) return;
     stopAllFloorMusic();
     isSwitchingFloors = false; 
 
     try {
-        const { data, error } = await supabase
-            .from("guild_raids")
-            .select("*")
-            .eq("guild_id", userGuildId)
-            .eq("active", true)
-            .order("started_at", { ascending: false })
-            .limit(1)
-            .single();
+        let data = prefetched, error = null;
+        if (!data) {
+            ({ data, error } = await supabase
+                .from("guild_raids")
+                .select(RAID_COLUMNS)
+                .eq("guild_id", userGuildId)
+                .eq("active", true)
+                .order("started_at", { ascending: false })
+                .limit(1)
+                .single());
+        }
 
         if (error || !data) {
             currentRaidId = null;
@@ -1566,8 +1589,8 @@ function isPlayerDeadLocal() {
 async function loadInitialPlayerState() {
   if (!userId) return;
   try {
-    const { data: playerDetails, error } = await supabase.rpc("get_player_details_for_raid", { p_player_id: userId });
-    if (error || !playerDetails) {
+    const playerDetails = await getRaidPlayerDetails();
+    if (!playerDetails) {
         return;
     }
     playerMaxHealth = playerDetails.health || 1;
@@ -2208,14 +2231,14 @@ function bindEvents() {
 
       const { data: activeRaid } = await supabase
         .from("guild_raids")
-        .select("id, current_floor")
+        .select(RAID_COLUMNS)
         .eq("guild_id", userGuildId)
         .eq("active", true)
         .limit(1)
         .single();
 
       if (activeRaid) {
-        await loadRaid();
+        await loadRaid(activeRaid); // reaproveita a linha: evita 2º SELECT
       } else {
         const { data: lastRaid } = await supabase
           .from("guild_raids")
@@ -2457,16 +2480,14 @@ document.addEventListener("DOMContentLoaded", () => {
       let purchased = 0;
       let spent = 0;
       try {
-        for (let i = 0; i < raidBuyQty; i++) {
-          const { data, error } = await supabase.rpc("buy_raid_attack", { p_player_id: userId });
-          if (error || !(data && (data.success === true || data.success === 't'))) {
-            if (purchased === 0) showRaidAlert(error?.message || (data && data.message) || "Compra não pôde ser concluída.");
-            break;
-          }
+        const { data, error } = await supabase.rpc("buy_raid_attack", { p_player_id: userId, p_quantity: raidBuyQty });
+        if (error || !(data && (data.success === true || data.success === 't'))) {
+          showRaidAlert(error?.message || (data && data.message) || "Compra não pôde ser concluída.");
+        } else {
           const payload = Array.isArray(data) ? data[0] : data;
-          purchased++;
-          spent += (payload.cost || 0);
-          raidBuyPlayerGold = Math.max(0, (raidBuyPlayerGold || 0) - (payload.cost || 0));
+          purchased = Number(payload.purchased || raidBuyQty);
+          spent = Number(payload.cost || 0);
+          raidBuyPlayerGold = Math.max(0, (raidBuyPlayerGold || 0) - spent);
         }
         if (purchased > 0) {
           showRaidAlert(`Comprado(s) ${purchased} ataque(s) por ${spent} Ouro.`);

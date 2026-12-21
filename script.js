@@ -1,11 +1,15 @@
 // ═══════════════════════════════════════════════════════════════════════
-// LOGIN POR E-MAIL — interruptor
-// false = botão "Logar com E-mail" (e o modal) ficam ocultos; só Google.
-// true  = volta ao normal. O HTML e a lógica de e-mail/OTP seguem intactos.
-// A ocultação em si é feita por CSS (classe .email-login-off no <html>).
+// INTERRUPTORES DE AUTENTICAÇÃO (a ocultação é feita por CSS, via classes
+// no <html>; o HTML e a lógica de e-mail/OTP/senha seguem intactos)
+//   EMAIL_LOGIN_ENABLED     false = esconde o botão "Logar com E-mail"
+//   EMAIL_SIGNUP_ENABLED    false = esconde "Registrar" (só entra quem já tem conta)
+//   CHANGE_PASSWORD_ENABLED false = esconde "Alterar Senha" no menu da conta
 // ═══════════════════════════════════════════════════════════════════════
-const EMAIL_LOGIN_ENABLED = false;
-document.documentElement.classList.toggle('email-login-off', !EMAIL_LOGIN_ENABLED);
+const EMAIL_LOGIN_ENABLED     = true;
+const EMAIL_SIGNUP_ENABLED    = false;
+const CHANGE_PASSWORD_ENABLED = false;
+document.documentElement.classList.toggle('email-login-off',  !EMAIL_LOGIN_ENABLED);
+document.documentElement.classList.toggle('email-signup-off', !EMAIL_SIGNUP_ENABLED);
 
 // Registro do Service Worker Otimizado
 if ('serviceWorker' in navigator) {
@@ -1672,7 +1676,7 @@ function renderPlayerUI(player, preserveActiveContainer = false) {
     // têm senha para trocar — o fluxo de "Alterar Senha" exige reautenticar
     // com a senha atual, o que nunca existiu para essas contas. Por isso o
     // botão fica oculto nesse caso (ver updateAuthProviderFlag).
-    const canChangePassword = window.hasPasswordIdentity !== false;
+    const canChangePassword = CHANGE_PASSWORD_ENABLED && window.hasPasswordIdentity !== false;
     playerInfoDiv.innerHTML = `
       <div class="acc-modal-header">
         <div class="acc-modal-avatar-wrap">
@@ -2297,6 +2301,9 @@ window.updateUIVisibility = (isLoggedIn, activeContainerId = null) => {
     const _emailOpenBtn = document.getElementById('emailLoginOpenBtn');
     if (_emailOpenBtn && EMAIL_LOGIN_ENABLED) _emailOpenBtn.style.display = 'flex';
     authMessage.textContent = '';
+    window._googleRedirecting = false;
+    window._googleCredentialReceived = false;
+    setLoginButtonsLocked(false);
   }
 };
 
@@ -2343,7 +2350,33 @@ function isWebView() {
  * (WebView não compartilha cookies do Chrome), mas o login ocorre uma única
  * vez e fica persistido, sem necessidade de re-autenticar nas próximas sessões.
  */
+/**
+ * Trava/destrava os botões de login (Google e E-mail) enquanto o fluxo do
+ * Google está em andamento, evitando cliques durante o intervalo antes do
+ * redirecionamento.
+ */
+function setLoginButtonsLocked(locked) {
+    ['googleSignInBtn', 'emailLoginOpenBtn'].forEach(id => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.disabled = locked;
+        b.classList.toggle('is-locked', locked);
+    });
+    clearTimeout(window._loginLockTimer);
+    if (locked) {
+        // Rede de segurança: se nada acontecer (nem credential, nem redirect),
+        // destrava depois de 20s para o jogador não ficar preso.
+        window._loginLockTimer = setTimeout(() => {
+            if (!window._googleRedirecting && !window._googleCredentialReceived) {
+                setLoginButtonsLocked(false);
+            }
+        }, 20000);
+    }
+}
+
 function googleOAuthRedirect() {
+    window._googleRedirecting = true;
+    setLoginButtonsLocked(true);
     authMessage.textContent = 'Redirecionando para o Google...';
     supabaseClient.auth.signInWithOAuth({
         provider: 'google',
@@ -2361,7 +2394,11 @@ function googleOAuthRedirect() {
             }
         }
     }).then(({ error }) => {
-        if (error) authMessage.textContent = translateSupabaseError(error.message);
+        if (error) {
+            authMessage.textContent = translateSupabaseError(error.message);
+            window._googleRedirecting = false;
+            setLoginButtonsLocked(false);
+        }
     });
     // Em caso de sucesso, o Supabase redireciona para o Google automaticamente.
     // Ao retornar via redirectTo, checkAuthStatus() detecta e persiste a sessão,
@@ -2422,6 +2459,8 @@ async function handleGoogleOneTapCredential(response) {
         } else {
             authMessage.textContent = translateSupabaseError(error.message);
         }
+        window._googleCredentialReceived = false;
+        setLoginButtonsLocked(false);
         return;
     }
 
@@ -2488,6 +2527,8 @@ if (googleSignInBtn) {
 
         // Navegador normal: tenta exibir o seletor One Tap / FedCM
         window._googleCredentialReceived = false; // Reseta a flag a cada tentativa
+        window._googleRedirecting = false;
+        setLoginButtonsLocked(true); // bloqueia Google + E-mail até concluir ou redirecionar
         google.accounts.id.prompt((notification) => {
             console.log('[OneTap] Notification type:', notification.getMomentType(),
                 '| notDisplayed:', notification.isNotDisplayed(),
@@ -2517,6 +2558,12 @@ if (googleSignInBtn) {
                     }
                 }, 600);
                 return;
+            }
+            // Fechado sem escolher conta e sem redirect pendente: libera os botões.
+            if (notification.isDismissedMoment() &&
+                notification.getDismissedReason() !== 'credential_returned' &&
+                !window._googleRedirecting && !window._googleCredentialReceived) {
+                setLoginButtonsLocked(false);
             }
             // isDismissedMoment com 'credential_returned' = FedCM entregou o token.
             // O handleGoogleOneTapCredential já foi chamado, nada a fazer aqui.

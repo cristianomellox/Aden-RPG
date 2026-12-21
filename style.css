@@ -5441,13 +5441,21 @@ button, .btn {
     margin-bottom: 0;
 }
 
-/* ── Login somente com Google ──
-   Ativado por script.js (EMAIL_LOGIN_ENABLED = false). Para reativar o
-   e-mail, mude a constante para true (ou apague este bloco). */
+/* ── Interruptores de autenticação (classes aplicadas por script.js) ── */
 .email-login-off #emailLoginOpenBtn,
 .email-login-off .login-divider,
-.email-login-off #emailLoginModal,
-.email-login-off #forgotPasswordModal,
-.email-login-off #verifyRecoveryModal {
+.email-login-off #emailLoginModal {
   display: none !important;
+}
+.email-signup-off #signUpBtn {
+  display: none !important;
+}
+
+/* ── Botões de login travados durante o fluxo do Google ── */
+.login-btn:disabled,
+.login-btn.is-locked {
+  opacity: 0.55;
+  cursor: wait;
+  pointer-events: none;
+  filter: grayscale(0.3);
 }

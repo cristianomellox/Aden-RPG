@@ -5440,3 +5440,14 @@ button, .btn {
     height: 50px;
     margin-bottom: 0;
 }
+
+/* ── Login somente com Google ──
+   Ativado por script.js (EMAIL_LOGIN_ENABLED = false). Para reativar o
+   e-mail, mude a constante para true (ou apague este bloco). */
+.email-login-off #emailLoginOpenBtn,
+.email-login-off .login-divider,
+.email-login-off #emailLoginModal,
+.email-login-off #forgotPasswordModal,
+.email-login-off #verifyRecoveryModal {
+  display: none !important;
+}

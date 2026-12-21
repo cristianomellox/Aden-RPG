@@ -1,3 +1,12 @@
+// ═══════════════════════════════════════════════════════════════════════
+// LOGIN POR E-MAIL — interruptor
+// false = botão "Logar com E-mail" (e o modal) ficam ocultos; só Google.
+// true  = volta ao normal. O HTML e a lógica de e-mail/OTP seguem intactos.
+// A ocultação em si é feita por CSS (classe .email-login-off no <html>).
+// ═══════════════════════════════════════════════════════════════════════
+const EMAIL_LOGIN_ENABLED = false;
+document.documentElement.classList.toggle('email-login-off', !EMAIL_LOGIN_ENABLED);
+
 // Registro do Service Worker Otimizado
 if ('serviceWorker' in navigator) {
     const registerSW = () => {
@@ -2286,7 +2295,7 @@ window.updateUIVisibility = (isLoggedIn, activeContainerId = null) => {
     const _googleSignInBtn = document.getElementById('googleSignInBtn');
     if (_googleSignInBtn) _googleSignInBtn.style.display = 'flex';
     const _emailOpenBtn = document.getElementById('emailLoginOpenBtn');
-    if (_emailOpenBtn) _emailOpenBtn.style.display = 'flex';
+    if (_emailOpenBtn && EMAIL_LOGIN_ENABLED) _emailOpenBtn.style.display = 'flex';
     authMessage.textContent = '';
   }
 };

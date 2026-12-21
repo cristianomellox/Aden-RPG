@@ -5451,11 +5451,16 @@ button, .btn {
   display: none !important;
 }
 
-/* ── Botões de login travados durante o fluxo do Google ── */
+/* ── Botões de login travados durante o fluxo do Google ──
+   O .login-btn usa "animation: ... both", cujo estado final (opacity: 1)
+   sobrescreve qualquer opacity normal. Por isso a animação é desligada
+   aqui (o botão já está visível, então não há "piscada"). */
 .login-btn:disabled,
 .login-btn.is-locked {
-  opacity: 0.55;
-  cursor: wait;
+  animation: none !important;
+  opacity: 0.45 !important;
+  filter: grayscale(0.8) brightness(0.75) !important;
+  cursor: wait !important;
   pointer-events: none;
-  filter: grayscale(0.3);
+  transform: none !important;
 }

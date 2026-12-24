@@ -585,3 +585,46 @@ body.hud-hidden #frostOverlay { opacity: .6; }
 .fe-list { max-height: 50vh; }
 .fe-sec { position: sticky; top: 0; z-index: 1; margin: 8px 0 2px; padding: 6px 4px; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-light); background: #14100a; border-bottom: 1px solid var(--gold-dark); }
 .fe-ref { display: block; margin-top: 2px; opacity: .7; font-size: .75em; }
+
+/* ══════════ Layout no padrão do Emaús: cartões de vidro, ícones 3D e listas com faixa de cor ══════════ */
+:root { --ln: rgba(217,180,90,.3); --glass: linear-gradient(160deg, rgba(34,29,48,.8), rgba(8,8,14,.86)); --lift: inset 0 1px 0 rgba(255,255,255,.06), 0 10px 26px rgba(0,0,0,.5); }
+.ic3 { display: grid; place-items: center; flex: 0 0 auto; }
+.ic3 canvas, .ic3 svg { width: 100%; height: 100%; }
+
+/* saguão */
+.quest-card, .result-panel { border: 1px solid var(--ln); border-radius: 20px; background: var(--glass); box-shadow: var(--lift); }
+.quest-card::before, .quest-card::after, .result-panel::before, .result-panel::after, .quest-card .qc-icon { display: none; }
+.quest-card .ic3.hero { width: 124px; height: 124px; margin: -8px auto 4px; font-size: 2.4em; color: var(--gold-light); }
+.chip-info { border-color: var(--ln); border-radius: 14px; background: var(--glass); }
+.btn-epic, .btn-ghost, .quest-card p.tip, .dm-box p.tip, .chronicle, .reward { border-radius: 14px; }
+
+/* janelas */
+.dm-box { border: 1px solid var(--ln); border-radius: 22px; background: linear-gradient(170deg, #1b1727, #07070c 70%); box-shadow: 0 20px 60px #000; }
+.custom-box .dm-actions { background: #08080e; }
+
+/* tipo de aventura: um cartão por linha, como as dificuldades das lições */
+.type-grid { display: flex; flex-direction: column; gap: 12px; }
+.type-card { --lc: #4cc27a; flex: 0 0 auto; flex-direction: row; align-items: center; gap: 10px; width: 100%; padding: 14px 34px 14px 16px; text-align: left; overflow: hidden;
+    border: 1px solid var(--ln); border-radius: 20px; background: var(--glass); box-shadow: var(--lift); }
+.type-card::before, .fenda-opt::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--lc); box-shadow: 0 0 18px var(--lc); }
+.type-card[data-id="frio"] { --lc: #7fd4ff; }      .type-card[data-id="fe_crista"] { --lc: #f0b43c; }
+.type-card[data-id="fenda_temporal"] { --lc: #b794ff; } .type-card[data-id="assassino"] { --lc: #ff6b6b; }
+.type-card[data-id="intriga"] { --lc: #c77dff; }   .type-card[data-id="infiltracao"] { --lc: #5aa8ff; }
+.type-card[data-id="maldicao"] { --lc: #a9b4ff; }  .type-card[data-id="salao_amor"] { --lc: #ff7a9c; }
+.type-card[data-id="personalizado"] { --lc: #d8d2c2; }
+.type-card .ic3 { width: 76px; height: 76px; }
+.type-card .ic3 svg { width: 52px; height: 52px; }
+.type-card .tx { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.type-card b { font-size: 1.05rem; color: var(--lc); }
+.type-card span.desc { font-size: .78rem; color: #d8d2c2; }
+.type-card .vip-badge { position: static; font-size: .72rem; border: 1px solid var(--ln); }
+.type-card.sel { border-color: var(--lc); background: var(--glass); box-shadow: 0 0 0 1px var(--lc), 0 0 20px rgba(217,180,90,.2); }
+.type-card.sel::after, .fenda-opt.sel::after { content: '✓'; position: absolute; right: 13px; top: 11px; color: var(--lc); font-weight: bold; }
+
+/* Fenda Temporal e Fé Cristã: mesma lista, em versão compacta */
+.fenda-list { gap: 10px; }
+.fenda-opt { --lc: #4cc27a; position: relative; flex: 0 0 auto; overflow: hidden; padding: 13px 32px 13px 20px; border-color: var(--ln); border-radius: 16px; background: var(--glass); }
+.fenda-opt:nth-of-type(3n+2) { --lc: #5aa8ff; } .fenda-opt:nth-of-type(3n) { --lc: #f0b43c; }
+.fenda-opt .fenda-tog { display: none; }
+.fenda-opt.sel { color: #f6f0df; border-color: var(--lc); box-shadow: 0 0 0 1px var(--lc); }
+.fe-sec { background: #110e19; font-weight: bold; }

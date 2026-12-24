@@ -4,7 +4,6 @@
 // O servidor (Edge Functions + RPCs) decide dados, tempo e recompensas.
 // =====================================================================
 import { supabase } from './supabaseClient.js';
-import { startRecorder, stopRecorder, recGate, sendRecording, flushPending } from './diarias-rec.js';
 
 const ASSETS = 'https://aden-rpg.pages.dev/assets/';
 const GENAI_URL = 'https://cdn.jsdelivr.net/npm/@google/genai@2.31.0/+esm';   // versão FIXA (sem @latest): a 3.x saiu em 06/11 e 3.1.0 em 10/11/2026
@@ -301,8 +300,8 @@ async function callFn(name, body) {
     const { data, error } = await supabase.functions.invoke(name, { body });
     if (error) {
         let msg = error.message, detail = '', retryAt = null;
-        try { const j = await error.context.json(); msg = j.error || msg; detail = j.detail || j.message || j.msg || ''; retryAt = j.retry_at || null; } catch (_) { /* ignora */ }
-        const err = new Error(msg); err.status = error.context?.status; err.detail = detail; err.retry_at = retryAt;
+        try { const j = await error.context.json(); msg = j.error || msg; detail = j.detail || ''; retryAt = j.retry_at || null; } catch (_) { /* ignora */ }
+        const err = new Error(msg); err.detail = detail; err.retry_at = retryAt;
         throw err;
     }
     if (data && data.error) throw new Error(data.error);
@@ -543,7 +542,7 @@ async function refreshState() {
     renderLobby();
 }
 
-function renderCard(html) { $('questCard').innerHTML = html; }
+function renderCard(html) { $('questCard').innerHTML = '<span class="ic3 hero" data-i3="mestre" aria-hidden="true">✦</span>' + html; }
 
 const TIP = 'Dica: conduza a história e realize mais ações para ter um desempenho melhor nas recompensas. Derrote o chefe depois de 15 minutos de aventura (e antes de acabar o tempo) para ganhar a recompensa máxima.';
 
@@ -1056,7 +1055,7 @@ function openTypes() {                                        // depois da bolsa
 }
 
 function buildTypeGrid() {
-    const g = $('typeGrid'); g.innerHTML = '';
+    const g = $('typeGrid'), keep = g.scrollTop; g.innerHTML = '';
     ADV_TYPES.forEach((t) => {
         const owned = S.vipOwned.has(t.id);
         const b = document.createElement('button');
@@ -1065,10 +1064,11 @@ function buildTypeGrid() {
             ? '<em class="vip-badge owned">✓ VIP</em>'
             : t.coin ? `<em class="vip-badge"><img src="${MOEDA_RUNICA_IMG}" width="12" height="12" alt="">${t.coin}</em>`
             : `<em class="vip-badge"><img src="${COIN_IMG}" width="12" height="12" alt="">${vipCost()}</em>`;
-        b.innerHTML = `${badge}<em class="tick">✓</em>${t.svg}<b>${esc(t.name)}</b><span class="desc">${esc(t.desc)}</span>`;
+        b.innerHTML = `<span class="ic3" data-i3="${t.id}" aria-hidden="true">${t.svg}</span><span class="tx"><b>${esc(t.name)}</b><span class="desc">${esc(t.desc)}</span>${badge}</span>`;
         b.onclick = () => onTypeClick(t);
         g.appendChild(b);
     });
+    g.scrollTop = keep;
     $('typeGo').disabled = !S.advType;
 }
 
@@ -1227,13 +1227,7 @@ async function confirmCustomPass() {
         const r = await callFn('mission-token', { slot_id: my.id, action: 'custom_auth', password: pw });
         S.customProof = { slot: my.id, proof: r.proof };
         closeOv('customPassModal'); openCustomConfig();
-    } catch (e) {
-        err.textContent = friendly(e.message);
-        if (!['wrong_password', 'too_many_attempts'].includes(e.message)) {   // erro inesperado: mostra o diagnóstico na tela (celular)
-            closeOv('customPassModal');
-            showDebug('Diagnóstico da senha', `erro: ${e.message}\nstatus HTTP: ${e.status || '-'}\nservidor: ${e.detail || '-'}\nvaga: ${my.id}`);
-        }
-    }
+    } catch (e) { err.textContent = friendly(e.message); }
     finally { ok.disabled = false; $('customPass').value = ''; }
 }
 const isBaseTipo = (t) => !!t && t !== 'fanfic';                // tipo-base: regras originais + conteúdo adulto liberado; '' e 'fanfic': só diálogo
@@ -1561,7 +1555,6 @@ async function _startAdventure(loadout, advType) {
         S.adv = newAdv(my.id, ctx, A, sdk);
         S.adv.isCustom = advType === ADV_PERS || !!ctx.custom;                   // Personalizado (qualquer tipo): 120 min e NUNCA encerra sozinho
         S.adv.feTema = advType === ADV_FE ? (S.fe?.id || null) : (S.customSend?.fe || null);
-        S.adv.rec = startRecorder(S.adv.A, my.id, S.adv.advType);          // mixa microfone + voz do Mestre (diarias-rec.js); todos os modos
         if (ctx.script_note) {                                                       // Modo Enredo: sem herói, o jogador só assiste
             Object.assign(S.adv, { spectator: true, enredo: true, scriptNote: ctx.script_note, specNudgeAt: Date.now(),
                 enredoChars: ctx.script_chars || [], enredoPrompt: ctx.script_prompt || '',   // versões higienizadas pelo servidor (reusadas ao reconectar)
@@ -2376,9 +2369,7 @@ function enterStage() {
     // microfone → servidor (reduz 48/44,1 kHz para 16 kHz e envia blocos de 80 ms)
     const A = adv.A, ratio = A.ctx.sampleRate / 16000;
     A.node.port.onmessage = (e) => {
-        const micOpen = !(adv.spectator || A.micMuted || A.endMute || (!A.headphones && masterSpeaking(A)));   // sem eco: não ouve enquanto o mestre fala
-        if (adv.rec) recGate(adv.rec, micOpen);                // a gravação só inclui o microfone quando ele realmente "ouve"
-        if (!micOpen) return;
+        if (adv.spectator || A.micMuted || A.endMute || (!A.headphones && masterSpeaking(A))) return;       // sem eco: não ouve enquanto o mestre fala
         const f = e.data, outLen = Math.floor(f.length / ratio);
         for (let i = 0; i < outLen; i++) {
             const a = Math.floor(i * ratio), b = Math.max(a + 1, Math.floor((i + 1) * ratio));
@@ -2545,7 +2536,6 @@ function teardown() {
     adv.closing = true;
     clearInterval(adv.timer); cancelAnimationFrame(adv.raf); clearTimeout(adv.deadTimer);
     try { adv.session?.close(); } catch (_) { /* ok */ }
-    try { if (adv.rec) stopRecorder(adv.rec); } catch (_) { /* ok */ }       // idempotente; em falhas de início descarta a gravação
     try { adv.A.node.port.onmessage = null; adv.A.stream.getTracks().forEach((t) => t.stop()); adv.A.ctx.close(); } catch (_) { /* ok */ }
     try { adv.wake?.release(); } catch (_) { /* ok */ }
     window.removeEventListener('beforeunload', guardUnload);
@@ -2565,14 +2555,11 @@ async function finishAdventure(payload, fallback, reason) {
     const slotId = adv.slotId, sceneId = adv.scene;
     const bossDown = !!adv.bossDown;
     const clientSeconds = adv.liveMs ? Math.round((Date.now() - adv.liveMs) / 1000) : null;
-    let recRes = null;
-    if (adv.rec) { try { recRes = await stopRecorder(adv.rec); } catch (_) { /* ok */ } }   // ANTES de fechar o AudioContext e as trilhas
     teardown(); S.adv = null; closeOv('diceOverlay'); closeOv('bagViewModal');
 
     const p = payload || { courage: 12, creativity: 12, resolution: 12, roleplay: 12, outcome: adv.dead ? 'derrota' : 'vitoria_parcial', chronicle: '' };
     const pending = { slot_id: slotId, detail: { courage: p.courage, creativity: p.creativity, resolution: p.resolution, roleplay: p.roleplay }, outcome: p.outcome, chronicle: p.chronicle, title: p.title || '', scene: sceneId, client_seconds: clientSeconds, boss: bossDown, reason: reason || (fallback ? 'fallback' : 'master') };
     console.info('[diarias] encerrando aventura. motivo:', pending.reason);
-    if (recRes) sendRecording({ slotId, blob: recRes.blob, mime: recRes.mime, ext: recRes.ext, durationS: recRes.durationS, advType: adv.advType, title: p.title || '', outcome: p.outcome }).catch(() => {});
     localStorage.setItem(pendKey(slotId), JSON.stringify(pending));   // garante o envio mesmo se a página fechar
     await submitFinish(pending);
 }
@@ -2779,7 +2766,6 @@ async function boot() {
     }
     if (!uid) { location.href = 'index.html'; return; }
     S.uid = uid;
-    setTimeout(() => flushPending().catch(() => {}), 4000);       // reenvia gravações pendentes (app fechado no meio ou falha de rede)
     loadHeroProfile().catch(() => {});                          // IndexedDB: não bloqueia a tela
     await loadSceneLabels();
     await refreshState();
